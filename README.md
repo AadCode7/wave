@@ -120,3 +120,11 @@ WAVE's executor supports one left-click at the centre of a directly observed tar
 For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
 A click can have consequences inside the target application. Review the target and foreground application before approving.
+
+### Approved-click handoff and target matching
+
+After you approve a click, WAVE closes the approval dialog and waits for a new capture before executing. This matters because the modal approval dialog temporarily becomes the foreground window; validating the old capture while that dialog is active would incorrectly identify WAVE rather than the target application as foreground. The fresh capture is revalidated for target label, role, original position, capture age, screen bounds and foreground application before one click is sent. If any check fails, WAVE sends no click and replans the same step.
+
+When the requested label exactly matches a visible target, exact matches take precedence over longer labels such as Sign In using Google. OCR and UI Automation records for the same exact-labelled, overlapping physical target are consolidated, with the semantic actionable control preferred. Separate controls at different positions remain ambiguous and require your selection.
+
+The completion dialog reports how many approved mouse clicks WAVE actually sent and how many steps you completed manually. A sent click is not proof that the application accepted it or completed the intended operation.
