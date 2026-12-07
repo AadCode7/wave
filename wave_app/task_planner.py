@@ -28,9 +28,11 @@ _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 # Keep "in" because it changes the meaning of labels such as "Sign in".
+_POSITION_PREFIX = re.compile(r"^(top|upper|bottom|lower|leftmost|left|rightmost|right)\\b\\s*", re.IGNORECASE)
 _MATCH_IGNORED_WORDS = (_STOP_WORDS - {"in"}) | {
     "menu", "link", "tab", "button", "checkbox", "radio", "toggle",
-    "item", "dropdown", "option", "control",
+    "item", "dropdown", "option", "control", "top", "upper", "bottom",
+    "lower", "leftmost", "rightmost",
 }
 
 
@@ -84,6 +86,10 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         phrase = _VALUE_SUFFIX.sub("", phrase)
         phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         phrase = _LEADING_PREPOSITION.sub("", phrase).strip()
+        position_match = _POSITION_PREFIX.match(phrase)
+        position_hint = position_match.group(1).casefold() if position_match else ""
+        if position_match:
+            phrase = phrase[position_match.end():].strip()
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
         if verb in _INPUT_VERBS:
             operation, role = "focus_input", "input"
@@ -97,6 +103,7 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "target_phrase": phrase,
             "operation": operation,
             "required_role": role,
+            "position_hint": position_hint,
         })
     return actions
 
@@ -247,19 +254,48 @@ def _match_action(
 
     candidates = _collapse_duplicate_candidates(candidates)
     candidates.sort(key=lambda item: (item["match_score"], item["confidence"]), reverse=True)
-    candidates = candidates[:5]
+    candidates = candidates[:10]
     if not candidates:
         return [], None, (
             f"Action {action_index} target '{action['target_phrase']}' was not found "
             "as an actionable element in the current Screen Model."
         )
-    if len(candidates) > 1 and candidates[0]["match_score"] - candidates[1]["match_score"] < 0.12:
+    best_score = candidates[0]["match_score"]
+    plausible = [
+        item for item in candidates
+        if best_score - item["match_score"] < 0.12
+    ]
+    position_hint = action.get("position_hint", "")
+    if len(plausible) > 1 and position_hint:
+        def position_value(item: dict[str, Any]) -> float:
+            bounds = item["bounds"]
+            if position_hint in {"top", "upper"}:
+                return bounds["y"] + bounds["height"] / 2
+            if position_hint in {"bottom", "lower"}:
+                return -(bounds["y"] + bounds["height"] / 2)
+            if position_hint in {"left", "leftmost"}:
+                return bounds["x"] + bounds["width"] / 2
+            return -(bounds["x"] + bounds["width"] / 2)
+
+        plausible.sort(key=position_value)
+        first_position = position_value(plausible[0])
+        second_position = position_value(plausible[1])
+        if abs(second_position - first_position) >= 12:
+            candidates = plausible
+            selected = plausible[0]
+        else:
+            return candidates, None, (
+                f"Action {action_index} target '{action['target_phrase']}' remains ambiguous; "
+                f"the {position_hint} position does not distinguish the visible matches."
+            )
+    elif len(plausible) > 1:
         return candidates, None, (
             f"Action {action_index} target '{action['target_phrase']}' is ambiguous; "
-            "more than one visible control is a plausible match."
+            "more than one visible control is a plausible match. Add a position such as "
+            "'top' or 'bottom' to distinguish them."
         )
-
-    selected = candidates[0]
+    else:
+        selected = plausible[0]
     if selected["label"] == "(unlabelled)":
         return candidates, None, f"Action {action_index} matched an unlabelled control."
     if selected["label_is_inferred"]:
