@@ -169,7 +169,11 @@ def _same_physical_control(left: dict[str, Any], right: dict[str, Any]) -> bool:
     ) ** 0.5
     min_dimension = min(a["width"], a["height"], b["width"], b["height"])
     close_centres = center_distance <= max(8.0, min_dimension * 0.2)
-    return overlap_of_smaller >= 0.9 and close_centres
+    # OCR usually bounds only the glyphs, while UIA bounds the full button.
+    # A fully contained text box is the same physical target even when the
+    # button's label is left-aligned and the two centres are not close.
+    smaller_is_contained = intersection >= smaller_area * 0.98
+    return overlap_of_smaller >= 0.9 and (close_centres or smaller_is_contained)
 
 
 def _normalised_label(value: str) -> str:
