@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from datetime import datetime, timezone
 from typing import Any
 
@@ -109,7 +110,15 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
 
 
 def _match_tokens(value: str) -> set[str]:
-    return _tokens(value) - _MATCH_IGNORED_WORDS
+    tokens = _tokens(value)
+    ignored = set(_MATCH_IGNORED_WORDS)
+    # Ignore misspelled generic UI descriptors such as "buttton".
+    for token in tokens:
+        if any(SequenceMatcher(None, token, word).ratio() >= 0.78 for word in (
+            "button", "control", "checkbox", "textbox", "field", "link", "text"
+        )):
+            ignored.add(token)
+    return tokens - ignored
 
 
 def _score_candidate(target_tokens: set[str], label: str, inferred: bool) -> float:
@@ -216,14 +225,13 @@ def _match_action(
             and bool(element.get("actionable"))
             and action["operation"] in {"focus_input", "inspect_element"}
         )
-        is_ocr_text_target = (
+        is_visible_text_target = (
             action["operation"] == "select_control"
-            and role == "text"
-            and "ocr" in (element.get("sources") or [])
-            and float(element.get("confidence", 0.0)) >= 0.65
+            and role in {"text", "ui_control"}
             and bool(str(element.get("text") or "").strip())
+            and bool(element.get("sources") or element.get("evidence"))
         )
-        if not (is_interactive_control or is_input_target or is_ocr_text_target):
+        if not (is_interactive_control or is_input_target or is_visible_text_target):
             continue
         if action["required_role"] != "any" and role != action["required_role"]:
             continue
@@ -258,7 +266,7 @@ def _match_action(
     if not candidates:
         return [], None, (
             f"Action {action_index} target '{action['target_phrase']}' was not found "
-            "as an actionable element in the current Screen Model."
+            "as visible text or a control in the current Screen Model."
         )
     best_score = candidates[0]["match_score"]
     plausible = [
@@ -360,7 +368,7 @@ def build_task_plan(
             previous_step = steps[-1]["step"] if steps else None
             selected_operation = (
                 "click_text"
-                if action["operation"] == "select_control" and selected["role"] == "text"
+                if action["operation"] == "select_control" and selected["role"] in {"text", "ui_control"}
                 else action["operation"]
             )
             description = f"Proposed {action['verb']} target: {selected['label']}. "
