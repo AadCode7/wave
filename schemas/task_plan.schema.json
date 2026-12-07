@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/AadCode7/wave/blob/main/schemas/task_plan.schema.json",
   "title": "WAVE Task Plan",
-  "description": "Read-only, ordered, evidence-grounded task proposal for controls visible in one Screen Model.",
+  "description": "Read-only, ordered, evidence-grounded task proposal for directly observed text and controls visible in one Screen Model.",
   "type": "object",
   "required": ["schema", "created_at", "screen_capture", "instruction", "goal", "status", "context", "workflow_scope", "requested_action_count", "planned_action_count", "target_candidates", "steps", "blockers", "continuation_policy", "approval", "policy"],
   "properties": {
