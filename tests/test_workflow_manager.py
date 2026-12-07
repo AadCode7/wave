@@ -175,6 +175,35 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["status"], "cancelled")
         self.assertFalse(state["awaiting_fresh_scan"])
 
+    def test_open_folder_instruction_survives_workflow_replanning(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_dsp_folder", "role": "interactive_control",
+            " text": "DSP",
+            "bounds": {"x": 220, "y": 260, "width": 180, "height": 28},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
+        })
+        model["elements"][-1]["text"] = "DSP"
+        state = manager.start("open folder DSP", model)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "DSP")
+        self.assertEqual(state["current_plan"]["steps"][0]["operation"], "double_click")
+
+    def test_click_twice_instruction_survives_workflow_replanning(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_dsp_folder", "role": "interactive_control", "text": "DSP",
+            "bounds": {"x": 220, "y": 260, "width": 180, "height": 28},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
+        })
+        state = manager.start("click DSP twice", model)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_plan"]["steps"][0]["operation"], "double_click")
+
 
 if __name__ == "__main__":
     unittest.main()
