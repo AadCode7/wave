@@ -51,6 +51,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     expected_roles = {
         "focus_input": {"input"},
         "select_control": {"interactive_control"},
+        "double_click": {"interactive_control"},
         # A user-selected text hit can originate from OCR or a non-actionable
         # UIA node. The click is still a coordinate click on directly observed
         # text, not a claim that the text is a semantic hyperlink.
@@ -59,7 +60,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     if expected_roles is None:
         raise ActionExecutionError(
             "This executor supports focusing an input, selecting a UI control, "
-            "or clicking explicitly named visible text."
+            "double-clicking a UI control, or clicking explicitly named visible text."
         )
     proposed_label = " ".join(str(step.get("target_label") or "").split())
     planned_bounds = step.get("target_bounds") or {}
@@ -265,7 +266,8 @@ def execute_approved_step(
             button = "left"
 
     mouse_controller.position = (target["x"], target["y"])
-    mouse_controller.click(button, 1)
+    click_count = 2 if step["operation"] == "double_click" else 1
+    mouse_controller.click(button, click_count)
     return {
         "executed": True,
         "operation": step["operation"],
@@ -273,6 +275,7 @@ def execute_approved_step(
         "planned_target_element_id": step["target_element_id"],
         "target_label": target["label"],
         "click_position": {"x": target["x"], "y": target["y"]},
+        "mouse_click_count": click_count,
         "foreground_window": current_window,
         "screen_captured_at": (screen_model.get("capture") or {}).get("captured_at"),
         "executed_at": requested_at.isoformat(),
