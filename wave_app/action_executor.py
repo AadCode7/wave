@@ -261,7 +261,7 @@ def _send_key_chord(keyboard_controller: Any, chord: str) -> None:
     pressed = []
     try:
         for part in parts:
-            key = special.get(part, KeyCode.from_char(part.lower()))
+            key = special[part] if part in special else KeyCode.from_char(part.lower())
             keyboard_controller.press(key)
             pressed.append(key)
     finally:
