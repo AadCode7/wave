@@ -132,7 +132,8 @@ class TaskPlannerTests(unittest.TestCase):
             },
             {
                 "id": "screen_signin_ocr", "role": "text", "text": "Sign In",
-                "bounds": {"x": 104, "y": 304, "width": 132, "height": 32},
+                # OCR bounds only the left-aligned glyphs inside the button.
+                "bounds": {"x": 112, "y": 312, "width": 48, "height": 18},
                 "confidence": 0.96, "actionable": False, "sources": ["ocr"],
                 "relationships": [],
                 "evidence": [{"id": "ocr_signin", "source": "ocr", "text": "Sign In"}],
