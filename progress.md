@@ -175,3 +175,22 @@
 - Semantic UI Automation hyperlinks and controls remain preferred because their control role is observable.
 - OCR-only text clicks are coordinate clicks on the visible text region. Some browser text is not interactive; WAVE cannot infer link semantics from pixels alone.
 - The user must inspect the target and approve each click individually.
+
+
+## 2026-12-07 - Foreground-only target discovery and stable revalidation
+
+### Problems addressed
+- UI Automation was enumerating the foreground window and then other visible top-level windows. Duplicate Sign In labels from background browser windows could therefore make a foreground target appear ambiguous.
+- The planner treated words such as "top" as label text rather than spatial qualifiers.
+- The executor rebuilt the Screen Model immediately before clicking and trusted the generated element ID. UIA traversal order can change between scans, so an ID can refer to another control even when the visible screen has not changed.
+
+### Changes
+- UI Automation now enumerates only the current foreground window. If no foreground window handle can be wrapped, UIA target discovery is skipped rather than searching background windows.
+- Added positional qualifiers: top/upper, bottom/lower, left/leftmost and right/rightmost. These select among equally strong semantic label matches based on observed bounding-box centres. If the qualifier does not distinguish candidates, WAVE still asks for clarification.
+- The executor now checks the planned label, role and original position. If the generated ID disappeared, points to another element or moved away from the planned position, it searches for an exact-label, same-role target close to the original bounds.
+- Revalidation does not use label-only matching. It requires a nearby original position and direct UIA/OCR evidence. If the match is absent or not unique, no click is sent.
+- Execution results report the resolved current element ID separately from the originally planned ID.
+- Added regression tests for foreground-only UIA enumeration, top-position disambiguation, UIA ID reordering, and rejection of same-label controls far from the planned position.
+
+### Validation
+- GitHub Actions must pass before the change is considered validated. The real browser sign-in scenario still needs a local Windows test.
