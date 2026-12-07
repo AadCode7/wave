@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from wave_app.overlay import _capture_is_newer_than
+from wave_app.overlay import _capture_is_newer_than, _workflow_completion_summary
 from wave_app.screen_graph import ScreenSnapshot
 
 
@@ -17,6 +17,29 @@ class CaptureHandoffTests(unittest.TestCase):
         snapshot = ScreenSnapshot.create(1000, 800)
         snapshot.captured_at = (threshold + timedelta(milliseconds=1)).isoformat()
         self.assertTrue(_capture_is_newer_than(snapshot, threshold))
+
+    def test_completion_summary_reports_approved_clicks_sent_by_wave(self):
+        click_count, manual_count, summary = _workflow_completion_summary({
+            "completed_steps": [{
+                "execution_by_wave": True,
+                "execution_result": {"executed": True},
+            }]
+        })
+        self.assertEqual(click_count, 1)
+        self.assertEqual(manual_count, 0)
+        self.assertIn("WAVE sent 1 approved mouse click", summary)
+
+    def test_completion_summary_distinguishes_manual_steps(self):
+        click_count, manual_count, summary = _workflow_completion_summary({
+            "completed_steps": [{
+                "execution_by_wave": False,
+                "execution_result": None,
+            }]
+        })
+        self.assertEqual(click_count, 0)
+        self.assertEqual(manual_count, 1)
+        self.assertIn("WAVE did not send any mouse clicks", summary)
+        self.assertIn("completed manually", summary)
 
     def test_capture_with_invalid_timestamp_is_rejected(self):
         snapshot = ScreenSnapshot.create(1000, 800)
