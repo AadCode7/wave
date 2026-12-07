@@ -14,6 +14,22 @@ class FakeMouse:
         self.clicks.append((button, count))
 
 
+class FakeKeyboard:
+    def __init__(self):
+        self.pressed = []
+        self.released = []
+        self.typed = []
+
+    def press(self, key):
+        self.pressed.append(key)
+
+    def release(self, key):
+        self.released.append(key)
+
+    def type(self, value):
+        self.typed.append(value)
+
+
 class ActionExecutorTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
@@ -253,6 +269,86 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(len(mouse.clicks), 1)
         self.assertEqual(mouse.clicks[0][1], 2)
         self.assertEqual(result["mouse_click_count"], 2)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_type_text_clicks_verified_input_and_types_exact_value(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "email_input", "role": "input", "text": "Email",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+            "relationships": [],
+            "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "email_input",
+            "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
+            "evidence_ids": ["email_evidence"], "text_value": "aadit@example.com",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+            keyboard_controller=keyboard,
+        )
+        self.assertEqual(mouse.position, (250, 136))
+        self.assertEqual(mouse.clicks[0][1], 1)
+        self.assertEqual(keyboard.typed, ["aadit@example.com"])
+        self.assertTrue(result["input_text_sent"])
+        self.assertEqual(result["input_character_count"], 17)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_press_key_sends_only_allowlisted_shortcut(self, _platform):
+        keyboard = FakeKeyboard()
+        result = execute_approved_step(
+            {"operation": "press_key", "key": "CTRL+L"},
+            self.model, approved=True, now=self.now,
+            foreground_title="Example App", keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(result["key_sent"], "CTRL+L")
+        self.assertEqual(len(keyboard.pressed), 2)
+        self.assertEqual(len(keyboard.released), 2)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_unapproved_key_action_is_rejected(self, _platform):
+        keyboard = FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                {"operation": "press_key", "key": "CTRL+L"},
+                self.model, approved=False, now=self.now,
+                foreground_title="Example App", keyboard_controller=keyboard,
+            )
+        self.assertEqual(keyboard.pressed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_disallowed_key_chord_is_rejected(self, _platform):
+        keyboard = FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                {"operation": "press_key", "key": "CTRL+ALT+DELETE"},
+                self.model, approved=True, now=self.now,
+                foreground_title="Example App", keyboard_controller=keyboard,
+            )
+        self.assertEqual(keyboard.pressed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_scroll_uses_bounded_amount(self, _platform):
+        class ScrollMouse(FakeMouse):
+            def __init__(self):
+                super().__init__()
+                self.scrolls = []
+            def scroll(self, dx, dy):
+                self.scrolls.append((dx, dy))
+
+        mouse = ScrollMouse()
+        result = execute_approved_step(
+            {"operation": "scroll", "direction": "down", "amount": 20},
+            self.model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertEqual(mouse.position, (500, 400))
+        self.assertEqual(mouse.scrolls, [(0, -8)])
+        self.assertEqual(result["amount"], 8)
 
 
 if __name__ == "__main__":
