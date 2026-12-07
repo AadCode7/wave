@@ -359,17 +359,29 @@ class WaveOverlay(QWidget):
             self._show_workflow_blocker()
             return
         step = steps[0]
+        operation = step["operation"]
+        if operation == "double_click":
+            execution_note = (
+                "WAVE will send two left-clicks to the centre of this target as a double-click. "
+                "This is intended for opening a directly observed folder or item."
+            )
+            approval_label = "Approve and execute this double-click"
+        elif operation == "focus_input":
+            execution_note = "WAVE will send one left-click to focus this input; it will not type text."
+            approval_label = "Approve and focus this input"
+        else:
+            execution_note = "WAVE will send one left-click to the centre of this proposed target."
+            approval_label = "Approve and execute this click"
         message = (
             f"Workflow action {step['step']} of {state['action_count']}\n\n"
             f"Instruction: {state['instruction']}\n\n"
             f"Proposed action: {step['action_verb']} {step['target_label']}\n"
-            f"Operation: {step['operation']}\n"
+            f"Operation: {operation}\n"
             f"Target ID: {step['target_element_id']}\n"
             f"Bounds: {step['target_bounds']}\n\n"
-            "WAVE can send one left-click to the centre of this proposed target. "
-            "For an input field, this only places the cursor; it does not enter text. "
-            "WAVE will not submit forms, run later steps, or click again without "
-            "another approval. You can still perform this step manually."
+            f"{execution_note} "
+            "WAVE will not run later steps or repeat an action without another approval. "
+            "You can still perform this step manually."
         )
         if step["operation"] == "click_text":
             message += (
@@ -379,7 +391,7 @@ class WaveOverlay(QWidget):
             )
         dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
         execute_button = dialog.addButton(
-            "Approve and execute this click", QMessageBox.ButtonRole.AcceptRole
+            approval_label, QMessageBox.ButtonRole.AcceptRole
         )
         manual_button = dialog.addButton(
             "I'll perform it manually", QMessageBox.ButtonRole.ActionRole
@@ -396,8 +408,8 @@ class WaveOverlay(QWidget):
             self._pending_approved_after = datetime.now(timezone.utc)
             self.status = "Approval received; revalidating target"
             logger.info(
-                "User approved one click; waiting for post-dialog capture: step=%d target=%s",
-                step["step"], step["target_element_id"],
+                "User approved %s; waiting for post-dialog capture: step=%d target=%s",
+                step["operation"], step["step"], step["target_element_id"],
             )
             self.worker.request_scan()
             self.update()
