@@ -50,6 +50,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     operation = step.get("operation")
     expected_roles = {
         "focus_input": {"input"},
+        "type_text": {"input"},
         "select_control": {"interactive_control"},
         "double_click": {"interactive_control"},
         # A user-selected text hit can originate from OCR or a non-actionable
@@ -210,6 +211,64 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     }
 
 
+_ALLOWED_KEY_CHORDS = {
+    "ENTER": ("ENTER",),
+    "TAB": ("TAB",),
+    "SHIFT+TAB": ("SHIFT", "TAB"),
+    "ESC": ("ESC",),
+    "SPACE": ("SPACE",),
+    "BACKSPACE": ("BACKSPACE",),
+    "DELETE": ("DELETE",),
+    "HOME": ("HOME",),
+    "END": ("END",),
+    "PAGEUP": ("PAGEUP",),
+    "PAGEDOWN": ("PAGEDOWN",),
+    "UP": ("UP",),
+    "DOWN": ("DOWN",),
+    "LEFT": ("LEFT",),
+    "RIGHT": ("RIGHT",),
+    "F5": ("F5",),
+    "CTRL+L": ("CTRL", "L"),
+    "CTRL+A": ("CTRL", "A"),
+    "CTRL+C": ("CTRL", "C"),
+    "CTRL+V": ("CTRL", "V"),
+    "CTRL+X": ("CTRL", "X"),
+    "CTRL+F": ("CTRL", "F"),
+    "CTRL+SHIFT+N": ("CTRL", "SHIFT", "N"),
+    "ALT+LEFT": ("ALT", "LEFT"),
+    "ALT+RIGHT": ("ALT", "RIGHT"),
+}
+
+
+def _send_key_chord(keyboard_controller: Any, chord: str) -> None:
+    """Send only a small explicit allowlist of ordinary navigation shortcuts."""
+    from pynput.keyboard import Key, KeyCode
+
+    canonical = "+".join(part.strip().upper() for part in str(chord).split("+"))
+    parts = _ALLOWED_KEY_CHORDS.get(canonical)
+    if parts is None:
+        raise ActionExecutionError(
+            f"Key combination '{chord}' is not in WAVE's approved navigation-key allowlist."
+        )
+    special = {
+        "CTRL": Key.ctrl, "SHIFT": Key.shift, "ALT": Key.alt,
+        "ENTER": Key.enter, "TAB": Key.tab, "ESC": Key.esc,
+        "SPACE": Key.space, "BACKSPACE": Key.backspace, "DELETE": Key.delete,
+        "HOME": Key.home, "END": Key.end, "PAGEUP": Key.page_up,
+        "PAGEDOWN": Key.page_down, "UP": Key.up, "DOWN": Key.down,
+        "LEFT": Key.left, "RIGHT": Key.right, "F5": Key.f5,
+    }
+    pressed = []
+    try:
+        for part in parts:
+            key = special.get(part, KeyCode.from_char(part.lower()))
+            keyboard_controller.press(key)
+            pressed.append(key)
+    finally:
+        for key in reversed(pressed):
+            keyboard_controller.release(key)
+
+
 def execute_approved_step(
     step: dict[str, Any],
     screen_model: dict[str, Any],
@@ -218,47 +277,105 @@ def execute_approved_step(
     now: datetime | None = None,
     foreground_title: str | None = None,
     mouse_controller: Any = None,
+    keyboard_controller: Any = None,
 ) -> dict[str, Any]:
-    """Execute one approved left-click after revalidating fresh screen evidence.
-
-    Text entry, keyboard shortcuts, scrolling, submission and batch execution are
-    deliberately outside this first executor version.
-    """
+    """Execute exactly one approved action after validating a fresh foreground capture."""
     if not approved:
         raise ActionExecutionError("Explicit user approval is required before execution.")
     if platform.system() != "Windows":
         raise ActionExecutionError("Desktop execution is currently supported only on Windows.")
 
+    operation = str(step.get("operation") or "")
+    supported = {
+        "focus_input", "select_control", "double_click", "click_text",
+        "type_text", "press_key", "scroll",
+    }
+    if operation not in supported:
+        raise ActionExecutionError(f"Unsupported desktop operation: {operation}")
+
     requested_at = now or datetime.now(timezone.utc)
     if requested_at.tzinfo is None:
         requested_at = requested_at.replace(tzinfo=timezone.utc)
     requested_at = requested_at.astimezone(timezone.utc)
-    captured_at = _parse_capture_time((screen_model.get("capture") or {}).get("captured_at"))
+    capture = screen_model.get("capture") or {}
+    captured_at = _parse_capture_time(capture.get("captured_at"))
     if captured_at is None:
         raise ActionExecutionError("The latest screen capture has no valid timestamp.")
     age = (requested_at - captured_at).total_seconds()
     if age < -2 or age > 5:
         raise ActionExecutionError("The screen capture is not fresh enough. Scan again before approving.")
 
-    target = _resolve_target(step, screen_model)
-    expected_window = str((screen_model.get("capture") or {}).get("active_window") or "").strip()
+    expected_window = str(capture.get("active_window") or "").strip()
     if not expected_window:
         raise ActionExecutionError("The captured foreground application is unknown.")
-    current_window = (foreground_title if foreground_title is not None else get_foreground_window_title()).strip()
+    current_window = (
+        foreground_title if foreground_title is not None else get_foreground_window_title()
+    ).strip()
     if current_window.casefold() != expected_window.casefold():
         raise ActionExecutionError(
-            "The foreground application changed after capture. No click was sent; scan the intended app again."
+            "The foreground application changed after capture. No input was sent; scan the intended app again."
         )
+
+    target = None
+    if operation in {"focus_input", "select_control", "double_click", "click_text", "type_text"}:
+        target = _resolve_target(step, screen_model)
+
+    if operation == "press_key":
+        if keyboard_controller is None:
+            try:
+                from pynput.keyboard import Controller
+                keyboard_controller = Controller()
+            except Exception as exc:
+                raise ActionExecutionError(f"Keyboard control is unavailable: {exc}") from exc
+        chord = str(step.get("key") or "").strip()
+        _send_key_chord(keyboard_controller, chord)
+        return {
+            "executed": True, "operation": operation, "key_sent": chord.upper(),
+            "foreground_window": current_window,
+            "screen_captured_at": capture.get("captured_at"),
+            "executed_at": requested_at.isoformat(), "input_text_sent": False,
+            "batch_execution": False,
+        }
+
+    if operation == "scroll":
+        direction = str(step.get("direction") or "").casefold()
+        if direction not in {"up", "down", "left", "right"}:
+            raise ActionExecutionError("Scroll direction must be up, down, left or right.")
+        try:
+            amount = min(8, max(1, int(step.get("amount") or 3)))
+        except (TypeError, ValueError):
+            amount = 3
+        if mouse_controller is None:
+            try:
+                from pynput.mouse import Controller
+                mouse_controller = Controller()
+            except Exception as exc:
+                raise ActionExecutionError(f"Mouse control is unavailable: {exc}") from exc
+        screen = capture.get("screen") or {}
+        width, height = screen.get("width"), screen.get("height")
+        if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
+            raise ActionExecutionError("The latest capture has no valid screen dimensions.")
+        mouse_controller.position = (width // 2, height // 2)
+        dx = amount if direction == "right" else -amount if direction == "left" else 0
+        dy = amount if direction == "up" else -amount if direction == "down" else 0
+        mouse_controller.scroll(dx, dy)
+        return {
+            "executed": True, "operation": operation, "direction": direction,
+            "amount": amount, "scroll_position": {"x": width // 2, "y": height // 2},
+            "foreground_window": current_window,
+            "screen_captured_at": capture.get("captured_at"),
+            "executed_at": requested_at.isoformat(), "input_text_sent": False,
+            "batch_execution": False,
+        }
 
     if mouse_controller is None:
         try:
             from pynput.mouse import Button, Controller
+            button = Button.left
+            mouse_controller = Controller()
         except Exception as exc:
             raise ActionExecutionError(f"Mouse control is unavailable: {exc}") from exc
-        mouse_controller = Controller()
-        button = Button.left
     else:
-        # A lightweight injection point for deterministic unit tests.
         try:
             from pynput.mouse import Button
             button = Button.left
@@ -266,20 +383,45 @@ def execute_approved_step(
             button = "left"
 
     mouse_controller.position = (target["x"], target["y"])
-    click_count = 2 if step["operation"] == "double_click" else 1
+    if operation == "type_text":
+        text_value = str(step.get("text_value") or "")
+        if not text_value:
+            raise ActionExecutionError("No text value was supplied for the approved typing action.")
+        if len(text_value) > 2000:
+            raise ActionExecutionError("The requested text exceeds the 2000-character safety limit.")
+        if keyboard_controller is None:
+            try:
+                from pynput.keyboard import Controller
+                keyboard_controller = Controller()
+            except Exception as exc:
+                raise ActionExecutionError(f"Keyboard control is unavailable: {exc}") from exc
+        mouse_controller.click(button, 1)
+        keyboard_controller.type(text_value)
+        return {
+            "executed": True, "operation": operation,
+            "target_element_id": target["element_id"],
+            "target_label": target["label"],
+            "click_position": {"x": target["x"], "y": target["y"]},
+            "input_text_sent": True, "input_character_count": len(text_value),
+            "foreground_window": current_window,
+            "screen_captured_at": capture.get("captured_at"),
+            "executed_at": requested_at.isoformat(), "batch_execution": False,
+        }
+
+    click_count = 2 if operation == "double_click" else 1
     mouse_controller.click(button, click_count)
     return {
         "executed": True,
-        "operation": step["operation"],
+        "operation": operation,
         "target_element_id": target["element_id"],
-        "planned_target_element_id": step["target_element_id"],
+        "planned_target_element_id": step.get("target_element_id"),
         "target_label": target["label"],
         "click_position": {"x": target["x"], "y": target["y"]},
         "mouse_click_count": click_count,
         "foreground_window": current_window,
-        "screen_captured_at": (screen_model.get("capture") or {}).get("captured_at"),
+        "screen_captured_at": capture.get("captured_at"),
         "executed_at": requested_at.isoformat(),
         "input_text_sent": False,
-        "clickability_verified": step["operation"] != "click_text",
+        "clickability_verified": operation != "click_text",
         "batch_execution": False,
     }
