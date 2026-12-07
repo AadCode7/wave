@@ -4,18 +4,22 @@
   "title": "WAVE Workflow Session",
   "description": "State of a user-approved, single-action-at-a-time workflow with fresh-screen verification.",
   "type": "object",
-  "required": ["schema", "instruction", "status", "action_count", "current_action_index", "completed_action_count", "completed_steps", "current_action", "current_plan_status", "current_plan", "last_capture_at", "screen_change_detected", "awaiting_fresh_scan", "blockers", "execution_policy"],
+  "required": ["schema", "instruction", "goal_summary", "planned_actions", "plan_source", "plan_warning", "status", "action_count", "current_action_index", "completed_action_count", "completed_steps", "current_action", "current_plan_status", "current_plan", "last_capture_at", "screen_change_detected", "awaiting_fresh_scan", "automatic_target_retries", "blockers", "execution_policy"],
   "properties": {
     "schema": {
       "type": "object",
       "required": ["name", "version"],
       "properties": {
         "name": {"const": "wave.workflow_session"},
-        "version": {"const": "1.1"}
+        "version": {"const": "1.2"}
       },
       "additionalProperties": false
     },
     "instruction": {"type": "string"},
+    "goal_summary": {"type": "string"},
+    "planned_actions": {"type": "array", "items": {"type": "object"}},
+    "plan_source": {"type": "string"},
+    "plan_warning": {"type": "string"},
     "status": {"enum": ["idle", "awaiting_user_action", "awaiting_fresh_scan", "blocked", "completed", "cancelled"]},
     "action_count": {"type": "integer", "minimum": 0},
     "current_action_index": {"type": "integer", "minimum": 0},
@@ -34,7 +38,10 @@
           "confirmed_by_user": {"type": "boolean"},
           "execution_by_wave": {"type": "boolean"},
           "execution_result": {"type": ["object", "null"]},
-          "screen_capture_at": {"type": ["string", "null"]}
+          "screen_capture_at": {"type": ["string", "null"]},
+          "expected_outcome": {"type": "string"},
+          "post_action_capture_at": {"type": "string"},
+          "screen_changed_after_action": {"type": "boolean"}
         },
         "additionalProperties": true
       }
@@ -45,10 +52,11 @@
     "last_capture_at": {"type": ["string", "null"]},
     "screen_change_detected": {"type": ["boolean", "null"]},
     "awaiting_fresh_scan": {"type": "boolean"},
+    "automatic_target_retries": {"type": "integer", "minimum": 0},
     "blockers": {"type": "array", "items": {"type": "string"}},
     "execution_policy": {
       "type": "object",
-      "required": ["user_approval_required_for_each_action", "wave_executes_single_approved_clicks", "batch_execution_permitted", "fresh_screen_required_between_steps"],
+      "required": ["user_approval_required_for_each_action", "wave_executes_single_approved_action_per_approval", "batch_execution_permitted", "fresh_screen_required_between_steps"],
       "properties": {
         "user_approval_required_for_each_action": {"const": true},
         "wave_executes_single_approved_clicks": {"const": true},
