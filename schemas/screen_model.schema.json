@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AadCode7/wave/blob/main/schemas/screen_model.schema.json",
+  "title": "WAVE Screen Model",
+  "description": "Normalized screen observations. Evidence is observed; relationships may be inferred.",
+  "type": "object",
+  "required": ["schema", "capture", "summary", "elements", "warnings", "interpretation_policy"],
+  "properties": {
+    "schema": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "wave.screen_model"},
+        "version": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "capture": {
+      "type": "object",
+      "required": ["captured_at", "screen", "active_window", "changed_percent"],
+      "properties": {
+        "captured_at": {"type": "string"},
+        "screen": {
+          "type": "object",
+          "required": ["width", "height"],
+          "properties": {
+            "width": {"type": "integer", "minimum": 1},
+            "height": {"type": "integer", "minimum": 1}
+          },
+          "additionalProperties": false
+        },
+        "active_window": {"type": "string"},
+        "changed_percent": {"type": "number", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["raw_observation_count", "canonical_element_count", "interactive_count", "text_count", "input_count", "roles", "sources", "inferred_relationship_count"],
+      "properties": {
+        "raw_observation_count": {"type": "integer", "minimum": 0},
+        "canonical_element_count": {"type": "integer", "minimum": 0},
+        "interactive_count": {"type": "integer", "minimum": 0},
+        "text_count": {"type": "integer", "minimum": 0},
+        "input_count": {"type": "integer", "minimum": 0},
+        "roles": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "sources": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "inferred_relationship_count": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "element_type", "text", "bounds", "center", "normalized_bounds", "confidence", "clickable", "sources", "evidence", "relationships"],
+        "properties": {
+          "id": {"type": "string"},
+          "role": {"type": "string"},
+          "element_type": {"type": "string"},
+          "text": {"type": "string"},
+          "bounds": {"$ref": "#/$defs/rect"},
+          "center": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+            "additionalProperties": false
+          },
+          "normalized_bounds": {
+            "allOf": [
+              {"$ref": "#/$defs/rect"},
+              {"properties": {
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "width": {"type": "number", "minimum": 0},
+                "height": {"type": "number", "minimum": 0}
+              }}
+            ]
+          },
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "clickable": {"type": "boolean"},
+          "sources": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "source", "text", "confidence"],
+              "properties": {
+                "id": {"type": "string"},
+                "source": {"type": "string"},
+                "text": {"type": "string"},
+                "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+              },
+              "additionalProperties": false
+            }
+          },
+          "relationships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["type", "target_id", "confidence", "basis", "position", "status"],
+              "properties": {
+                "type": {"type": "string"},
+                "target_id": {"type": "string"},
+                "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                "basis": {"type": "string"},
+                "position": {"type": "string"},
+                "status": {"enum": ["observed", "inferred"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "interpretation_policy": {
+      "type": "object",
+      "required": ["observations_are_evidence", "relationships_are_inferences", "automatic_actions_permitted"],
+      "properties": {
+        "observations_are_evidence": {"const": true},
+        "relationships_are_inferences": {"const": true},
+        "automatic_actions_permitted": {"const": false}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "width": {"type": "number", "minimum": 0},
+        "height": {"type": "number", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
