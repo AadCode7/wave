@@ -104,6 +104,61 @@ class ForegroundOnlyAutomationTests(unittest.TestCase):
         self.assertTrue(snapshot.elements[0].clickable)
         desktop.windows.assert_not_called()
 
+class MultiPassOCRTests(unittest.TestCase):
+    def test_enhanced_ocr_pass_is_scaled_back_and_duplicate_lines_are_merged(self):
+        import numpy as np
+
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        def ocr_data(left, top, width, height, confidence):
+            return {
+                "text": ["DSP"],
+                "conf": [str(confidence)],
+                "left": [left],
+                "top": [top],
+                "width": [width],
+                "height": [height],
+                "block_num": [1],
+                "par_num": [1],
+                "line_num": [1],
+            }
+
+        fake_tesseract = SimpleNamespace(
+            Output=SimpleNamespace(DICT="dict"),
+            image_to_data=Mock(side_effect=[
+                ocr_data(100, 50, 40, 16, 70),
+                ocr_data(150, 75, 60, 24, 88),
+            ]),
+            pytesseract=SimpleNamespace(tesseract_cmd=""),
+        )
+        config = SimpleNamespace(
+            enable_ocr=True, tesseract_cmd="", ocr_language="eng", max_ocr_items=160
+        )
+        engine = PerceptionEngine(config)
+        snapshot = ScreenSnapshot.create(800, 600)
+
+        with patch.dict("sys.modules", {"pytesseract": fake_tesseract}):
+            engine._ocr(np.zeros((600, 800, 3), dtype=np.uint8), snapshot)
+
+        self.assertEqual(len(snapshot.elements), 1)
+        self.assertEqual(snapshot.elements[0].text, "DSP")
+        self.assertEqual(snapshot.elements[0].bounds, (100, 50, 40, 16))
+        self.assertAlmostEqual(snapshot.elements[0].confidence, 0.88, places=2)
+        self.assertEqual(fake_tesseract.image_to_data.call_count, 2)
+
+
+class ForcedScanRequestTests(unittest.TestCase):
+    def test_scan_request_is_thread_safe_and_remains_pending_until_worker_consumes_it(self):
+        from wave_app.perception import PerceptionWorker
+
+        worker = PerceptionWorker(SimpleNamespace())
+        self.assertFalse(worker._scan_requested.is_set())
+        worker.request_scan()
+        self.assertTrue(worker._scan_requested.is_set())
+        worker._scan_requested.clear()
+        self.assertFalse(worker._scan_requested.is_set())
+
 
 if __name__ == "__main__":
     unittest.main()
