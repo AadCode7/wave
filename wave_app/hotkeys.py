@@ -1,0 +1,43 @@
+"""Optional global hotkeys powered by pynput."""
+from __future__ import annotations
+
+import logging
+import platform
+
+from PySide6.QtCore import QObject, Signal
+
+logger = logging.getLogger(__name__)
+
+
+class HotkeyBridge(QObject):
+    pause_toggle = Signal()
+    scan_now = Signal()
+    ask = Signal()
+    quit_requested = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.listener = None
+
+    def start(self) -> None:
+        if platform.system() != "Windows":
+            logger.warning("Global hotkeys are only enabled on Windows in this release")
+            return
+        try:
+            from pynput import keyboard
+            hotkeys = {
+                "<f8>": self.pause_toggle.emit,
+                "<f9>": self.scan_now.emit,
+                "<ctrl>+<shift>+<space>": self.ask.emit,
+                "<ctrl>+<shift>+q": self.quit_requested.emit,
+            }
+            self.listener = keyboard.GlobalHotKeys(hotkeys)
+            self.listener.start()
+            logger.info("Global hotkeys registered")
+        except Exception as exc:
+            logger.warning("Global hotkeys unavailable: %s", exc)
+
+    def stop(self) -> None:
+        if self.listener is not None:
+            self.listener.stop()
+            logger.info("Global hotkey listener stopped")

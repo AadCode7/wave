@@ -1,0 +1,50 @@
+# Architecture
+
+## Phase 1 data flow
+
+```text
+run.py
+  ├── AppConfig / startup diagnostics
+  ├── QApplication
+  ├── WaveOverlay (Qt GUI thread)
+  │     ├── transparent animated wave
+  │     ├── screen-element markers and connecting lines
+  │     ├── system tray
+  │     └── global hotkey bridge
+  └── PerceptionWorker (QThread)
+        └── PerceptionEngine
+              ├── MSS desktop capture
+              ├── OpenCV change measurement
+              ├── pywinauto UI Automation (optional, Windows)
+              ├── Tesseract OCR (optional)
+              └── ScreenSnapshot / ScreenElement
+                         └── overlay update
+
+User question -> GroqInterpreter -> Groq vision API (optional)
+```
+
+## Responsibilities
+
+- `config.py`: environment parsing and safe configuration summary. API keys are never logged.
+- `perception.py`: capture, local change detection, OCR and Windows UI inspection.
+- `screen_graph.py`: typed, serializable representation of observed controls/text and their bounds.
+- `overlay.py`: visual-only rendering, tray controls and question dialog.
+- `groq_client.py`: explicit, opt-in cloud interpretation.
+- `hotkeys.py`: global hotkey listener and Qt signal bridge.
+- `logging_setup.py`: console and rotating-file logs.
+
+## Threading
+
+Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. Groq requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
+
+## Safety boundary
+
+Phase 1 is read-only. No mouse or keyboard action executor exists. Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring.
+
+## Known constraints
+
+- MSS captures the virtual desktop; coordinates are desktop coordinates.
+- Tesseract is a separate system installation and is not installed by pip.
+- UI Automation is Windows-only and does not expose every custom-rendered interface.
+- Windows capture exclusion is best-effort and depends on OS support.
+- Global hotkeys depend on pynput and may be blocked by system policy.
