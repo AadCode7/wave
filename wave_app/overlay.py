@@ -417,6 +417,14 @@ class WaveOverlay(QWidget):
             return
 
         actions = result.get("actions") or []
+        if not actions and result.get("goal_complete") is True:
+            self.status = "Goal appears complete"
+            QMessageBox.information(
+                None, "WAVE task assessment",
+                "WAVE's screen-aware planner believes the requested goal is already complete "
+                "on the current screen. Review the application state to confirm.",
+            )
+            return
         if not actions:
             self.status = "Task planning blocked"
             QMessageBox.warning(
