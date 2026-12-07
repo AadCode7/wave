@@ -163,6 +163,11 @@ class WaveOverlay(QWidget):
                 json.dumps(self.snapshot.to_dict(), indent=2, ensure_ascii=False),
                 encoding="utf-8",
             )
+            model = build_screen_model(self.snapshot)
+            model_path.write_text(
+                json.dumps(model, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
             logger.info("Capture diagnostics saved: %s, %s and %s", frame_path, graph_path, model_path)
             QMessageBox.information(
                 None, "Wave diagnostics saved",
