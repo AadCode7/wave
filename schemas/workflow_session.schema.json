@@ -59,7 +59,7 @@
       "required": ["user_approval_required_for_each_action", "wave_executes_single_approved_action_per_approval", "batch_execution_permitted", "fresh_screen_required_between_steps"],
       "properties": {
         "user_approval_required_for_each_action": {"const": true},
-        "wave_executes_single_approved_clicks": {"const": true},
+        "wave_executes_single_approved_action_per_approval": {"const": true},
         "batch_execution_permitted": {"const": false},
         "fresh_screen_required_between_steps": {"const": true}
       },
