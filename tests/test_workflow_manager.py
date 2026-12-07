@@ -257,6 +257,64 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["direction"], "down")
         self.assertEqual(step["amount"], 4)
 
+    def test_adaptive_replan_replaces_only_unfinished_actions(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        initial_actions = [
+            {
+                "verb": "click", "target_phrase": "Continue", "operation": "click",
+                "required_role": "any", "description": "Continue to the next page",
+            },
+            {
+                "verb": "press", "target_phrase": "", "operation": "press_key",
+                "required_role": "any", "key": "CTRL+L",
+                "description": "Focus the address bar",
+            },
+        ]
+        manager.start("Complete the task then navigate", first, actions=initial_actions)
+        manager.record_step_executed({
+            "executed": True, "operation": "select_control",
+            "target_label": "Continue", "mouse_click_count": 1,
+        })
+        revised_remaining = [{
+            "verb": "scroll", "target_phrase": "", "operation": "scroll",
+            "required_role": "any", "direction": "down", "amount": 2,
+            "description": "Scroll to the next section",
+        }]
+        manager.replace_remaining_actions(
+            revised_remaining, goal_summary="Revised goal summary",
+            plan_source="groq_vision",
+        )
+        later = self.make_model(
+            (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+        )
+        state = manager.on_fresh_screen(later)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_action_index"], 1)
+        self.assertEqual(state["action_count"], 2)
+        self.assertEqual(state["current_plan"]["steps"][0]["operation"], "scroll")
+        self.assertEqual(state["goal_summary"], "Revised goal summary")
+        self.assertEqual(state["plan_source"], "groq_vision")
+
+    def test_adaptive_replan_can_mark_goal_complete(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        manager.start("Click Continue", first)
+        manager.record_step_executed({
+            "executed": True, "operation": "select_control",
+            "target_label": "Continue", "mouse_click_count": 1,
+        })
+        manager.replace_remaining_actions(
+            [], goal_summary="The requested task is complete",
+            plan_source="groq_vision",
+        )
+        later = self.make_model(
+            (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+        )
+        state = manager.on_fresh_screen(later)
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["action_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
