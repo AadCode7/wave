@@ -57,6 +57,36 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertTrue(state["screen_change_detected"])
         self.assertEqual(state["current_plan"]["steps"][0]["depends_on"], [1])
 
+    def test_user_can_choose_between_duplicate_visible_click_targets(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_0002", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 120, "y": 140, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "sources": ["uia"],
+                "relationships": [],
+                "evidence": [{"id": "uia_002", "source": "uia", "text": "Sign In"}],
+            },
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 120, "y": 520, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "sources": ["uia"],
+                "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign In"}],
+            },
+        ])
+        state = manager.start("click Sign In", model)
+        self.assertEqual(state["status"], "blocked")
+        self.assertEqual(len(state["current_plan"]["target_candidates"]), 2)
+
+        state = manager.select_candidate(1)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["target_element_id"], "screen_0003")
+        self.assertEqual(step["operation"], "select_control")
+        self.assertTrue(state["current_plan"]["selected_candidate_by_user"])
+
     def test_stale_capture_does_not_advance_workflow(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
