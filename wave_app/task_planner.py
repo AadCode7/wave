@@ -204,6 +204,11 @@ def _match_action(
     for element in elements:
         role = str(element.get("role") or "")
         is_interactive_control = role == "interactive_control" and bool(element.get("actionable"))
+        is_input_target = (
+            role == "input"
+            and bool(element.get("actionable"))
+            and action["operation"] in {"focus_input", "inspect_element"}
+        )
         is_ocr_text_target = (
             action["operation"] == "select_control"
             and role == "text"
@@ -211,7 +216,7 @@ def _match_action(
             and float(element.get("confidence", 0.0)) >= 0.65
             and bool(str(element.get("text") or "").strip())
         )
-        if not (is_interactive_control or is_ocr_text_target):
+        if not (is_interactive_control or is_input_target or is_ocr_text_target):
             continue
         if action["required_role"] != "any" and role != action["required_role"]:
             continue
