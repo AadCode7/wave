@@ -36,6 +36,24 @@ def _capture_is_newer_than(snapshot: ScreenSnapshot, threshold: datetime) -> boo
         return False
 
 
+def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
+    """Summarize recorded mouse sends separately from manually confirmed steps."""
+    completed = state.get("completed_steps") or []
+    executed = [item for item in completed if item.get("execution_by_wave") is True]
+    manual = [item for item in completed if item.get("execution_by_wave") is False]
+    click_count = sum(
+        1 for item in executed
+        if (item.get("execution_result") or {}).get("executed") is True
+    )
+    summary = (
+        f"WAVE sent {click_count} approved mouse click(s)."
+        if click_count else "WAVE did not send any mouse clicks."
+    )
+    if manual:
+        summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
+    return click_count, len(manual), summary
+
+
 def _element_priority(element) -> tuple[int, int, int]:
     """Higher-value interactive and labelled elements are visited first."""
     clickable_rank = 0 if element.clickable else 1
@@ -431,13 +449,21 @@ class WaveOverlay(QWidget):
                     QMessageBox.warning(None, "WAVE target selection", str(exc))
                 return
         blockers = state.get("blockers") or ["The next action could not be planned."]
+        completed = state.get("completed_steps") or []
+        prior_clicks = sum(
+            1 for item in completed
+            if item.get("execution_by_wave") is True
+            and (item.get("execution_result") or {}).get("executed") is True
+        )
         message = (
             f"Workflow status: {state['status']}\n"
             f"Action {min(state['current_action_index'] + 1, max(1, state['action_count']))} "
             f"of {state['action_count']}\n\n"
             + "\n".join(f"• {item}" for item in blockers)
-            + "\n\nThe workflow has not executed any action."
+            + "\n\nThe current action has not been executed."
         )
+        if prior_clicks:
+            message += f" WAVE previously sent {prior_clicks} approved click(s) in this workflow."
         dialog = QMessageBox(QMessageBox.Icon.Warning, "WAVE needs a fresh screen", message)
         retry_button = dialog.addButton(
             "Scan again and retry", QMessageBox.ButtonRole.AcceptRole
@@ -466,23 +492,11 @@ class WaveOverlay(QWidget):
         state = self.workflow_manager.to_dict()
         self._persist_workflow_state()
         self.status = "Workflow planning completed"
-        completed = state.get("completed_steps") or []
-        executed = [item for item in completed if item.get("execution_by_wave") is True]
-        manual = [item for item in completed if item.get("execution_by_wave") is False]
-        click_count = sum(
-            1 for item in executed
-            if (item.get("execution_result") or {}).get("executed") is True
-        )
+        click_count, manual_count, execution_summary = _workflow_completion_summary(state)
         logger.info(
             "Workflow completed: %d steps; WAVE sent %d approved click(s); %d step(s) were manual",
-            state["completed_action_count"], click_count, len(manual),
+            state["completed_action_count"], click_count, manual_count,
         )
-        execution_summary = (
-            f"WAVE sent {click_count} approved mouse click(s)."
-            if click_count else "WAVE did not send any mouse clicks."
-        )
-        if manual:
-            execution_summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
         QMessageBox.information(
             None, "WAVE workflow completed",
             f"All {state['action_count']} requested actions were planned across fresh screens.\n"
