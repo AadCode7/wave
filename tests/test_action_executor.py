@@ -54,6 +54,56 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertFalse(result["input_text_sent"])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_click_on_ocr_text_uses_its_bounding_box(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "screen_text_0001", "role": "text", "text": "Privacy policy",
+            "actionable": False, "sources": ["ocr"], "confidence": 0.91,
+            "bounds": {"x": 400, "y": 650, "width": 120, "height": 24},
+            "relationships": [],
+            "evidence": [{
+                "id": "ocr_001", "source": "ocr", "text": "Privacy policy",
+                "confidence": 0.91,
+            }],
+        }]}
+        step = {
+            "operation": "click_text", "target_element_id": "screen_text_0001",
+            "target_label": "Privacy policy", "evidence_ids": ["ocr_001"],
+        }
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertEqual(mouse.position, (460, 662))
+        self.assertEqual(result["operation"], "click_text")
+        self.assertFalse(result["clickability_verified"])
+        self.assertEqual(len(mouse.clicks), 1)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_low_confidence_ocr_text_click_is_rejected(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "screen_text_0001", "role": "text", "text": "Privacy policy",
+            "actionable": False, "sources": ["ocr"], "confidence": 0.50,
+            "bounds": {"x": 400, "y": 650, "width": 120, "height": 24},
+            "relationships": [],
+            "evidence": [{
+                "id": "ocr_001", "source": "ocr", "text": "Privacy policy",
+                "confidence": 0.50,
+            }],
+        }]}
+        step = {
+            "operation": "click_text", "target_element_id": "screen_text_0001",
+            "target_label": "Privacy policy", "evidence_ids": ["ocr_001"],
+        }
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_unapproved_action_is_rejected(self, _platform):
         mouse = FakeMouse()
         with self.assertRaises(ActionExecutionError):
