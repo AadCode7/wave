@@ -282,3 +282,9 @@
 
 ### Verification
 - New GitHub Actions run is pending. Do not treat the changes as validated until compilation and the full unit suite pass.
+
+
+### Follow-up CI correction
+- The first Windows Actions run compiled successfully and ran 68 tests; 67 passed. The only failure was a test assertion that assumed pynput's left-button value was the string `"left"`, while Windows correctly supplied its `Button.left` enum.
+- Updated the test to assert the click count independently of the platform-specific button representation. No production-code change was needed for this failure.
+- A new Windows CI run is required for the corrected test commit.
