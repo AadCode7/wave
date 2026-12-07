@@ -140,7 +140,7 @@ class ScreenTransitionManager:
         if operation == "type_text":
             return f"type into {target}".strip()
         if operation == "focus_input":
-            return f"focus {target}".strip()
+            return f"type into {target}".strip()
         if operation == "click":
             return f"click {target}".strip()
         return f"{verb} {target}".strip()
