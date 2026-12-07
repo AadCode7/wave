@@ -265,7 +265,8 @@ def execute_approved_step(
     return {
         "executed": True,
         "operation": step["operation"],
-        "target_element_id": step["target_element_id"],
+        "target_element_id": str(target.get("id") or step["target_element_id"]),
+        "planned_target_element_id": step["target_element_id"],
         "target_label": target["label"],
         "click_position": {"x": target["x"], "y": target["y"]},
         "foreground_window": current_window,
