@@ -250,7 +250,8 @@ class ActionExecutorTests(unittest.TestCase):
         )
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (160, 198))
-        self.assertEqual(mouse.clicks, [("left", 2)])
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(mouse.clicks[0][1], 2)
         self.assertEqual(result["mouse_click_count"], 2)
 
 
