@@ -1,0 +1,6770 @@
+{
+  "schema": {
+    "name": "wave.screen_model",
+    "version": "1.1"
+  },
+  "capture": {
+    "captured_at": "2026-12-07T09:08:40.434009+00:00",
+    "screen": {
+      "width": 1920,
+      "height": 1080
+    },
+    "active_window": "wave - File Explorer",
+    "changed_percent": 94.57
+  },
+  "summary": {
+    "raw_observation_count": 180,
+    "canonical_element_count": 176,
+    "interactive_count": 77,
+    "actionable_count": 79,
+    "text_count": 85,
+    "input_count": 2,
+    "container_count": 7,
+    "roles": {
+      "container": 7,
+      "input": 2,
+      "interactive_control": 77,
+      "text": 85,
+      "ui_control": 5
+    },
+    "sources": {
+      "ocr": 80,
+      "uia": 100
+    },
+    "inferred_relationship_count": 1
+  },
+  "interpretation": {
+    "screen_kind": "form",
+    "description": "wave - File Explorer appears to contain a form with 2 input field(s)",
+    "primary_elements": [
+      {
+        "id": "screen_0004",
+        "role": "interactive_control",
+        "label": "Details",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 1510,
+          "y": 879,
+          "width": 24,
+          "height": 24
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0005",
+        "role": "interactive_control",
+        "label": "Large Icons",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 1534,
+          "y": 879,
+          "width": 24,
+          "height": 24
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0008",
+        "role": "interactive_control",
+        "label": "Vertical",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 785,
+          "y": 362,
+          "width": 17,
+          "height": 517
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0009",
+        "role": "interactive_control",
+        "label": "Line up",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 785,
+          "y": 362,
+          "width": 17,
+          "height": 17
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0010",
+        "role": "interactive_control",
+        "label": "Page up",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 785,
+          "y": 379,
+          "width": 17,
+          "height": 167
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0012",
+        "role": "interactive_control",
+        "label": "Page down",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 785,
+          "y": 825,
+          "width": 17,
+          "height": 37
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0013",
+        "role": "interactive_control",
+        "label": "Line down",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 785,
+          "y": 862,
+          "width": 17,
+          "height": 17
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0014",
+        "role": "interactive_control",
+        "label": "Videos (pinned)",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 668,
+          "y": 362,
+          "width": 39,
+          "height": 32
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0015",
+        "role": "interactive_control",
+        "label": "Sheffield (pinned)",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 668,
+          "y": 394,
+          "width": 50,
+          "height": 32
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0016",
+        "role": "interactive_control",
+        "label": "Resume (pinned)",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 668,
+          "y": 426,
+          "width": 46,
+          "height": 32
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0017",
+        "role": "interactive_control",
+        "label": "GAMES (pinned)",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 668,
+          "y": 458,
+          "width": 43,
+          "height": 32
+        },
+        "confidence": 1.0
+      },
+      {
+        "id": "screen_0018",
+        "role": "interactive_control",
+        "label": "asus (pinned)",
+        "label_is_inferred": false,
+        "bounds": {
+          "x": 668,
+          "y": 490,
+          "width": 27,
+          "height": 32
+        },
+        "confidence": 1.0
+      }
+    ],
+    "visible_text": [
+      "diagnostics",
+      "This PC",
+      "OS (C:)",
+      "wave",
+      "Search diagnostics",
+      "Sign in — Pharma RAG",
+      "Pharma RAG",
+      "Sign in",
+      "Default",
+      "empty"
+    ],
+    "uncertainties": [
+      "1 label relationship(s) are spatial guesses, not verified associations"
+    ]
+  },
+  "elements": [
+    {
+      "id": "screen_0000",
+      "role": "container",
+      "element_type": "pane",
+      "text": "PopupHost",
+      "bounds": {
+        "x": 806,
+        "y": 303,
+        "width": 22,
+        "height": 400
+      },
+      "center": {
+        "x": 817.0,
+        "y": 503.0
+      },
+      "normalized_bounds": {
+        "x": 0.41979,
+        "y": 0.28056,
+        "width": 0.01146,
+        "height": 0.37037
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_000",
+          "source": "uia",
+          "text": "PopupHost",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0001",
+      "role": "container",
+      "element_type": "pane",
+      "text": "diagnostics",
+      "bounds": {
+        "x": 615,
+        "y": 362,
+        "width": 947,
+        "height": 541
+      },
+      "center": {
+        "x": 1088.5,
+        "y": 632.5
+      },
+      "normalized_bounds": {
+        "x": 0.32031,
+        "y": 0.33519,
+        "width": 0.49323,
+        "height": 0.50093
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_001",
+          "source": "uia",
+          "text": "diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0002",
+      "role": "ui_control",
+      "element_type": "statusbar",
+      "text": "Status bar",
+      "bounds": {
+        "x": 615,
+        "y": 879,
+        "width": 947,
+        "height": 24
+      },
+      "center": {
+        "x": 1088.5,
+        "y": 891.0
+      },
+      "normalized_bounds": {
+        "x": 0.32031,
+        "y": 0.81389,
+        "width": 0.49323,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_002",
+          "source": "uia",
+          "text": "Status bar",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0003",
+      "role": "container",
+      "element_type": "group",
+      "text": "View Modes",
+      "bounds": {
+        "x": 1510,
+        "y": 879,
+        "width": 48,
+        "height": 24
+      },
+      "center": {
+        "x": 1534.0,
+        "y": 891.0
+      },
+      "normalized_bounds": {
+        "x": 0.78646,
+        "y": 0.81389,
+        "width": 0.025,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_003",
+          "source": "uia",
+          "text": "View Modes",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0004",
+      "role": "interactive_control",
+      "element_type": "radiobutton",
+      "text": "Details",
+      "bounds": {
+        "x": 1510,
+        "y": 879,
+        "width": 24,
+        "height": 24
+      },
+      "center": {
+        "x": 1522.0,
+        "y": 891.0
+      },
+      "normalized_bounds": {
+        "x": 0.78646,
+        "y": 0.81389,
+        "width": 0.0125,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_004",
+          "source": "uia",
+          "text": "Details",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0005",
+      "role": "interactive_control",
+      "element_type": "radiobutton",
+      "text": "Large Icons",
+      "bounds": {
+        "x": 1534,
+        "y": 879,
+        "width": 24,
+        "height": 24
+      },
+      "center": {
+        "x": 1546.0,
+        "y": 891.0
+      },
+      "normalized_bounds": {
+        "x": 0.79896,
+        "y": 0.81389,
+        "width": 0.0125,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_005",
+          "source": "uia",
+          "text": "Large Icons",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0006",
+      "role": "container",
+      "element_type": "pane",
+      "text": "Control Host",
+      "bounds": {
+        "x": 617,
+        "y": 362,
+        "width": 185,
+        "height": 517
+      },
+      "center": {
+        "x": 709.5,
+        "y": 620.5
+      },
+      "normalized_bounds": {
+        "x": 0.32135,
+        "y": 0.33519,
+        "width": 0.09635,
+        "height": 0.4787
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_006",
+          "source": "uia",
+          "text": "Control Host",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0007",
+      "role": "container",
+      "element_type": "tree",
+      "text": "Navigation Pane",
+      "bounds": {
+        "x": 617,
+        "y": 362,
+        "width": 185,
+        "height": 517
+      },
+      "center": {
+        "x": 709.5,
+        "y": 620.5
+      },
+      "normalized_bounds": {
+        "x": 0.32135,
+        "y": 0.33519,
+        "width": 0.09635,
+        "height": 0.4787
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_007",
+          "source": "uia",
+          "text": "Navigation Pane",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0008",
+      "role": "interactive_control",
+      "element_type": "scrollbar",
+      "text": "Vertical",
+      "bounds": {
+        "x": 785,
+        "y": 362,
+        "width": 17,
+        "height": 517
+      },
+      "center": {
+        "x": 793.5,
+        "y": 620.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.33519,
+        "width": 0.00885,
+        "height": 0.4787
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_008",
+          "source": "uia",
+          "text": "Vertical",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0009",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Line up",
+      "bounds": {
+        "x": 785,
+        "y": 362,
+        "width": 17,
+        "height": 17
+      },
+      "center": {
+        "x": 793.5,
+        "y": 370.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.33519,
+        "width": 0.00885,
+        "height": 0.01574
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_009",
+          "source": "uia",
+          "text": "Line up",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0010",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Page up",
+      "bounds": {
+        "x": 785,
+        "y": 379,
+        "width": 17,
+        "height": 167
+      },
+      "center": {
+        "x": 793.5,
+        "y": 462.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.35093,
+        "width": 0.00885,
+        "height": 0.15463
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_010",
+          "source": "uia",
+          "text": "Page up",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0011",
+      "role": "ui_control",
+      "element_type": "thumb",
+      "text": "Position",
+      "bounds": {
+        "x": 785,
+        "y": 546,
+        "width": 17,
+        "height": 279
+      },
+      "center": {
+        "x": 793.5,
+        "y": 685.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.50556,
+        "width": 0.00885,
+        "height": 0.25833
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_011",
+          "source": "uia",
+          "text": "Position",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0012",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Page down",
+      "bounds": {
+        "x": 785,
+        "y": 825,
+        "width": 17,
+        "height": 37
+      },
+      "center": {
+        "x": 793.5,
+        "y": 843.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.76389,
+        "width": 0.00885,
+        "height": 0.03426
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_012",
+          "source": "uia",
+          "text": "Page down",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0013",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Line down",
+      "bounds": {
+        "x": 785,
+        "y": 862,
+        "width": 17,
+        "height": 17
+      },
+      "center": {
+        "x": 793.5,
+        "y": 870.5
+      },
+      "normalized_bounds": {
+        "x": 0.40885,
+        "y": 0.79815,
+        "width": 0.00885,
+        "height": 0.01574
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_013",
+          "source": "uia",
+          "text": "Line down",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0014",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Videos (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 362,
+        "width": 39,
+        "height": 32
+      },
+      "center": {
+        "x": 687.5,
+        "y": 378.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.33519,
+        "width": 0.02031,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_014",
+          "source": "uia",
+          "text": "Videos (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0015",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Sheffield (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 394,
+        "width": 50,
+        "height": 32
+      },
+      "center": {
+        "x": 693.0,
+        "y": 410.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.36481,
+        "width": 0.02604,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_015",
+          "source": "uia",
+          "text": "Sheffield (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0016",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Resume (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 426,
+        "width": 46,
+        "height": 32
+      },
+      "center": {
+        "x": 691.0,
+        "y": 442.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.39444,
+        "width": 0.02396,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_016",
+          "source": "uia",
+          "text": "Resume (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0017",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "GAMES (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 458,
+        "width": 43,
+        "height": 32
+      },
+      "center": {
+        "x": 689.5,
+        "y": 474.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.42407,
+        "width": 0.0224,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_017",
+          "source": "uia",
+          "text": "GAMES (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0018",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "asus (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 490,
+        "width": 27,
+        "height": 32
+      },
+      "center": {
+        "x": 681.5,
+        "y": 506.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.4537,
+        "width": 0.01406,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_018",
+          "source": "uia",
+          "text": "asus (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0019",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Screenshots (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 522,
+        "width": 67,
+        "height": 32
+      },
+      "center": {
+        "x": 701.5,
+        "y": 538.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.48333,
+        "width": 0.0349,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_019",
+          "source": "uia",
+          "text": "Screenshots (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0020",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Movies (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 554,
+        "width": 42,
+        "height": 32
+      },
+      "center": {
+        "x": 689.0,
+        "y": 570.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.51296,
+        "width": 0.02187,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_020",
+          "source": "uia",
+          "text": "Movies (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0021",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "AsusFanControl (pinned)",
+      "bounds": {
+        "x": 668,
+        "y": 586,
+        "width": 88,
+        "height": 32
+      },
+      "center": {
+        "x": 712.0,
+        "y": 602.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.54259,
+        "width": 0.04583,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_021",
+          "source": "uia",
+          "text": "AsusFanControl (pinned)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0022",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "GTA",
+      "bounds": {
+        "x": 668,
+        "y": 618,
+        "width": 26,
+        "height": 32
+      },
+      "center": {
+        "x": 681.0,
+        "y": 634.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.57222,
+        "width": 0.01354,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_022",
+          "source": "uia",
+          "text": "GTA",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0023",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "4",
+      "bounds": {
+        "x": 668,
+        "y": 650,
+        "width": 10,
+        "height": 32
+      },
+      "center": {
+        "x": 673.0,
+        "y": 666.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.60185,
+        "width": 0.00521,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_023",
+          "source": "uia",
+          "text": "4",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0024",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "logs",
+      "bounds": {
+        "x": 668,
+        "y": 682,
+        "width": 26,
+        "height": 32
+      },
+      "center": {
+        "x": 681.0,
+        "y": 698.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.63148,
+        "width": 0.01354,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_024",
+          "source": "uia",
+          "text": "logs",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0025",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "End of Quick Access - diagnostics",
+      "bounds": {
+        "x": 668,
+        "y": 714,
+        "width": 64,
+        "height": 32
+      },
+      "center": {
+        "x": 700.0,
+        "y": 730.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.66111,
+        "width": 0.03333,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_025",
+          "source": "uia",
+          "text": "End of Quick Access - diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0026",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "This PC",
+      "bounds": {
+        "x": 668,
+        "y": 778,
+        "width": 44,
+        "height": 32
+      },
+      "center": {
+        "x": 690.0,
+        "y": 794.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.72037,
+        "width": 0.02292,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_026",
+          "source": "uia",
+          "text": "This PC",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0027",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "OS (C:)",
+      "bounds": {
+        "x": 676,
+        "y": 810,
+        "width": 41,
+        "height": 32
+      },
+      "center": {
+        "x": 696.5,
+        "y": 826.0
+      },
+      "normalized_bounds": {
+        "x": 0.35208,
+        "y": 0.75,
+        "width": 0.02135,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_027",
+          "source": "uia",
+          "text": "OS (C:)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0028",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Network",
+      "bounds": {
+        "x": 668,
+        "y": 842,
+        "width": 49,
+        "height": 32
+      },
+      "center": {
+        "x": 692.5,
+        "y": 858.0
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.77963,
+        "width": 0.02552,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_028",
+          "source": "uia",
+          "text": "Network",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0029",
+      "role": "interactive_control",
+      "element_type": "treeitem",
+      "text": "Linux",
+      "bounds": {
+        "x": 668,
+        "y": 874,
+        "width": 32,
+        "height": 5
+      },
+      "center": {
+        "x": 684.0,
+        "y": 876.5
+      },
+      "normalized_bounds": {
+        "x": 0.34792,
+        "y": 0.80926,
+        "width": 0.01667,
+        "height": 0.00463
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_029",
+          "source": "uia",
+          "text": "Linux",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0030",
+      "role": "interactive_control",
+      "element_type": "tabitem",
+      "text": "diagnostics",
+      "bounds": {
+        "x": 619,
+        "y": 234,
+        "width": 248,
+        "height": 32
+      },
+      "center": {
+        "x": 743.0,
+        "y": 250.0
+      },
+      "normalized_bounds": {
+        "x": 0.3224,
+        "y": 0.21667,
+        "width": 0.12917,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_030",
+          "source": "uia",
+          "text": "diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0031",
+      "role": "text",
+      "element_type": "text",
+      "text": "diagnostics",
+      "bounds": {
+        "x": 657,
+        "y": 242,
+        "width": 63,
+        "height": 15
+      },
+      "center": {
+        "x": 688.5,
+        "y": 249.5
+      },
+      "normalized_bounds": {
+        "x": 0.34219,
+        "y": 0.22407,
+        "width": 0.03281,
+        "height": 0.01389
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_031",
+          "source": "uia",
+          "text": "diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0032",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Close Tab",
+      "bounds": {
+        "x": 827,
+        "y": 238,
+        "width": 32,
+        "height": 24
+      },
+      "center": {
+        "x": 843.0,
+        "y": 250.0
+      },
+      "normalized_bounds": {
+        "x": 0.43073,
+        "y": 0.22037,
+        "width": 0.01667,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_032",
+          "source": "uia",
+          "text": "Close Tab",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0033",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Add New Tab",
+      "bounds": {
+        "x": 870,
+        "y": 239,
+        "width": 32,
+        "height": 24
+      },
+      "center": {
+        "x": 886.0,
+        "y": 251.0
+      },
+      "normalized_bounds": {
+        "x": 0.45312,
+        "y": 0.2213,
+        "width": 0.01667,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_033",
+          "source": "uia",
+          "text": "Add New Tab",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0034",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Back",
+      "bounds": {
+        "x": 626,
+        "y": 274,
+        "width": 32,
+        "height": 32
+      },
+      "center": {
+        "x": 642.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.32604,
+        "y": 0.2537,
+        "width": 0.01667,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_034",
+          "source": "uia",
+          "text": "Back",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0035",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Forward",
+      "bounds": {
+        "x": 674,
+        "y": 274,
+        "width": 32,
+        "height": 32
+      },
+      "center": {
+        "x": 690.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.35104,
+        "y": 0.2537,
+        "width": 0.01667,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_035",
+          "source": "uia",
+          "text": "Forward",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0036",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Up to \"wave\" (Alt + Up Arrow)",
+      "bounds": {
+        "x": 722,
+        "y": 274,
+        "width": 32,
+        "height": 32
+      },
+      "center": {
+        "x": 738.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.37604,
+        "y": 0.2537,
+        "width": 0.01667,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_036",
+          "source": "uia",
+          "text": "Up to \"wave\" (Alt + Up Arrow)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0037",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Refresh \"diagnostics\" (F5)",
+      "bounds": {
+        "x": 770,
+        "y": 274,
+        "width": 32,
+        "height": 32
+      },
+      "center": {
+        "x": 786.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.40104,
+        "y": 0.2537,
+        "width": 0.01667,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_037",
+          "source": "uia",
+          "text": "Refresh \"diagnostics\" (F5)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0038",
+      "role": "input",
+      "element_type": "edit",
+      "text": "C:\\Program Files\\Tesseract-OCR",
+      "bounds": {
+        "x": 816,
+        "y": 274,
+        "width": 520,
+        "height": 32
+      },
+      "center": {
+        "x": 1076.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.425,
+        "y": 0.2537,
+        "width": 0.27083,
+        "height": 0.02963
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_038",
+          "source": "uia",
+          "text": "C:\\Program Files\\Tesseract-OCR",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": [
+        {
+          "type": "candidate_label",
+          "target_id": "screen_0112",
+          "confidence": 0.87,
+          "basis": "spatial_heuristic",
+          "position": "left_of",
+          "status": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "screen_0039",
+      "role": "interactive_control",
+      "element_type": "splitbutton",
+      "text": "This PC",
+      "bounds": {
+        "x": 829,
+        "y": 278,
+        "width": 51,
+        "height": 24
+      },
+      "center": {
+        "x": 854.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.43177,
+        "y": 0.25741,
+        "width": 0.02656,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_039",
+          "source": "uia",
+          "text": "This PC",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0040",
+      "role": "interactive_control",
+      "element_type": "splitbutton",
+      "text": "This PC",
+      "bounds": {
+        "x": 880,
+        "y": 278,
+        "width": 86,
+        "height": 24
+      },
+      "center": {
+        "x": 923.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.45833,
+        "y": 0.25741,
+        "width": 0.04479,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_040",
+          "source": "uia",
+          "text": "This PC",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0041",
+      "role": "text",
+      "element_type": "text",
+      "text": "This PC",
+      "bounds": {
+        "x": 889,
+        "y": 280,
+        "width": 45,
+        "height": 19
+      },
+      "center": {
+        "x": 911.5,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.46302,
+        "y": 0.25926,
+        "width": 0.02344,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_041",
+          "source": "uia",
+          "text": "This PC",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0042",
+      "role": "interactive_control",
+      "element_type": "splitbutton",
+      "text": "OS (C:)",
+      "bounds": {
+        "x": 966,
+        "y": 278,
+        "width": 83,
+        "height": 24
+      },
+      "center": {
+        "x": 1007.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.50313,
+        "y": 0.25741,
+        "width": 0.04323,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_042",
+          "source": "uia",
+          "text": "OS (C:)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0043",
+      "role": "text",
+      "element_type": "text",
+      "text": "OS (C:)",
+      "bounds": {
+        "x": 975,
+        "y": 280,
+        "width": 42,
+        "height": 19
+      },
+      "center": {
+        "x": 996.0,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.50781,
+        "y": 0.25926,
+        "width": 0.02187,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_043",
+          "source": "uia",
+          "text": "OS (C:)",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0044",
+      "role": "interactive_control",
+      "element_type": "splitbutton",
+      "text": "wave",
+      "bounds": {
+        "x": 1049,
+        "y": 278,
+        "width": 73,
+        "height": 24
+      },
+      "center": {
+        "x": 1085.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.54635,
+        "y": 0.25741,
+        "width": 0.03802,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "ocr",
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_044",
+          "source": "uia",
+          "text": "wave",
+          "confidence": 1.0
+        },
+        {
+          "id": "ocr_020",
+          "source": "ocr",
+          "text": "wave",
+          "confidence": 0.95
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0045",
+      "role": "text",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": {
+        "x": 1058,
+        "y": 280,
+        "width": 32,
+        "height": 19
+      },
+      "center": {
+        "x": 1074.0,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.55104,
+        "y": 0.25926,
+        "width": 0.01667,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_045",
+          "source": "uia",
+          "text": "wave",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0046",
+      "role": "interactive_control",
+      "element_type": "splitbutton",
+      "text": "diagnostics",
+      "bounds": {
+        "x": 1122,
+        "y": 278,
+        "width": 88,
+        "height": 24
+      },
+      "center": {
+        "x": 1166.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.58437,
+        "y": 0.25741,
+        "width": 0.04583,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_046",
+          "source": "uia",
+          "text": "diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0047",
+      "role": "text",
+      "element_type": "text",
+      "text": "diagnostics",
+      "bounds": {
+        "x": 1131,
+        "y": 280,
+        "width": 70,
+        "height": 19
+      },
+      "center": {
+        "x": 1166.0,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.58906,
+        "y": 0.25926,
+        "width": 0.03646,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_047",
+          "source": "uia",
+          "text": "diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0048",
+      "role": "text",
+      "element_type": "text",
+      "text": "Search diagnostics",
+      "bounds": {
+        "x": 1355,
+        "y": 280,
+        "width": 119,
+        "height": 19
+      },
+      "center": {
+        "x": 1414.5,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.70573,
+        "y": 0.25926,
+        "width": 0.06198,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_048",
+          "source": "uia",
+          "text": "Search diagnostics",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0049",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "New",
+      "bounds": {
+        "x": 621,
+        "y": 315,
+        "width": 86,
+        "height": 46
+      },
+      "center": {
+        "x": 664.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.32344,
+        "y": 0.29167,
+        "width": 0.04479,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "ocr",
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_049",
+          "source": "uia",
+          "text": "New",
+          "confidence": 1.0
+        },
+        {
+          "id": "ocr_026",
+          "source": "ocr",
+          "text": "New",
+          "confidence": 0.9
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0050",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Cut",
+      "bounds": {
+        "x": 718,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 738.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.37396,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_050",
+          "source": "uia",
+          "text": "Cut",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0051",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Copy",
+      "bounds": {
+        "x": 766,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 786.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.39896,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_051",
+          "source": "uia",
+          "text": "Copy",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0052",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Paste",
+      "bounds": {
+        "x": 814,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 834.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.42396,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_052",
+          "source": "uia",
+          "text": "Paste",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0053",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Rename",
+      "bounds": {
+        "x": 862,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 882.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.44896,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_053",
+          "source": "uia",
+          "text": "Rename",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0054",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Share",
+      "bounds": {
+        "x": 910,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 930.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.47396,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_054",
+          "source": "uia",
+          "text": "Share",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0055",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Delete",
+      "bounds": {
+        "x": 958,
+        "y": 315,
+        "width": 40,
+        "height": 46
+      },
+      "center": {
+        "x": 978.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.49896,
+        "y": 0.29167,
+        "width": 0.02083,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_055",
+          "source": "uia",
+          "text": "Delete",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0056",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Sort",
+      "bounds": {
+        "x": 1009,
+        "y": 315,
+        "width": 84,
+        "height": 46
+      },
+      "center": {
+        "x": 1051.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.52552,
+        "y": 0.29167,
+        "width": 0.04375,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "ocr",
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_056",
+          "source": "uia",
+          "text": "Sort",
+          "confidence": 1.0
+        },
+        {
+          "id": "ocr_033",
+          "source": "ocr",
+          "text": "Sort",
+          "confidence": 0.9
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0057",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "View",
+      "bounds": {
+        "x": 1097,
+        "y": 315,
+        "width": 87,
+        "height": 46
+      },
+      "center": {
+        "x": 1140.5,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.57135,
+        "y": 0.29167,
+        "width": 0.04531,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "ocr",
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_057",
+          "source": "uia",
+          "text": "View",
+          "confidence": 1.0
+        },
+        {
+          "id": "ocr_035",
+          "source": "ocr",
+          "text": "View",
+          "confidence": 0.82
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0058",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "More options",
+      "bounds": {
+        "x": 1191,
+        "y": 315,
+        "width": 48,
+        "height": 46
+      },
+      "center": {
+        "x": 1215.0,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.62031,
+        "y": 0.29167,
+        "width": 0.025,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_058",
+          "source": "uia",
+          "text": "More options",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0059",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Details",
+      "bounds": {
+        "x": 1467,
+        "y": 315,
+        "width": 85,
+        "height": 46
+      },
+      "center": {
+        "x": 1509.5,
+        "y": 338.0
+      },
+      "normalized_bounds": {
+        "x": 0.76406,
+        "y": 0.29167,
+        "width": 0.04427,
+        "height": 0.04259
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_059",
+          "source": "uia",
+          "text": "Details",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0060",
+      "role": "ui_control",
+      "element_type": "menubar",
+      "text": "System",
+      "bounds": {
+        "x": 615,
+        "y": 234,
+        "width": 22,
+        "height": 22
+      },
+      "center": {
+        "x": 626.0,
+        "y": 245.0
+      },
+      "normalized_bounds": {
+        "x": 0.32031,
+        "y": 0.21667,
+        "width": 0.01146,
+        "height": 0.02037
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_060",
+          "source": "uia",
+          "text": "System",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0061",
+      "role": "interactive_control",
+      "element_type": "menuitem",
+      "text": "System",
+      "bounds": {
+        "x": 615,
+        "y": 234,
+        "width": 22,
+        "height": 22
+      },
+      "center": {
+        "x": 626.0,
+        "y": 245.0
+      },
+      "normalized_bounds": {
+        "x": 0.32031,
+        "y": 0.21667,
+        "width": 0.01146,
+        "height": 0.02037
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_061",
+          "source": "uia",
+          "text": "System",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0062",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Minimize",
+      "bounds": {
+        "x": 1423,
+        "y": 227,
+        "width": 47,
+        "height": 30
+      },
+      "center": {
+        "x": 1446.5,
+        "y": 242.0
+      },
+      "normalized_bounds": {
+        "x": 0.74115,
+        "y": 0.21019,
+        "width": 0.02448,
+        "height": 0.02778
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_062",
+          "source": "uia",
+          "text": "Minimize",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0063",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Maximize",
+      "bounds": {
+        "x": 1470,
+        "y": 227,
+        "width": 46,
+        "height": 30
+      },
+      "center": {
+        "x": 1493.0,
+        "y": 242.0
+      },
+      "normalized_bounds": {
+        "x": 0.76562,
+        "y": 0.21019,
+        "width": 0.02396,
+        "height": 0.02778
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_063",
+          "source": "uia",
+          "text": "Maximize",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0064",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Close",
+      "bounds": {
+        "x": 1516,
+        "y": 227,
+        "width": 47,
+        "height": 30
+      },
+      "center": {
+        "x": 1539.5,
+        "y": 242.0
+      },
+      "normalized_bounds": {
+        "x": 0.78958,
+        "y": 0.21019,
+        "width": 0.02448,
+        "height": 0.02778
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_064",
+          "source": "uia",
+          "text": "Close",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0065",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Minimize",
+      "bounds": {
+        "x": -32129,
+        "y": -31999,
+        "width": 45,
+        "height": 39
+      },
+      "center": {
+        "x": -32106.5,
+        "y": -31979.5
+      },
+      "normalized_bounds": {
+        "x": -16.73385,
+        "y": -29.6287,
+        "width": 0.02344,
+        "height": 0.03611
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_065",
+          "source": "uia",
+          "text": "Minimize",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0066",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Maximize",
+      "bounds": {
+        "x": -32084,
+        "y": -31999,
+        "width": 46,
+        "height": 39
+      },
+      "center": {
+        "x": -32061.0,
+        "y": -31979.5
+      },
+      "normalized_bounds": {
+        "x": -16.71042,
+        "y": -29.6287,
+        "width": 0.02396,
+        "height": 0.03611
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_066",
+          "source": "uia",
+          "text": "Maximize",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0067",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Close",
+      "bounds": {
+        "x": -32038,
+        "y": -31999,
+        "width": 46,
+        "height": 39
+      },
+      "center": {
+        "x": -32015.0,
+        "y": -31979.5
+      },
+      "normalized_bounds": {
+        "x": -16.68646,
+        "y": -29.6287,
+        "width": 0.02396,
+        "height": 0.03611
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_067",
+          "source": "uia",
+          "text": "Close",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0068",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Back",
+      "bounds": {
+        "x": -31992,
+        "y": -31954,
+        "width": 40,
+        "height": 34
+      },
+      "center": {
+        "x": -31972.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -16.6625,
+        "y": -29.58704,
+        "width": 0.02083,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_068",
+          "source": "uia",
+          "text": "Back",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0069",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Forward",
+      "bounds": {
+        "x": -31950,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -31933.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -16.64062,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_069",
+          "source": "uia",
+          "text": "Forward",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0070",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Reload",
+      "bounds": {
+        "x": -31914,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -31897.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -16.62187,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_070",
+          "source": "uia",
+          "text": "Reload",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0071",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "View site information",
+      "bounds": {
+        "x": -31866,
+        "y": -31949,
+        "width": 24,
+        "height": 24
+      },
+      "center": {
+        "x": -31854.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -16.59688,
+        "y": -29.58241,
+        "width": 0.0125,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_071",
+          "source": "uia",
+          "text": "View site information",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0072",
+      "role": "input",
+      "element_type": "edit",
+      "text": "pharmarag.vercel.app/login",
+      "bounds": {
+        "x": -31834,
+        "y": -31949,
+        "width": 1489,
+        "height": 24
+      },
+      "center": {
+        "x": -31089.5,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -16.58021,
+        "y": -29.58241,
+        "width": 0.77552,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_072",
+          "source": "uia",
+          "text": "pharmarag.vercel.app/login",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0073",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Bookmark this tab",
+      "bounds": {
+        "x": -30337,
+        "y": -31949,
+        "width": 24,
+        "height": 24
+      },
+      "center": {
+        "x": -30325.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.80052,
+        "y": -29.58241,
+        "width": 0.0125,
+        "height": 0.02222
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_073",
+          "source": "uia",
+          "text": "Bookmark this tab",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0074",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Mute Tab Extension\nWants access to this site",
+      "bounds": {
+        "x": -30292,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -30275.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.77708,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_074",
+          "source": "uia",
+          "text": "Mute Tab Extension\nWants access to this site",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0075",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Extensions",
+      "bounds": {
+        "x": -30256,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -30239.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.75833,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_075",
+          "source": "uia",
+          "text": "Extensions",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0076",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Search this tab with Google Lens - pinned",
+      "bounds": {
+        "x": -30202,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -30185.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.73021,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_076",
+          "source": "uia",
+          "text": "Search this tab with Google Lens - pinned",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0077",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "real",
+      "bounds": {
+        "x": -30148,
+        "y": -31954,
+        "width": 34,
+        "height": 34
+      },
+      "center": {
+        "x": -30131.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.70208,
+        "y": -29.58704,
+        "width": 0.01771,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_077",
+          "source": "uia",
+          "text": "real",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0078",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Chrome",
+      "bounds": {
+        "x": -30112,
+        "y": -31954,
+        "width": 40,
+        "height": 34
+      },
+      "center": {
+        "x": -30092.0,
+        "y": -31937.0
+      },
+      "normalized_bounds": {
+        "x": -15.68333,
+        "y": -29.58704,
+        "width": 0.02083,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_078",
+          "source": "uia",
+          "text": "Chrome",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0079",
+      "role": "container",
+      "element_type": "toolbar",
+      "text": "Bookmarks",
+      "bounds": {
+        "x": -31992,
+        "y": -31914,
+        "width": 1920,
+        "height": 34
+      },
+      "center": {
+        "x": -31032.0,
+        "y": -31897.0
+      },
+      "normalized_bounds": {
+        "x": -16.6625,
+        "y": -29.55,
+        "width": 1.0,
+        "height": 0.03148
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_079",
+          "source": "uia",
+          "text": "Bookmarks",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0080",
+      "role": "container",
+      "element_type": "toolbar",
+      "text": "Saved Tab Groups",
+      "bounds": {
+        "x": -31986,
+        "y": -31914,
+        "width": 36,
+        "height": 28
+      },
+      "center": {
+        "x": -31968.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.65938,
+        "y": -29.55,
+        "width": 0.01875,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_080",
+          "source": "uia",
+          "text": "Saved Tab Groups",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0081",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Tab groups",
+      "bounds": {
+        "x": -31986,
+        "y": -31914,
+        "width": 28,
+        "height": 28
+      },
+      "center": {
+        "x": -31972.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.65938,
+        "y": -29.55,
+        "width": 0.01458,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_081",
+          "source": "uia",
+          "text": "Tab groups",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0082",
+      "role": "ui_control",
+      "element_type": "separator",
+      "text": "Separator",
+      "bounds": {
+        "x": -31950,
+        "y": -31908,
+        "width": 10,
+        "height": 16
+      },
+      "center": {
+        "x": -31945.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.64062,
+        "y": -29.54444,
+        "width": 0.00521,
+        "height": 0.01481
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_082",
+          "source": "uia",
+          "text": "Separator",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0083",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "🔥 Kaggle's 5-Day Gen AI Intensive Course | Kaggle",
+      "bounds": {
+        "x": -31940,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -31865.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.63542,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_083",
+          "source": "uia",
+          "text": "🔥 Kaggle's 5-Day Gen AI Intensive Course | Kaggle",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0084",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Vertex AI Studio | Google Cloud",
+      "bounds": {
+        "x": -31786,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -31711.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.55521,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_084",
+          "source": "uia",
+          "text": "Vertex AI Studio | Google Cloud",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0085",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Software Engineer Intern - 203091 - Electronic Arts",
+      "bounds": {
+        "x": -31632,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -31557.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.475,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_085",
+          "source": "uia",
+          "text": "Software Engineer Intern - 203091 - Electronic Arts",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0086",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Learn from top companies and set yourself apart",
+      "bounds": {
+        "x": -31478,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -31403.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.39479,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_086",
+          "source": "uia",
+          "text": "Learn from top companies and set yourself apart",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0087",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "UK Job Interview Prep",
+      "bounds": {
+        "x": -31324,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -31249.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.31458,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_087",
+          "source": "uia",
+          "text": "UK Job Interview Prep",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0088",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Github_projects",
+      "bounds": {
+        "x": -31170,
+        "y": -31914,
+        "width": 117,
+        "height": 28
+      },
+      "center": {
+        "x": -31111.5,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.23438,
+        "y": -29.55,
+        "width": 0.06094,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_088",
+          "source": "uia",
+          "text": "Github_projects",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0089",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "mrdbourke/pytorch-deep-learning: Materials for the Learn PyTorch for Deep Learning: Zero to Mastery course.",
+      "bounds": {
+        "x": -31049,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -30974.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.17135,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_089",
+          "source": "uia",
+          "text": "mrdbourke/pytorch-deep-learning: Materials for the Learn PyTorch for Deep Learning: Zero to Mastery course.",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0090",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Watch Sports Online: Free Sports Streaming",
+      "bounds": {
+        "x": -30895,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -30820.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.09115,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_090",
+          "source": "uia",
+          "text": "Watch Sports Online: Free Sports Streaming",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0091",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "AWS Skill Builder",
+      "bounds": {
+        "x": -30741,
+        "y": -31914,
+        "width": 124,
+        "height": 28
+      },
+      "center": {
+        "x": -30679.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -16.01094,
+        "y": -29.55,
+        "width": 0.06458,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_091",
+          "source": "uia",
+          "text": "AWS Skill Builder",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0092",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "jwasham/coding-interview-university: A complete computer science study plan to become a software engineer.",
+      "bounds": {
+        "x": -30613,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -30538.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -15.94427,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_092",
+          "source": "uia",
+          "text": "jwasham/coding-interview-university: A complete computer science study plan to become a software engineer.",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0093",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Manifold AI Learning - YouTube",
+      "bounds": {
+        "x": -30459,
+        "y": -31914,
+        "width": 150,
+        "height": 28
+      },
+      "center": {
+        "x": -30384.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -15.86406,
+        "y": -29.55,
+        "width": 0.07812,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_093",
+          "source": "uia",
+          "text": "Manifold AI Learning - YouTube",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0094",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "Menu containing hidden bookmarks",
+      "bounds": {
+        "x": -30240,
+        "y": -31914,
+        "width": 28,
+        "height": 28
+      },
+      "center": {
+        "x": -30226.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -15.75,
+        "y": -29.55,
+        "width": 0.01458,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_094",
+          "source": "uia",
+          "text": "Menu containing hidden bookmarks",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0095",
+      "role": "interactive_control",
+      "element_type": "button",
+      "text": "All Bookmarks",
+      "bounds": {
+        "x": -30194,
+        "y": -31914,
+        "width": 114,
+        "height": 28
+      },
+      "center": {
+        "x": -30137.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -15.72604,
+        "y": -29.55,
+        "width": 0.05937,
+        "height": 0.02593
+      },
+      "confidence": 1.0,
+      "clickable": true,
+      "actionable": true,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_095",
+          "source": "uia",
+          "text": "All Bookmarks",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0096",
+      "role": "ui_control",
+      "element_type": "separator",
+      "text": "Separator",
+      "bounds": {
+        "x": -30212,
+        "y": -31908,
+        "width": 18,
+        "height": 16
+      },
+      "center": {
+        "x": -30203.0,
+        "y": -31900.0
+      },
+      "normalized_bounds": {
+        "x": -15.73542,
+        "y": -29.54444,
+        "width": 0.00937,
+        "height": 0.01481
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_096",
+          "source": "uia",
+          "text": "Separator",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0097",
+      "role": "text",
+      "element_type": "document",
+      "text": "Sign in — Pharma RAG",
+      "bounds": {
+        "x": 0,
+        "y": 121,
+        "width": 1920,
+        "height": 911
+      },
+      "center": {
+        "x": 960.0,
+        "y": 576.5
+      },
+      "normalized_bounds": {
+        "x": 0.0,
+        "y": 0.11204,
+        "width": 1.0,
+        "height": 0.84352
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_097",
+          "source": "uia",
+          "text": "Sign in — Pharma RAG",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0098",
+      "role": "text",
+      "element_type": "text",
+      "text": "Pharma RAG",
+      "bounds": {
+        "x": 922,
+        "y": 328,
+        "width": 76,
+        "height": 19
+      },
+      "center": {
+        "x": 960.0,
+        "y": 337.5
+      },
+      "normalized_bounds": {
+        "x": 0.48021,
+        "y": 0.3037,
+        "width": 0.03958,
+        "height": 0.01759
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_098",
+          "source": "uia",
+          "text": "Pharma RAG",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0099",
+      "role": "text",
+      "element_type": "text",
+      "text": "Sign in",
+      "bounds": {
+        "x": 803,
+        "y": 373,
+        "width": 314,
+        "height": 41
+      },
+      "center": {
+        "x": 960.0,
+        "y": 393.5
+      },
+      "normalized_bounds": {
+        "x": 0.41823,
+        "y": 0.34537,
+        "width": 0.16354,
+        "height": 0.03796
+      },
+      "confidence": 1.0,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "uia"
+      ],
+      "evidence": [
+        {
+          "id": "uia_099",
+          "source": "uia",
+          "text": "Sign in",
+          "confidence": 1.0
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0100",
+      "role": "text",
+      "element_type": "text",
+      "text": "Default",
+      "bounds": {
+        "x": 20,
+        "y": 45,
+        "width": 37,
+        "height": 9
+      },
+      "center": {
+        "x": 38.5,
+        "y": 49.5
+      },
+      "normalized_bounds": {
+        "x": 0.01042,
+        "y": 0.04167,
+        "width": 0.01927,
+        "height": 0.00833
+      },
+      "confidence": 0.84,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_000",
+          "source": "ocr",
+          "text": "Default",
+          "confidence": 0.84
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0101",
+      "role": "text",
+      "element_type": "text",
+      "text": "empty",
+      "bounds": {
+        "x": 97,
+        "y": 46,
+        "width": 34,
+        "height": 11
+      },
+      "center": {
+        "x": 114.0,
+        "y": 51.5
+      },
+      "normalized_bounds": {
+        "x": 0.05052,
+        "y": 0.04259,
+        "width": 0.01771,
+        "height": 0.01019
+      },
+      "confidence": 0.57,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_001",
+          "source": "ocr",
+          "text": "empty",
+          "confidence": 0.57
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0102",
+      "role": "text",
+      "element_type": "text",
+      "text": "eo",
+      "bounds": {
+        "x": 1136,
+        "y": 77,
+        "width": 22,
+        "height": 7
+      },
+      "center": {
+        "x": 1147.0,
+        "y": 80.5
+      },
+      "normalized_bounds": {
+        "x": 0.59167,
+        "y": 0.0713,
+        "width": 0.01146,
+        "height": 0.00648
+      },
+      "confidence": 0.55,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_002",
+          "source": "ocr",
+          "text": "eo",
+          "confidence": 0.55
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0103",
+      "role": "text",
+      "element_type": "text",
+      "text": ">",
+      "bounds": {
+        "x": 1057,
+        "y": 169,
+        "width": 11,
+        "height": 17
+      },
+      "center": {
+        "x": 1062.5,
+        "y": 177.5
+      },
+      "normalized_bounds": {
+        "x": 0.55052,
+        "y": 0.15648,
+        "width": 0.00573,
+        "height": 0.01574
+      },
+      "confidence": 0.76,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_003",
+          "source": "ocr",
+          "text": ">",
+          "confidence": 0.76
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0104",
+      "role": "text",
+      "element_type": "text",
+      "text": "oS",
+      "bounds": {
+        "x": 1098,
+        "y": 149,
+        "width": 35,
+        "height": 33
+      },
+      "center": {
+        "x": 1115.5,
+        "y": 165.5
+      },
+      "normalized_bounds": {
+        "x": 0.57188,
+        "y": 0.13796,
+        "width": 0.01823,
+        "height": 0.03056
+      },
+      "confidence": 0.4,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_004",
+          "source": "ocr",
+          "text": "oS",
+          "confidence": 0.4
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0105",
+      "role": "text",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": {
+        "x": 3,
+        "y": 213,
+        "width": 60,
+        "height": 11
+      },
+      "center": {
+        "x": 33.0,
+        "y": 218.5
+      },
+      "normalized_bounds": {
+        "x": 0.00156,
+        "y": 0.19722,
+        "width": 0.03125,
+        "height": 0.01019
+      },
+      "confidence": 0.86,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_005",
+          "source": "ocr",
+          "text": "Aadit_Than.",
+          "confidence": 0.86
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0106",
+      "role": "text",
+      "element_type": "text",
+      "text": "fa]",
+      "bounds": {
+        "x": 1488,
+        "y": 236,
+        "width": 10,
+        "height": 10
+      },
+      "center": {
+        "x": 1493.0,
+        "y": 241.0
+      },
+      "normalized_bounds": {
+        "x": 0.775,
+        "y": 0.21852,
+        "width": 0.00521,
+        "height": 0.00926
+      },
+      "confidence": 0.59,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_006",
+          "source": "ocr",
+          "text": "fa]",
+          "confidence": 0.59
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0107",
+      "role": "text",
+      "element_type": "text",
+      "text": "x",
+      "bounds": {
+        "x": 1534,
+        "y": 236,
+        "width": 10,
+        "height": 10
+      },
+      "center": {
+        "x": 1539.0,
+        "y": 241.0
+      },
+      "normalized_bounds": {
+        "x": 0.79896,
+        "y": 0.21852,
+        "width": 0.00521,
+        "height": 0.00926
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_007",
+          "source": "ocr",
+          "text": "x",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0108",
+      "role": "text",
+      "element_type": "text",
+      "text": "@",
+      "bounds": {
+        "x": 631,
+        "y": 243,
+        "width": 16,
+        "height": 13
+      },
+      "center": {
+        "x": 639.0,
+        "y": 249.5
+      },
+      "normalized_bounds": {
+        "x": 0.32865,
+        "y": 0.225,
+        "width": 0.00833,
+        "height": 0.01204
+      },
+      "confidence": 0.35,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_008",
+          "source": "ocr",
+          "text": "@",
+          "confidence": 0.35
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0109",
+      "role": "text",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": {
+        "x": 657,
+        "y": 249,
+        "width": 28,
+        "height": 6
+      },
+      "center": {
+        "x": 671.0,
+        "y": 252.0
+      },
+      "normalized_bounds": {
+        "x": 0.34219,
+        "y": 0.23056,
+        "width": 0.01458,
+        "height": 0.00556
+      },
+      "confidence": 0.93,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_009",
+          "source": "ocr",
+          "text": "wave",
+          "confidence": 0.93
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0110",
+      "role": "text",
+      "element_type": "text",
+      "text": "x",
+      "bounds": {
+        "x": 838,
+        "y": 245,
+        "width": 9,
+        "height": 9
+      },
+      "center": {
+        "x": 842.5,
+        "y": 249.5
+      },
+      "normalized_bounds": {
+        "x": 0.43646,
+        "y": 0.22685,
+        "width": 0.00469,
+        "height": 0.00833
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_010",
+          "source": "ocr",
+          "text": "x",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0111",
+      "role": "text",
+      "element_type": "text",
+      "text": "+",
+      "bounds": {
+        "x": 880,
+        "y": 245,
+        "width": 11,
+        "height": 11
+      },
+      "center": {
+        "x": 885.5,
+        "y": 250.5
+      },
+      "normalized_bounds": {
+        "x": 0.45833,
+        "y": 0.22685,
+        "width": 0.00573,
+        "height": 0.01019
+      },
+      "confidence": 0.95,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_011",
+          "source": "ocr",
+          "text": "+",
+          "confidence": 0.95
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0112",
+      "role": "text",
+      "element_type": "text",
+      "text": "G",
+      "bounds": {
+        "x": 780,
+        "y": 284,
+        "width": 12,
+        "height": 12
+      },
+      "center": {
+        "x": 786.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.40625,
+        "y": 0.26296,
+        "width": 0.00625,
+        "height": 0.01111
+      },
+      "confidence": 0.83,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_012",
+          "source": "ocr",
+          "text": "G",
+          "confidence": 0.83
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0113",
+      "role": "text",
+      "element_type": "text",
+      "text": "i)",
+      "bounds": {
+        "x": 829,
+        "y": 282,
+        "width": 16,
+        "height": 15
+      },
+      "center": {
+        "x": 837.0,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.43177,
+        "y": 0.26111,
+        "width": 0.00833,
+        "height": 0.01389
+      },
+      "confidence": 0.35,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_013",
+          "source": "ocr",
+          "text": "i)",
+          "confidence": 0.35
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0114",
+      "role": "text",
+      "element_type": "text",
+      "text": ">",
+      "bounds": {
+        "x": 865,
+        "y": 286,
+        "width": 5,
+        "height": 8
+      },
+      "center": {
+        "x": 867.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.45052,
+        "y": 0.26481,
+        "width": 0.0026,
+        "height": 0.00741
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_014",
+          "source": "ocr",
+          "text": ">",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0115",
+      "role": "text",
+      "element_type": "text",
+      "text": "This",
+      "bounds": {
+        "x": 889,
+        "y": 284,
+        "width": 24,
+        "height": 11
+      },
+      "center": {
+        "x": 901.0,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.46302,
+        "y": 0.26296,
+        "width": 0.0125,
+        "height": 0.01019
+      },
+      "confidence": 0.91,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_015",
+          "source": "ocr",
+          "text": "This",
+          "confidence": 0.91
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0116",
+      "role": "text",
+      "element_type": "text",
+      "text": "PC",
+      "bounds": {
+        "x": 918,
+        "y": 285,
+        "width": 16,
+        "height": 10
+      },
+      "center": {
+        "x": 926.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.47813,
+        "y": 0.26389,
+        "width": 0.00833,
+        "height": 0.00926
+      },
+      "confidence": 0.91,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_016",
+          "source": "ocr",
+          "text": "PC",
+          "confidence": 0.91
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0117",
+      "role": "text",
+      "element_type": "text",
+      "text": ">",
+      "bounds": {
+        "x": 952,
+        "y": 286,
+        "width": 5,
+        "height": 8
+      },
+      "center": {
+        "x": 954.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.49583,
+        "y": 0.26481,
+        "width": 0.0026,
+        "height": 0.00741
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_017",
+          "source": "ocr",
+          "text": ">",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0118",
+      "role": "text",
+      "element_type": "text",
+      "text": "0s",
+      "bounds": {
+        "x": 975,
+        "y": 285,
+        "width": 18,
+        "height": 10
+      },
+      "center": {
+        "x": 984.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.50781,
+        "y": 0.26389,
+        "width": 0.00937,
+        "height": 0.00926
+      },
+      "confidence": 0.7,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_018",
+          "source": "ocr",
+          "text": "0s",
+          "confidence": 0.7
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0119",
+      "role": "text",
+      "element_type": "text",
+      "text": ">",
+      "bounds": {
+        "x": 1035,
+        "y": 286,
+        "width": 5,
+        "height": 8
+      },
+      "center": {
+        "x": 1037.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.53906,
+        "y": 0.26481,
+        "width": 0.0026,
+        "height": 0.00741
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_019",
+          "source": "ocr",
+          "text": ">",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0120",
+      "role": "text",
+      "element_type": "text",
+      "text": ">",
+      "bounds": {
+        "x": 1108,
+        "y": 286,
+        "width": 5,
+        "height": 8
+      },
+      "center": {
+        "x": 1110.5,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.57708,
+        "y": 0.26481,
+        "width": 0.0026,
+        "height": 0.00741
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_021",
+          "source": "ocr",
+          "text": ">",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0121",
+      "role": "text",
+      "element_type": "text",
+      "text": "Search",
+      "bounds": {
+        "x": 1359,
+        "y": 285,
+        "width": 40,
+        "height": 10
+      },
+      "center": {
+        "x": 1379.0,
+        "y": 290.0
+      },
+      "normalized_bounds": {
+        "x": 0.70781,
+        "y": 0.26389,
+        "width": 0.02083,
+        "height": 0.00926
+      },
+      "confidence": 0.95,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_022",
+          "source": "ocr",
+          "text": "Search",
+          "confidence": 0.95
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0122",
+      "role": "text",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": {
+        "x": 1404,
+        "y": 288,
+        "width": 31,
+        "height": 7
+      },
+      "center": {
+        "x": 1419.5,
+        "y": 291.5
+      },
+      "normalized_bounds": {
+        "x": 0.73125,
+        "y": 0.26667,
+        "width": 0.01615,
+        "height": 0.00648
+      },
+      "confidence": 0.93,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_023",
+          "source": "ocr",
+          "text": "wave",
+          "confidence": 0.93
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0123",
+      "role": "text",
+      "element_type": "text",
+      "text": "Q",
+      "bounds": {
+        "x": 1526,
+        "y": 284,
+        "width": 11,
+        "height": 11
+      },
+      "center": {
+        "x": 1531.5,
+        "y": 289.5
+      },
+      "normalized_bounds": {
+        "x": 0.79479,
+        "y": 0.26296,
+        "width": 0.00573,
+        "height": 0.01019
+      },
+      "confidence": 0.9,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_024",
+          "source": "ocr",
+          "text": "Q",
+          "confidence": 0.9
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0124",
+      "role": "text",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": {
+        "x": 3,
+        "y": 297,
+        "width": 60,
+        "height": 11
+      },
+      "center": {
+        "x": 33.0,
+        "y": 302.5
+      },
+      "normalized_bounds": {
+        "x": 0.00156,
+        "y": 0.275,
+        "width": 0.03125,
+        "height": 0.01019
+      },
+      "confidence": 0.83,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_025",
+          "source": "ocr",
+          "text": "Aadit_Than.",
+          "confidence": 0.83
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0125",
+      "role": "text",
+      "element_type": "text",
+      "text": "~",
+      "bounds": {
+        "x": 687,
+        "y": 325,
+        "width": 10,
+        "height": 29
+      },
+      "center": {
+        "x": 692.0,
+        "y": 339.5
+      },
+      "normalized_bounds": {
+        "x": 0.35781,
+        "y": 0.30093,
+        "width": 0.00521,
+        "height": 0.02685
+      },
+      "confidence": 0.53,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_027",
+          "source": "ocr",
+          "text": "~",
+          "confidence": 0.53
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0126",
+      "role": "text",
+      "element_type": "text",
+      "text": "%",
+      "bounds": {
+        "x": 731,
+        "y": 331,
+        "width": 14,
+        "height": 16
+      },
+      "center": {
+        "x": 738.0,
+        "y": 339.0
+      },
+      "normalized_bounds": {
+        "x": 0.38073,
+        "y": 0.30648,
+        "width": 0.00729,
+        "height": 0.01481
+      },
+      "confidence": 0.61,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_028",
+          "source": "ocr",
+          "text": "%",
+          "confidence": 0.61
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0127",
+      "role": "text",
+      "element_type": "text",
+      "text": "o",
+      "bounds": {
+        "x": 779,
+        "y": 332,
+        "width": 14,
+        "height": 14
+      },
+      "center": {
+        "x": 786.0,
+        "y": 339.0
+      },
+      "normalized_bounds": {
+        "x": 0.40573,
+        "y": 0.30741,
+        "width": 0.00729,
+        "height": 0.01296
+      },
+      "confidence": 0.71,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_029",
+          "source": "ocr",
+          "text": "o",
+          "confidence": 0.71
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0128",
+      "role": "text",
+      "element_type": "text",
+      "text": "@D",
+      "bounds": {
+        "x": 874,
+        "y": 331,
+        "width": 16,
+        "height": 16
+      },
+      "center": {
+        "x": 882.0,
+        "y": 339.0
+      },
+      "normalized_bounds": {
+        "x": 0.45521,
+        "y": 0.30648,
+        "width": 0.00833,
+        "height": 0.01481
+      },
+      "confidence": 0.36,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_030",
+          "source": "ocr",
+          "text": "@D",
+          "confidence": 0.36
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0129",
+      "role": "text",
+      "element_type": "text",
+      "text": "UW",
+      "bounds": {
+        "x": 971,
+        "y": 331,
+        "width": 14,
+        "height": 16
+      },
+      "center": {
+        "x": 978.0,
+        "y": 339.0
+      },
+      "normalized_bounds": {
+        "x": 0.50573,
+        "y": 0.30648,
+        "width": 0.00729,
+        "height": 0.01481
+      },
+      "confidence": 0.43,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_031",
+          "source": "ocr",
+          "text": "UW",
+          "confidence": 0.43
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0130",
+      "role": "text",
+      "element_type": "text",
+      "text": "AN",
+      "bounds": {
+        "x": 1021,
+        "y": 333,
+        "width": 16,
+        "height": 12
+      },
+      "center": {
+        "x": 1029.0,
+        "y": 339.0
+      },
+      "normalized_bounds": {
+        "x": 0.53177,
+        "y": 0.30833,
+        "width": 0.00833,
+        "height": 0.01111
+      },
+      "confidence": 0.48,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_032",
+          "source": "ocr",
+          "text": "AN",
+          "confidence": 0.48
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0131",
+      "role": "text",
+      "element_type": "text",
+      "text": "=",
+      "bounds": {
+        "x": 1109,
+        "y": 334,
+        "width": 16,
+        "height": 1
+      },
+      "center": {
+        "x": 1117.0,
+        "y": 334.5
+      },
+      "normalized_bounds": {
+        "x": 0.5776,
+        "y": 0.30926,
+        "width": 0.00833,
+        "height": 0.00093
+      },
+      "confidence": 0.93,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_034",
+          "source": "ocr",
+          "text": "=",
+          "confidence": 0.93
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0132",
+      "role": "text",
+      "element_type": "text",
+      "text": "betails",
+      "bounds": {
+        "x": 1504,
+        "y": 335,
+        "width": 36,
+        "height": 9
+      },
+      "center": {
+        "x": 1522.0,
+        "y": 339.5
+      },
+      "normalized_bounds": {
+        "x": 0.78333,
+        "y": 0.31019,
+        "width": 0.01875,
+        "height": 0.00833
+      },
+      "confidence": 0.51,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_036",
+          "source": "ocr",
+          "text": "betails",
+          "confidence": 0.51
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0133",
+      "role": "text",
+      "element_type": "text",
+      "text": "Name",
+      "bounds": {
+        "x": 837,
+        "y": 370,
+        "width": 31,
+        "height": 9
+      },
+      "center": {
+        "x": 852.5,
+        "y": 374.5
+      },
+      "normalized_bounds": {
+        "x": 0.43594,
+        "y": 0.34259,
+        "width": 0.01615,
+        "height": 0.00833
+      },
+      "confidence": 0.95,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_037",
+          "source": "ocr",
+          "text": "Name",
+          "confidence": 0.95
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0134",
+      "role": "text",
+      "element_type": "text",
+      "text": "Date",
+      "bounds": {
+        "x": 1085,
+        "y": 370,
+        "width": 23,
+        "height": 9
+      },
+      "center": {
+        "x": 1096.5,
+        "y": 374.5
+      },
+      "normalized_bounds": {
+        "x": 0.5651,
+        "y": 0.34259,
+        "width": 0.01198,
+        "height": 0.00833
+      },
+      "confidence": 0.92,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_038",
+          "source": "ocr",
+          "text": "Date",
+          "confidence": 0.92
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0135",
+      "role": "text",
+      "element_type": "text",
+      "text": "modified",
+      "bounds": {
+        "x": 1112,
+        "y": 370,
+        "width": 47,
+        "height": 9
+      },
+      "center": {
+        "x": 1135.5,
+        "y": 374.5
+      },
+      "normalized_bounds": {
+        "x": 0.57917,
+        "y": 0.34259,
+        "width": 0.02448,
+        "height": 0.00833
+      },
+      "confidence": 0.87,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_039",
+          "source": "ocr",
+          "text": "modified",
+          "confidence": 0.87
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0136",
+      "role": "text",
+      "element_type": "text",
+      "text": "Type",
+      "bounds": {
+        "x": 1228,
+        "y": 370,
+        "width": 25,
+        "height": 12
+      },
+      "center": {
+        "x": 1240.5,
+        "y": 376.0
+      },
+      "normalized_bounds": {
+        "x": 0.63958,
+        "y": 0.34259,
+        "width": 0.01302,
+        "height": 0.01111
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_040",
+          "source": "ocr",
+          "text": "Type",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0137",
+      "role": "text",
+      "element_type": "text",
+      "text": "Size",
+      "bounds": {
+        "x": 1348,
+        "y": 370,
+        "width": 20,
+        "height": 9
+      },
+      "center": {
+        "x": 1358.0,
+        "y": 374.5
+      },
+      "normalized_bounds": {
+        "x": 0.70208,
+        "y": 0.34259,
+        "width": 0.01042,
+        "height": 0.00833
+      },
+      "confidence": 0.46,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_041",
+          "source": "ocr",
+          "text": "Size",
+          "confidence": 0.46
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0138",
+      "role": "text",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": {
+        "x": 3,
+        "y": 381,
+        "width": 60,
+        "height": 11
+      },
+      "center": {
+        "x": 33.0,
+        "y": 386.5
+      },
+      "normalized_bounds": {
+        "x": 0.00156,
+        "y": 0.35278,
+        "width": 0.03125,
+        "height": 0.01019
+      },
+      "confidence": 0.85,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_042",
+          "source": "ocr",
+          "text": "Aadit_Than.",
+          "confidence": 0.85
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0139",
+      "role": "text",
+      "element_type": "text",
+      "text": "BB",
+      "bounds": {
+        "x": 646,
+        "y": 366,
+        "width": 14,
+        "height": 24
+      },
+      "center": {
+        "x": 653.0,
+        "y": 378.0
+      },
+      "normalized_bounds": {
+        "x": 0.33646,
+        "y": 0.33889,
+        "width": 0.00729,
+        "height": 0.02222
+      },
+      "confidence": 0.53,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_043",
+          "source": "ocr",
+          "text": "BB",
+          "confidence": 0.53
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0140",
+      "role": "text",
+      "element_type": "text",
+      "text": "Videos",
+      "bounds": {
+        "x": 666,
+        "y": 370,
+        "width": 39,
+        "height": 16
+      },
+      "center": {
+        "x": 685.5,
+        "y": 378.0
+      },
+      "normalized_bounds": {
+        "x": 0.34687,
+        "y": 0.34259,
+        "width": 0.02031,
+        "height": 0.01481
+      },
+      "confidence": 0.95,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_044",
+          "source": "ocr",
+          "text": "Videos",
+          "confidence": 0.95
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0141",
+      "role": "text",
+      "element_type": "text",
+      "text": "Sheffield",
+      "bounds": {
+        "x": 667,
+        "y": 403,
+        "width": 49,
+        "height": 13
+      },
+      "center": {
+        "x": 691.5,
+        "y": 409.5
+      },
+      "normalized_bounds": {
+        "x": 0.3474,
+        "y": 0.37315,
+        "width": 0.02552,
+        "height": 0.01204
+      },
+      "confidence": 0.91,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_045",
+          "source": "ocr",
+          "text": "Sheffield",
+          "confidence": 0.91
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0142",
+      "role": "text",
+      "element_type": "text",
+      "text": "git",
+      "bounds": {
+        "x": 844,
+        "y": 398,
+        "width": 17,
+        "height": 15
+      },
+      "center": {
+        "x": 852.5,
+        "y": 405.5
+      },
+      "normalized_bounds": {
+        "x": 0.43958,
+        "y": 0.36852,
+        "width": 0.00885,
+        "height": 0.01389
+      },
+      "confidence": 0.82,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_046",
+          "source": "ocr",
+          "text": "git",
+          "confidence": 0.82
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0143",
+      "role": "text",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": {
+        "x": 1084,
+        "y": 401,
+        "width": 58,
+        "height": 9
+      },
+      "center": {
+        "x": 1113.0,
+        "y": 405.5
+      },
+      "normalized_bounds": {
+        "x": 0.56458,
+        "y": 0.3713,
+        "width": 0.03021,
+        "height": 0.00833
+      },
+      "confidence": 0.91,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_047",
+          "source": "ocr",
+          "text": "07-12-2026",
+          "confidence": 0.91
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0144",
+      "role": "text",
+      "element_type": "text",
+      "text": "1437",
+      "bounds": {
+        "x": 1146,
+        "y": 401,
+        "width": 26,
+        "height": 9
+      },
+      "center": {
+        "x": 1159.0,
+        "y": 405.5
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.3713,
+        "width": 0.01354,
+        "height": 0.00833
+      },
+      "confidence": 0.9,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_048",
+          "source": "ocr",
+          "text": "1437",
+          "confidence": 0.9
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0145",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1229,
+        "y": 401,
+        "width": 17,
+        "height": 9
+      },
+      "center": {
+        "x": 1237.5,
+        "y": 405.5
+      },
+      "normalized_bounds": {
+        "x": 0.6401,
+        "y": 0.3713,
+        "width": 0.00885,
+        "height": 0.00833
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_049",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0146",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 401,
+        "width": 31,
+        "height": 9
+      },
+      "center": {
+        "x": 1264.5,
+        "y": 405.5
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.3713,
+        "width": 0.01615,
+        "height": 0.00833
+      },
+      "confidence": 0.94,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_050",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.94
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0147",
+      "role": "text",
+      "element_type": "text",
+      "text": "@",
+      "bounds": {
+        "x": 824,
+        "y": 426,
+        "width": 11,
+        "height": 13
+      },
+      "center": {
+        "x": 829.5,
+        "y": 432.5
+      },
+      "normalized_bounds": {
+        "x": 0.42917,
+        "y": 0.39444,
+        "width": 0.00573,
+        "height": 0.01204
+      },
+      "confidence": 0.59,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_051",
+          "source": "ocr",
+          "text": "@",
+          "confidence": 0.59
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0148",
+      "role": "text",
+      "element_type": "text",
+      "text": "github",
+      "bounds": {
+        "x": 844,
+        "y": 426,
+        "width": 38,
+        "height": 15
+      },
+      "center": {
+        "x": 863.0,
+        "y": 433.5
+      },
+      "normalized_bounds": {
+        "x": 0.43958,
+        "y": 0.39444,
+        "width": 0.01979,
+        "height": 0.01389
+      },
+      "confidence": 0.81,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_052",
+          "source": "ocr",
+          "text": "github",
+          "confidence": 0.81
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0149",
+      "role": "text",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": {
+        "x": 1080,
+        "y": 419,
+        "width": 61,
+        "height": 28
+      },
+      "center": {
+        "x": 1110.5,
+        "y": 433.0
+      },
+      "normalized_bounds": {
+        "x": 0.5625,
+        "y": 0.38796,
+        "width": 0.03177,
+        "height": 0.02593
+      },
+      "confidence": 0.88,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_053",
+          "source": "ocr",
+          "text": "07-12-2026",
+          "confidence": 0.88
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0150",
+      "role": "text",
+      "element_type": "text",
+      "text": "12:14",
+      "bounds": {
+        "x": 1146,
+        "y": 419,
+        "width": 26,
+        "height": 28
+      },
+      "center": {
+        "x": 1159.0,
+        "y": 433.0
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.38796,
+        "width": 0.01354,
+        "height": 0.02593
+      },
+      "confidence": 0.85,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_054",
+          "source": "ocr",
+          "text": "12:14",
+          "confidence": 0.85
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0151",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1229,
+        "y": 429,
+        "width": 17,
+        "height": 9
+      },
+      "center": {
+        "x": 1237.5,
+        "y": 433.5
+      },
+      "normalized_bounds": {
+        "x": 0.6401,
+        "y": 0.39722,
+        "width": 0.00885,
+        "height": 0.00833
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_055",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0152",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 429,
+        "width": 31,
+        "height": 9
+      },
+      "center": {
+        "x": 1264.5,
+        "y": 433.5
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.39722,
+        "width": 0.01615,
+        "height": 0.00833
+      },
+      "confidence": 0.94,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_056",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.94
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0153",
+      "role": "text",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": {
+        "x": 1080,
+        "y": 447,
+        "width": 61,
+        "height": 28
+      },
+      "center": {
+        "x": 1110.5,
+        "y": 461.0
+      },
+      "normalized_bounds": {
+        "x": 0.5625,
+        "y": 0.41389,
+        "width": 0.03177,
+        "height": 0.02593
+      },
+      "confidence": 0.88,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_057",
+          "source": "ocr",
+          "text": "07-12-2026",
+          "confidence": 0.88
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0154",
+      "role": "text",
+      "element_type": "text",
+      "text": "12:14",
+      "bounds": {
+        "x": 1146,
+        "y": 447,
+        "width": 26,
+        "height": 28
+      },
+      "center": {
+        "x": 1159.0,
+        "y": 461.0
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.41389,
+        "width": 0.01354,
+        "height": 0.02593
+      },
+      "confidence": 0.85,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_058",
+          "source": "ocr",
+          "text": "12:14",
+          "confidence": 0.85
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0155",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1229,
+        "y": 457,
+        "width": 17,
+        "height": 9
+      },
+      "center": {
+        "x": 1237.5,
+        "y": 461.5
+      },
+      "normalized_bounds": {
+        "x": 0.6401,
+        "y": 0.42315,
+        "width": 0.00885,
+        "height": 0.00833
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_059",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0156",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 457,
+        "width": 31,
+        "height": 9
+      },
+      "center": {
+        "x": 1264.5,
+        "y": 461.5
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.42315,
+        "width": 0.01615,
+        "height": 0.00833
+      },
+      "confidence": 0.94,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_060",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.94
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0157",
+      "role": "text",
+      "element_type": "text",
+      "text": "fm",
+      "bounds": {
+        "x": 645,
+        "y": 462,
+        "width": 17,
+        "height": 25
+      },
+      "center": {
+        "x": 653.5,
+        "y": 474.5
+      },
+      "normalized_bounds": {
+        "x": 0.33594,
+        "y": 0.42778,
+        "width": 0.00885,
+        "height": 0.02315
+      },
+      "confidence": 0.53,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_061",
+          "source": "ocr",
+          "text": "fm",
+          "confidence": 0.53
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0158",
+      "role": "text",
+      "element_type": "text",
+      "text": "GAMES",
+      "bounds": {
+        "x": 670,
+        "y": 467,
+        "width": 39,
+        "height": 13
+      },
+      "center": {
+        "x": 689.5,
+        "y": 473.5
+      },
+      "normalized_bounds": {
+        "x": 0.34896,
+        "y": 0.43241,
+        "width": 0.02031,
+        "height": 0.01204
+      },
+      "confidence": 0.88,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_062",
+          "source": "ocr",
+          "text": "GAMES",
+          "confidence": 0.88
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0159",
+      "role": "text",
+      "element_type": "text",
+      "text": "_pycache_",
+      "bounds": {
+        "x": 843,
+        "y": 482,
+        "width": 66,
+        "height": 15
+      },
+      "center": {
+        "x": 876.0,
+        "y": 489.5
+      },
+      "normalized_bounds": {
+        "x": 0.43906,
+        "y": 0.4463,
+        "width": 0.03438,
+        "height": 0.01389
+      },
+      "confidence": 0.48,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_063",
+          "source": "ocr",
+          "text": "_pycache_",
+          "confidence": 0.48
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0160",
+      "role": "text",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": {
+        "x": 1084,
+        "y": 485,
+        "width": 58,
+        "height": 9
+      },
+      "center": {
+        "x": 1113.0,
+        "y": 489.5
+      },
+      "normalized_bounds": {
+        "x": 0.56458,
+        "y": 0.44907,
+        "width": 0.03021,
+        "height": 0.00833
+      },
+      "confidence": 0.83,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_064",
+          "source": "ocr",
+          "text": "07-12-2026",
+          "confidence": 0.83
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0161",
+      "role": "text",
+      "element_type": "text",
+      "text": "12:24",
+      "bounds": {
+        "x": 1146,
+        "y": 485,
+        "width": 26,
+        "height": 9
+      },
+      "center": {
+        "x": 1159.0,
+        "y": 489.5
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.44907,
+        "width": 0.01354,
+        "height": 0.00833
+      },
+      "confidence": 0.9,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_065",
+          "source": "ocr",
+          "text": "12:24",
+          "confidence": 0.9
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0162",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1229,
+        "y": 485,
+        "width": 17,
+        "height": 9
+      },
+      "center": {
+        "x": 1237.5,
+        "y": 489.5
+      },
+      "normalized_bounds": {
+        "x": 0.6401,
+        "y": 0.44907,
+        "width": 0.00885,
+        "height": 0.00833
+      },
+      "confidence": 0.96,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_066",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.96
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0163",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 485,
+        "width": 31,
+        "height": 9
+      },
+      "center": {
+        "x": 1264.5,
+        "y": 489.5
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.44907,
+        "width": 0.01615,
+        "height": 0.00833
+      },
+      "confidence": 0.94,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_067",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.94
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0164",
+      "role": "text",
+      "element_type": "text",
+      "text": "asus",
+      "bounds": {
+        "x": 666,
+        "y": 499,
+        "width": 27,
+        "height": 13
+      },
+      "center": {
+        "x": 679.5,
+        "y": 505.5
+      },
+      "normalized_bounds": {
+        "x": 0.34687,
+        "y": 0.46204,
+        "width": 0.01406,
+        "height": 0.01204
+      },
+      "confidence": 0.54,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_068",
+          "source": "ocr",
+          "text": "asus",
+          "confidence": 0.54
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0165",
+      "role": "text",
+      "element_type": "text",
+      "text": "Co",
+      "bounds": {
+        "x": 824,
+        "y": 510,
+        "width": 80,
+        "height": 15
+      },
+      "center": {
+        "x": 864.0,
+        "y": 517.5
+      },
+      "normalized_bounds": {
+        "x": 0.42917,
+        "y": 0.47222,
+        "width": 0.04167,
+        "height": 0.01389
+      },
+      "confidence": 0.39,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_069",
+          "source": "ocr",
+          "text": "Co",
+          "confidence": 0.39
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0166",
+      "role": "text",
+      "element_type": "text",
+      "text": "(07-12-2026",
+      "bounds": {
+        "x": 1084,
+        "y": 513,
+        "width": 58,
+        "height": 9
+      },
+      "center": {
+        "x": 1113.0,
+        "y": 517.5
+      },
+      "normalized_bounds": {
+        "x": 0.56458,
+        "y": 0.475,
+        "width": 0.03021,
+        "height": 0.00833
+      },
+      "confidence": 0.74,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_070",
+          "source": "ocr",
+          "text": "(07-12-2026",
+          "confidence": 0.74
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0167",
+      "role": "text",
+      "element_type": "text",
+      "text": "14:21",
+      "bounds": {
+        "x": 1146,
+        "y": 513,
+        "width": 25,
+        "height": 9
+      },
+      "center": {
+        "x": 1158.5,
+        "y": 517.5
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.475,
+        "width": 0.01302,
+        "height": 0.00833
+      },
+      "confidence": 0.94,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_071",
+          "source": "ocr",
+          "text": "14:21",
+          "confidence": 0.94
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0168",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1224,
+        "y": 503,
+        "width": 21,
+        "height": 28
+      },
+      "center": {
+        "x": 1234.5,
+        "y": 517.0
+      },
+      "normalized_bounds": {
+        "x": 0.6375,
+        "y": 0.46574,
+        "width": 0.01094,
+        "height": 0.02593
+      },
+      "confidence": 0.84,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_072",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.84
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0169",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 503,
+        "width": 36,
+        "height": 28
+      },
+      "center": {
+        "x": 1267.0,
+        "y": 517.0
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.46574,
+        "width": 0.01875,
+        "height": 0.02593
+      },
+      "confidence": 0.84,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_073",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.84
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0170",
+      "role": "text",
+      "element_type": "text",
+      "text": "@",
+      "bounds": {
+        "x": 649,
+        "y": 531,
+        "width": 11,
+        "height": 13
+      },
+      "center": {
+        "x": 654.5,
+        "y": 537.5
+      },
+      "normalized_bounds": {
+        "x": 0.33802,
+        "y": 0.49167,
+        "width": 0.00573,
+        "height": 0.01204
+      },
+      "confidence": 0.63,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_074",
+          "source": "ocr",
+          "text": "@",
+          "confidence": 0.63
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0171",
+      "role": "text",
+      "element_type": "text",
+      "text": "Screenshots",
+      "bounds": {
+        "x": 667,
+        "y": 531,
+        "width": 66,
+        "height": 13
+      },
+      "center": {
+        "x": 700.0,
+        "y": 537.5
+      },
+      "normalized_bounds": {
+        "x": 0.3474,
+        "y": 0.49167,
+        "width": 0.03438,
+        "height": 0.01204
+      },
+      "confidence": 0.82,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_075",
+          "source": "ocr",
+          "text": "Screenshots",
+          "confidence": 0.82
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0172",
+      "role": "text",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": {
+        "x": 1084,
+        "y": 541,
+        "width": 58,
+        "height": 9
+      },
+      "center": {
+        "x": 1113.0,
+        "y": 545.5
+      },
+      "normalized_bounds": {
+        "x": 0.56458,
+        "y": 0.50093,
+        "width": 0.03021,
+        "height": 0.00833
+      },
+      "confidence": 0.84,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_076",
+          "source": "ocr",
+          "text": "07-12-2026",
+          "confidence": 0.84
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0173",
+      "role": "text",
+      "element_type": "text",
+      "text": "12:24",
+      "bounds": {
+        "x": 1146,
+        "y": 541,
+        "width": 26,
+        "height": 9
+      },
+      "center": {
+        "x": 1159.0,
+        "y": 545.5
+      },
+      "normalized_bounds": {
+        "x": 0.59688,
+        "y": 0.50093,
+        "width": 0.01354,
+        "height": 0.00833
+      },
+      "confidence": 0.91,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_077",
+          "source": "ocr",
+          "text": "12:24",
+          "confidence": 0.91
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0174",
+      "role": "text",
+      "element_type": "text",
+      "text": "File",
+      "bounds": {
+        "x": 1224,
+        "y": 531,
+        "width": 21,
+        "height": 28
+      },
+      "center": {
+        "x": 1234.5,
+        "y": 545.0
+      },
+      "normalized_bounds": {
+        "x": 0.6375,
+        "y": 0.49167,
+        "width": 0.01094,
+        "height": 0.02593
+      },
+      "confidence": 0.76,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_078",
+          "source": "ocr",
+          "text": "File",
+          "confidence": 0.76
+        }
+      ],
+      "relationships": []
+    },
+    {
+      "id": "screen_0175",
+      "role": "text",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": {
+        "x": 1249,
+        "y": 531,
+        "width": 36,
+        "height": 28
+      },
+      "center": {
+        "x": 1267.0,
+        "y": 545.0
+      },
+      "normalized_bounds": {
+        "x": 0.65052,
+        "y": 0.49167,
+        "width": 0.01875,
+        "height": 0.02593
+      },
+      "confidence": 0.76,
+      "clickable": false,
+      "actionable": false,
+      "sources": [
+        "ocr"
+      ],
+      "evidence": [
+        {
+          "id": "ocr_079",
+          "source": "ocr",
+          "text": "folder",
+          "confidence": 0.76
+        }
+      ],
+      "relationships": []
+    }
+  ],
+  "warnings": [],
+  "interpretation_policy": {
+    "observations_are_evidence": true,
+    "relationships_are_inferences": true,
+    "automatic_actions_permitted": false
+  }
+}

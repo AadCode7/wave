@@ -1,0 +1,2710 @@
+{
+  "captured_at": "2026-12-07T09:08:40.434009+00:00",
+  "screen_width": 1920,
+  "screen_height": 1080,
+  "active_window": "wave - File Explorer",
+  "changed_percent": 94.57,
+  "notes": [],
+  "elements": [
+    {
+      "element_id": "uia_000",
+      "element_type": "pane",
+      "text": "PopupHost",
+      "bounds": [
+        806,
+        303,
+        22,
+        400
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_001",
+      "element_type": "pane",
+      "text": "diagnostics",
+      "bounds": [
+        615,
+        362,
+        947,
+        541
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_002",
+      "element_type": "statusbar",
+      "text": "Status bar",
+      "bounds": [
+        615,
+        879,
+        947,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_003",
+      "element_type": "group",
+      "text": "View Modes",
+      "bounds": [
+        1510,
+        879,
+        48,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_004",
+      "element_type": "radiobutton",
+      "text": "Details",
+      "bounds": [
+        1510,
+        879,
+        24,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_005",
+      "element_type": "radiobutton",
+      "text": "Large Icons",
+      "bounds": [
+        1534,
+        879,
+        24,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_006",
+      "element_type": "pane",
+      "text": "Control Host",
+      "bounds": [
+        617,
+        362,
+        185,
+        517
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_007",
+      "element_type": "tree",
+      "text": "Navigation Pane",
+      "bounds": [
+        617,
+        362,
+        185,
+        517
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_008",
+      "element_type": "scrollbar",
+      "text": "Vertical",
+      "bounds": [
+        785,
+        362,
+        17,
+        517
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_009",
+      "element_type": "button",
+      "text": "Line up",
+      "bounds": [
+        785,
+        362,
+        17,
+        17
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_010",
+      "element_type": "button",
+      "text": "Page up",
+      "bounds": [
+        785,
+        379,
+        17,
+        167
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_011",
+      "element_type": "thumb",
+      "text": "Position",
+      "bounds": [
+        785,
+        546,
+        17,
+        279
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_012",
+      "element_type": "button",
+      "text": "Page down",
+      "bounds": [
+        785,
+        825,
+        17,
+        37
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_013",
+      "element_type": "button",
+      "text": "Line down",
+      "bounds": [
+        785,
+        862,
+        17,
+        17
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_014",
+      "element_type": "treeitem",
+      "text": "Videos (pinned)",
+      "bounds": [
+        668,
+        362,
+        39,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_015",
+      "element_type": "treeitem",
+      "text": "Sheffield (pinned)",
+      "bounds": [
+        668,
+        394,
+        50,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_016",
+      "element_type": "treeitem",
+      "text": "Resume (pinned)",
+      "bounds": [
+        668,
+        426,
+        46,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_017",
+      "element_type": "treeitem",
+      "text": "GAMES (pinned)",
+      "bounds": [
+        668,
+        458,
+        43,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_018",
+      "element_type": "treeitem",
+      "text": "asus (pinned)",
+      "bounds": [
+        668,
+        490,
+        27,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_019",
+      "element_type": "treeitem",
+      "text": "Screenshots (pinned)",
+      "bounds": [
+        668,
+        522,
+        67,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_020",
+      "element_type": "treeitem",
+      "text": "Movies (pinned)",
+      "bounds": [
+        668,
+        554,
+        42,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_021",
+      "element_type": "treeitem",
+      "text": "AsusFanControl (pinned)",
+      "bounds": [
+        668,
+        586,
+        88,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_022",
+      "element_type": "treeitem",
+      "text": "GTA",
+      "bounds": [
+        668,
+        618,
+        26,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_023",
+      "element_type": "treeitem",
+      "text": "4",
+      "bounds": [
+        668,
+        650,
+        10,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_024",
+      "element_type": "treeitem",
+      "text": "logs",
+      "bounds": [
+        668,
+        682,
+        26,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_025",
+      "element_type": "treeitem",
+      "text": "End of Quick Access - diagnostics",
+      "bounds": [
+        668,
+        714,
+        64,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_026",
+      "element_type": "treeitem",
+      "text": "This PC",
+      "bounds": [
+        668,
+        778,
+        44,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_027",
+      "element_type": "treeitem",
+      "text": "OS (C:)",
+      "bounds": [
+        676,
+        810,
+        41,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_028",
+      "element_type": "treeitem",
+      "text": "Network",
+      "bounds": [
+        668,
+        842,
+        49,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_029",
+      "element_type": "treeitem",
+      "text": "Linux",
+      "bounds": [
+        668,
+        874,
+        32,
+        5
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_030",
+      "element_type": "tabitem",
+      "text": "diagnostics",
+      "bounds": [
+        619,
+        234,
+        248,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_031",
+      "element_type": "text",
+      "text": "diagnostics",
+      "bounds": [
+        657,
+        242,
+        63,
+        15
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_032",
+      "element_type": "button",
+      "text": "Close Tab",
+      "bounds": [
+        827,
+        238,
+        32,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_033",
+      "element_type": "button",
+      "text": "Add New Tab",
+      "bounds": [
+        870,
+        239,
+        32,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_034",
+      "element_type": "button",
+      "text": "Back",
+      "bounds": [
+        626,
+        274,
+        32,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_035",
+      "element_type": "button",
+      "text": "Forward",
+      "bounds": [
+        674,
+        274,
+        32,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_036",
+      "element_type": "button",
+      "text": "Up to \"wave\" (Alt + Up Arrow)",
+      "bounds": [
+        722,
+        274,
+        32,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_037",
+      "element_type": "button",
+      "text": "Refresh \"diagnostics\" (F5)",
+      "bounds": [
+        770,
+        274,
+        32,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_038",
+      "element_type": "edit",
+      "text": "C:\\Program Files\\Tesseract-OCR",
+      "bounds": [
+        816,
+        274,
+        520,
+        32
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_039",
+      "element_type": "splitbutton",
+      "text": "This PC",
+      "bounds": [
+        829,
+        278,
+        51,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_040",
+      "element_type": "splitbutton",
+      "text": "This PC",
+      "bounds": [
+        880,
+        278,
+        86,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_041",
+      "element_type": "text",
+      "text": "This PC",
+      "bounds": [
+        889,
+        280,
+        45,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_042",
+      "element_type": "splitbutton",
+      "text": "OS (C:)",
+      "bounds": [
+        966,
+        278,
+        83,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_043",
+      "element_type": "text",
+      "text": "OS (C:)",
+      "bounds": [
+        975,
+        280,
+        42,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_044",
+      "element_type": "splitbutton",
+      "text": "wave",
+      "bounds": [
+        1049,
+        278,
+        73,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_045",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": [
+        1058,
+        280,
+        32,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_046",
+      "element_type": "splitbutton",
+      "text": "diagnostics",
+      "bounds": [
+        1122,
+        278,
+        88,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_047",
+      "element_type": "text",
+      "text": "diagnostics",
+      "bounds": [
+        1131,
+        280,
+        70,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_048",
+      "element_type": "text",
+      "text": "Search diagnostics",
+      "bounds": [
+        1355,
+        280,
+        119,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_049",
+      "element_type": "button",
+      "text": "New",
+      "bounds": [
+        621,
+        315,
+        86,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_050",
+      "element_type": "button",
+      "text": "Cut",
+      "bounds": [
+        718,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_051",
+      "element_type": "button",
+      "text": "Copy",
+      "bounds": [
+        766,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_052",
+      "element_type": "button",
+      "text": "Paste",
+      "bounds": [
+        814,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_053",
+      "element_type": "button",
+      "text": "Rename",
+      "bounds": [
+        862,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_054",
+      "element_type": "button",
+      "text": "Share",
+      "bounds": [
+        910,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_055",
+      "element_type": "button",
+      "text": "Delete",
+      "bounds": [
+        958,
+        315,
+        40,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_056",
+      "element_type": "button",
+      "text": "Sort",
+      "bounds": [
+        1009,
+        315,
+        84,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_057",
+      "element_type": "button",
+      "text": "View",
+      "bounds": [
+        1097,
+        315,
+        87,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_058",
+      "element_type": "button",
+      "text": "More options",
+      "bounds": [
+        1191,
+        315,
+        48,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_059",
+      "element_type": "button",
+      "text": "Details",
+      "bounds": [
+        1467,
+        315,
+        85,
+        46
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_060",
+      "element_type": "menubar",
+      "text": "System",
+      "bounds": [
+        615,
+        234,
+        22,
+        22
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_061",
+      "element_type": "menuitem",
+      "text": "System",
+      "bounds": [
+        615,
+        234,
+        22,
+        22
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_062",
+      "element_type": "button",
+      "text": "Minimize",
+      "bounds": [
+        1423,
+        227,
+        47,
+        30
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_063",
+      "element_type": "button",
+      "text": "Maximize",
+      "bounds": [
+        1470,
+        227,
+        46,
+        30
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_064",
+      "element_type": "button",
+      "text": "Close",
+      "bounds": [
+        1516,
+        227,
+        47,
+        30
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_065",
+      "element_type": "button",
+      "text": "Minimize",
+      "bounds": [
+        -32129,
+        -31999,
+        45,
+        39
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_066",
+      "element_type": "button",
+      "text": "Maximize",
+      "bounds": [
+        -32084,
+        -31999,
+        46,
+        39
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_067",
+      "element_type": "button",
+      "text": "Close",
+      "bounds": [
+        -32038,
+        -31999,
+        46,
+        39
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_068",
+      "element_type": "button",
+      "text": "Back",
+      "bounds": [
+        -31992,
+        -31954,
+        40,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_069",
+      "element_type": "button",
+      "text": "Forward",
+      "bounds": [
+        -31950,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_070",
+      "element_type": "button",
+      "text": "Reload",
+      "bounds": [
+        -31914,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_071",
+      "element_type": "button",
+      "text": "View site information",
+      "bounds": [
+        -31866,
+        -31949,
+        24,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_072",
+      "element_type": "edit",
+      "text": "pharmarag.vercel.app/login",
+      "bounds": [
+        -31834,
+        -31949,
+        1489,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_073",
+      "element_type": "button",
+      "text": "Bookmark this tab",
+      "bounds": [
+        -30337,
+        -31949,
+        24,
+        24
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_074",
+      "element_type": "button",
+      "text": "Mute Tab Extension\nWants access to this site",
+      "bounds": [
+        -30292,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_075",
+      "element_type": "button",
+      "text": "Extensions",
+      "bounds": [
+        -30256,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_076",
+      "element_type": "button",
+      "text": "Search this tab with Google Lens - pinned",
+      "bounds": [
+        -30202,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_077",
+      "element_type": "button",
+      "text": "real",
+      "bounds": [
+        -30148,
+        -31954,
+        34,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_078",
+      "element_type": "button",
+      "text": "Chrome",
+      "bounds": [
+        -30112,
+        -31954,
+        40,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_079",
+      "element_type": "toolbar",
+      "text": "Bookmarks",
+      "bounds": [
+        -31992,
+        -31914,
+        1920,
+        34
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_080",
+      "element_type": "toolbar",
+      "text": "Saved Tab Groups",
+      "bounds": [
+        -31986,
+        -31914,
+        36,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_081",
+      "element_type": "button",
+      "text": "Tab groups",
+      "bounds": [
+        -31986,
+        -31914,
+        28,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_082",
+      "element_type": "separator",
+      "text": "Separator",
+      "bounds": [
+        -31950,
+        -31908,
+        10,
+        16
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_083",
+      "element_type": "button",
+      "text": "🔥 Kaggle's 5-Day Gen AI Intensive Course | Kaggle",
+      "bounds": [
+        -31940,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_084",
+      "element_type": "button",
+      "text": "Vertex AI Studio | Google Cloud",
+      "bounds": [
+        -31786,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_085",
+      "element_type": "button",
+      "text": "Software Engineer Intern - 203091 - Electronic Arts",
+      "bounds": [
+        -31632,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_086",
+      "element_type": "button",
+      "text": "Learn from top companies and set yourself apart",
+      "bounds": [
+        -31478,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_087",
+      "element_type": "button",
+      "text": "UK Job Interview Prep",
+      "bounds": [
+        -31324,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_088",
+      "element_type": "button",
+      "text": "Github_projects",
+      "bounds": [
+        -31170,
+        -31914,
+        117,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_089",
+      "element_type": "button",
+      "text": "mrdbourke/pytorch-deep-learning: Materials for the Learn PyTorch for Deep Learning: Zero to Mastery course.",
+      "bounds": [
+        -31049,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_090",
+      "element_type": "button",
+      "text": "Watch Sports Online: Free Sports Streaming",
+      "bounds": [
+        -30895,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_091",
+      "element_type": "button",
+      "text": "AWS Skill Builder",
+      "bounds": [
+        -30741,
+        -31914,
+        124,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_092",
+      "element_type": "button",
+      "text": "jwasham/coding-interview-university: A complete computer science study plan to become a software engineer.",
+      "bounds": [
+        -30613,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_093",
+      "element_type": "button",
+      "text": "Manifold AI Learning - YouTube",
+      "bounds": [
+        -30459,
+        -31914,
+        150,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_094",
+      "element_type": "button",
+      "text": "Menu containing hidden bookmarks",
+      "bounds": [
+        -30240,
+        -31914,
+        28,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_095",
+      "element_type": "button",
+      "text": "All Bookmarks",
+      "bounds": [
+        -30194,
+        -31914,
+        114,
+        28
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": true,
+      "parent": null
+    },
+    {
+      "element_id": "uia_096",
+      "element_type": "separator",
+      "text": "Separator",
+      "bounds": [
+        -30212,
+        -31908,
+        18,
+        16
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_097",
+      "element_type": "document",
+      "text": "Sign in — Pharma RAG",
+      "bounds": [
+        0,
+        121,
+        1920,
+        911
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_098",
+      "element_type": "text",
+      "text": "Pharma RAG",
+      "bounds": [
+        922,
+        328,
+        76,
+        19
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "uia_099",
+      "element_type": "text",
+      "text": "Sign in",
+      "bounds": [
+        803,
+        373,
+        314,
+        41
+      ],
+      "confidence": 1.0,
+      "source": "uia",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_000",
+      "element_type": "text",
+      "text": "Default",
+      "bounds": [
+        20,
+        45,
+        37,
+        9
+      ],
+      "confidence": 0.84,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_001",
+      "element_type": "text",
+      "text": "empty",
+      "bounds": [
+        97,
+        46,
+        34,
+        11
+      ],
+      "confidence": 0.57,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_002",
+      "element_type": "text",
+      "text": "eo",
+      "bounds": [
+        1136,
+        77,
+        22,
+        7
+      ],
+      "confidence": 0.55,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_003",
+      "element_type": "text",
+      "text": ">",
+      "bounds": [
+        1057,
+        169,
+        11,
+        17
+      ],
+      "confidence": 0.76,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_004",
+      "element_type": "text",
+      "text": "oS",
+      "bounds": [
+        1098,
+        149,
+        35,
+        33
+      ],
+      "confidence": 0.4,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_005",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": [
+        3,
+        213,
+        60,
+        11
+      ],
+      "confidence": 0.86,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_006",
+      "element_type": "text",
+      "text": "fa]",
+      "bounds": [
+        1488,
+        236,
+        10,
+        10
+      ],
+      "confidence": 0.59,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_007",
+      "element_type": "text",
+      "text": "x",
+      "bounds": [
+        1534,
+        236,
+        10,
+        10
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_008",
+      "element_type": "text",
+      "text": "@",
+      "bounds": [
+        631,
+        243,
+        16,
+        13
+      ],
+      "confidence": 0.35,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_009",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": [
+        657,
+        249,
+        28,
+        6
+      ],
+      "confidence": 0.93,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_010",
+      "element_type": "text",
+      "text": "x",
+      "bounds": [
+        838,
+        245,
+        9,
+        9
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_011",
+      "element_type": "text",
+      "text": "+",
+      "bounds": [
+        880,
+        245,
+        11,
+        11
+      ],
+      "confidence": 0.95,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_012",
+      "element_type": "text",
+      "text": "G",
+      "bounds": [
+        780,
+        284,
+        12,
+        12
+      ],
+      "confidence": 0.83,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_013",
+      "element_type": "text",
+      "text": "i)",
+      "bounds": [
+        829,
+        282,
+        16,
+        15
+      ],
+      "confidence": 0.35,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_014",
+      "element_type": "text",
+      "text": ">",
+      "bounds": [
+        865,
+        286,
+        5,
+        8
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_015",
+      "element_type": "text",
+      "text": "This",
+      "bounds": [
+        889,
+        284,
+        24,
+        11
+      ],
+      "confidence": 0.91,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_016",
+      "element_type": "text",
+      "text": "PC",
+      "bounds": [
+        918,
+        285,
+        16,
+        10
+      ],
+      "confidence": 0.91,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_017",
+      "element_type": "text",
+      "text": ">",
+      "bounds": [
+        952,
+        286,
+        5,
+        8
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_018",
+      "element_type": "text",
+      "text": "0s",
+      "bounds": [
+        975,
+        285,
+        18,
+        10
+      ],
+      "confidence": 0.7,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_019",
+      "element_type": "text",
+      "text": ">",
+      "bounds": [
+        1035,
+        286,
+        5,
+        8
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_020",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": [
+        1058,
+        288,
+        31,
+        7
+      ],
+      "confidence": 0.95,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_021",
+      "element_type": "text",
+      "text": ">",
+      "bounds": [
+        1108,
+        286,
+        5,
+        8
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_022",
+      "element_type": "text",
+      "text": "Search",
+      "bounds": [
+        1359,
+        285,
+        40,
+        10
+      ],
+      "confidence": 0.95,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_023",
+      "element_type": "text",
+      "text": "wave",
+      "bounds": [
+        1404,
+        288,
+        31,
+        7
+      ],
+      "confidence": 0.93,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_024",
+      "element_type": "text",
+      "text": "Q",
+      "bounds": [
+        1526,
+        284,
+        11,
+        11
+      ],
+      "confidence": 0.9,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_025",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": [
+        3,
+        297,
+        60,
+        11
+      ],
+      "confidence": 0.83,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_026",
+      "element_type": "text",
+      "text": "New",
+      "bounds": [
+        658,
+        336,
+        36,
+        8
+      ],
+      "confidence": 0.9,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_027",
+      "element_type": "text",
+      "text": "~",
+      "bounds": [
+        687,
+        325,
+        10,
+        29
+      ],
+      "confidence": 0.53,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_028",
+      "element_type": "text",
+      "text": "%",
+      "bounds": [
+        731,
+        331,
+        14,
+        16
+      ],
+      "confidence": 0.61,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_029",
+      "element_type": "text",
+      "text": "o",
+      "bounds": [
+        779,
+        332,
+        14,
+        14
+      ],
+      "confidence": 0.71,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_030",
+      "element_type": "text",
+      "text": "@D",
+      "bounds": [
+        874,
+        331,
+        16,
+        16
+      ],
+      "confidence": 0.36,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_031",
+      "element_type": "text",
+      "text": "UW",
+      "bounds": [
+        971,
+        331,
+        14,
+        16
+      ],
+      "confidence": 0.43,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_032",
+      "element_type": "text",
+      "text": "AN",
+      "bounds": [
+        1021,
+        333,
+        16,
+        12
+      ],
+      "confidence": 0.48,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_033",
+      "element_type": "text",
+      "text": "Sort",
+      "bounds": [
+        1045,
+        336,
+        22,
+        8
+      ],
+      "confidence": 0.9,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_034",
+      "element_type": "text",
+      "text": "=",
+      "bounds": [
+        1109,
+        334,
+        16,
+        1
+      ],
+      "confidence": 0.93,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_035",
+      "element_type": "text",
+      "text": "View",
+      "bounds": [
+        1133,
+        335,
+        38,
+        9
+      ],
+      "confidence": 0.82,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_036",
+      "element_type": "text",
+      "text": "betails",
+      "bounds": [
+        1504,
+        335,
+        36,
+        9
+      ],
+      "confidence": 0.51,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_037",
+      "element_type": "text",
+      "text": "Name",
+      "bounds": [
+        837,
+        370,
+        31,
+        9
+      ],
+      "confidence": 0.95,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_038",
+      "element_type": "text",
+      "text": "Date",
+      "bounds": [
+        1085,
+        370,
+        23,
+        9
+      ],
+      "confidence": 0.92,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_039",
+      "element_type": "text",
+      "text": "modified",
+      "bounds": [
+        1112,
+        370,
+        47,
+        9
+      ],
+      "confidence": 0.87,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_040",
+      "element_type": "text",
+      "text": "Type",
+      "bounds": [
+        1228,
+        370,
+        25,
+        12
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_041",
+      "element_type": "text",
+      "text": "Size",
+      "bounds": [
+        1348,
+        370,
+        20,
+        9
+      ],
+      "confidence": 0.46,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_042",
+      "element_type": "text",
+      "text": "Aadit_Than.",
+      "bounds": [
+        3,
+        381,
+        60,
+        11
+      ],
+      "confidence": 0.85,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_043",
+      "element_type": "text",
+      "text": "BB",
+      "bounds": [
+        646,
+        366,
+        14,
+        24
+      ],
+      "confidence": 0.53,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_044",
+      "element_type": "text",
+      "text": "Videos",
+      "bounds": [
+        666,
+        370,
+        39,
+        16
+      ],
+      "confidence": 0.95,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_045",
+      "element_type": "text",
+      "text": "Sheffield",
+      "bounds": [
+        667,
+        403,
+        49,
+        13
+      ],
+      "confidence": 0.91,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_046",
+      "element_type": "text",
+      "text": "git",
+      "bounds": [
+        844,
+        398,
+        17,
+        15
+      ],
+      "confidence": 0.82,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_047",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": [
+        1084,
+        401,
+        58,
+        9
+      ],
+      "confidence": 0.91,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_048",
+      "element_type": "text",
+      "text": "1437",
+      "bounds": [
+        1146,
+        401,
+        26,
+        9
+      ],
+      "confidence": 0.9,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_049",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1229,
+        401,
+        17,
+        9
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_050",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        401,
+        31,
+        9
+      ],
+      "confidence": 0.94,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_051",
+      "element_type": "text",
+      "text": "@",
+      "bounds": [
+        824,
+        426,
+        11,
+        13
+      ],
+      "confidence": 0.59,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_052",
+      "element_type": "text",
+      "text": "github",
+      "bounds": [
+        844,
+        426,
+        38,
+        15
+      ],
+      "confidence": 0.81,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_053",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": [
+        1080,
+        419,
+        61,
+        28
+      ],
+      "confidence": 0.88,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_054",
+      "element_type": "text",
+      "text": "12:14",
+      "bounds": [
+        1146,
+        419,
+        26,
+        28
+      ],
+      "confidence": 0.85,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_055",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1229,
+        429,
+        17,
+        9
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_056",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        429,
+        31,
+        9
+      ],
+      "confidence": 0.94,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_057",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": [
+        1080,
+        447,
+        61,
+        28
+      ],
+      "confidence": 0.88,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_058",
+      "element_type": "text",
+      "text": "12:14",
+      "bounds": [
+        1146,
+        447,
+        26,
+        28
+      ],
+      "confidence": 0.85,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_059",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1229,
+        457,
+        17,
+        9
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_060",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        457,
+        31,
+        9
+      ],
+      "confidence": 0.94,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_061",
+      "element_type": "text",
+      "text": "fm",
+      "bounds": [
+        645,
+        462,
+        17,
+        25
+      ],
+      "confidence": 0.53,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_062",
+      "element_type": "text",
+      "text": "GAMES",
+      "bounds": [
+        670,
+        467,
+        39,
+        13
+      ],
+      "confidence": 0.88,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_063",
+      "element_type": "text",
+      "text": "_pycache_",
+      "bounds": [
+        843,
+        482,
+        66,
+        15
+      ],
+      "confidence": 0.48,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_064",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": [
+        1084,
+        485,
+        58,
+        9
+      ],
+      "confidence": 0.83,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_065",
+      "element_type": "text",
+      "text": "12:24",
+      "bounds": [
+        1146,
+        485,
+        26,
+        9
+      ],
+      "confidence": 0.9,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_066",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1229,
+        485,
+        17,
+        9
+      ],
+      "confidence": 0.96,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_067",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        485,
+        31,
+        9
+      ],
+      "confidence": 0.94,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_068",
+      "element_type": "text",
+      "text": "asus",
+      "bounds": [
+        666,
+        499,
+        27,
+        13
+      ],
+      "confidence": 0.54,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_069",
+      "element_type": "text",
+      "text": "Co",
+      "bounds": [
+        824,
+        510,
+        80,
+        15
+      ],
+      "confidence": 0.39,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_070",
+      "element_type": "text",
+      "text": "(07-12-2026",
+      "bounds": [
+        1084,
+        513,
+        58,
+        9
+      ],
+      "confidence": 0.74,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_071",
+      "element_type": "text",
+      "text": "14:21",
+      "bounds": [
+        1146,
+        513,
+        25,
+        9
+      ],
+      "confidence": 0.94,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_072",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1224,
+        503,
+        21,
+        28
+      ],
+      "confidence": 0.84,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_073",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        503,
+        36,
+        28
+      ],
+      "confidence": 0.84,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_074",
+      "element_type": "text",
+      "text": "@",
+      "bounds": [
+        649,
+        531,
+        11,
+        13
+      ],
+      "confidence": 0.63,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_075",
+      "element_type": "text",
+      "text": "Screenshots",
+      "bounds": [
+        667,
+        531,
+        66,
+        13
+      ],
+      "confidence": 0.82,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_076",
+      "element_type": "text",
+      "text": "07-12-2026",
+      "bounds": [
+        1084,
+        541,
+        58,
+        9
+      ],
+      "confidence": 0.84,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_077",
+      "element_type": "text",
+      "text": "12:24",
+      "bounds": [
+        1146,
+        541,
+        26,
+        9
+      ],
+      "confidence": 0.91,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_078",
+      "element_type": "text",
+      "text": "File",
+      "bounds": [
+        1224,
+        531,
+        21,
+        28
+      ],
+      "confidence": 0.76,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    },
+    {
+      "element_id": "ocr_079",
+      "element_type": "text",
+      "text": "folder",
+      "bounds": [
+        1249,
+        531,
+        36,
+        28
+      ],
+      "confidence": 0.76,
+      "source": "ocr",
+      "clickable": false,
+      "parent": null
+    }
+  ]
+}
