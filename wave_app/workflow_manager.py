@@ -235,9 +235,11 @@ class ScreenTransitionManager:
         action = self.actions[self.current_index]
         operation = (
             "click_text"
-            if action["operation"] == "select_control"
+            if action.get("operation") in {"select_control", "click"}
             and candidate.get("role") in {"text", "ui_control"}
-            else action["operation"]
+            else "select_control"
+            if action.get("operation") == "click"
+            else action.get("operation", "select_control")
         )
         step_number = self.current_index + 1
         self.current_plan["steps"] = [{
@@ -254,6 +256,11 @@ class ScreenTransitionManager:
             "evidence_ids": list(candidate.get("evidence_ids") or []),
             "depends_on": [step_number - 1] if step_number > 1 else [],
             "requires_user_approval": True,
+            "text_value": action.get("text_value", action.get("value", "")),
+            "key": action.get("key", ""),
+            "direction": action.get("direction", ""),
+            "amount": action.get("amount", 0),
+            "expected_outcome": action.get("expected_outcome", ""),
         }]
         self.current_plan["status"] = "ready_for_approval"
         self.current_plan["planned_action_count"] = 1
