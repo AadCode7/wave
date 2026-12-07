@@ -5,6 +5,7 @@ import ctypes
 import logging
 import platform
 import time
+from threading import Event
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -126,69 +127,136 @@ class PerceptionEngine:
         return changed
 
     def _ocr(self, frame: np.ndarray, snapshot: ScreenSnapshot) -> None:
+        """Run native and contrast-enhanced OCR passes, then merge duplicate lines."""
         if not self.config.enable_ocr:
             return
         try:
             import pytesseract
             if self.config.tesseract_cmd:
                 pytesseract.pytesseract.tesseract_cmd = self.config.tesseract_cmd
-            data = pytesseract.image_to_data(
-                frame,
-                lang=self.config.ocr_language,
-                output_type=pytesseract.Output.DICT,
-                config="--psm 11",
-            )
-            # Group OCR words into line-sized targets so multi-word browser labels
-            # can be matched and clicked as one visible text region.
-            lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
-            for index, raw_text in enumerate(data["text"]):
-                text = " ".join(str(raw_text).split())
-                if not text:
-                    continue
-                try:
-                    confidence = max(0.0, min(1.0, float(data["conf"][index]) / 100.0))
-                except (ValueError, TypeError):
-                    confidence = 0.0
-                if confidence < 0.30:
-                    continue
-                x, y = int(data["left"][index]), int(data["top"][index])
-                word_width, word_height = int(data["width"][index]), int(data["height"][index])
-                if word_width <= 0 or word_height <= 0:
-                    continue
-                line_key = (
-                    int(data.get("block_num", [0] * len(data["text"]))[index]),
-                    int(data.get("par_num", [0] * len(data["text"]))[index]),
-                    int(data.get("line_num", [index] * len(data["text"]))[index]),
-                )
-                lines.setdefault(line_key, []).append({
-                    "text": text, "confidence": confidence, "x": x, "y": y,
-                    "right": x + word_width, "bottom": y + word_height,
-                })
 
-            found = 0
-            ordered_lines = sorted(
-                lines.values(),
-                key=lambda words: (min(word["y"] for word in words), min(word["x"] for word in words)),
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            enlarged = cv2.resize(
+                gray, None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC
             )
-            for words in ordered_lines:
-                words.sort(key=lambda word: word["x"])
-                line_text = " ".join(word["text"] for word in words).strip()
-                if not line_text:
-                    continue
-                x = min(word["x"] for word in words)
-                y = min(word["y"] for word in words)
-                right = max(word["right"] for word in words)
-                bottom = max(word["bottom"] for word in words)
-                confidence = sum(word["confidence"] for word in words) / len(words)
+            enhanced = cv2.createCLAHE(
+                clipLimit=2.0, tileGridSize=(8, 8)
+            ).apply(enlarged)
+            passes = [
+                ("native", frame, 1.0),
+                ("enhanced", enhanced, 1.5),
+            ]
+            observations: list[dict[str, Any]] = []
+            pass_errors: list[str] = []
+
+            for pass_name, image, scale in passes:
+                try:
+                    data = pytesseract.image_to_data(
+                        image,
+                        lang=self.config.ocr_language,
+                        output_type=pytesseract.Output.DICT,
+                        config="--oem 3 --psm 11",
+                    )
+                    lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
+                    for index, raw_text in enumerate(data["text"]):
+                        word = " ".join(str(raw_text).split())
+                        if not word:
+                            continue
+                        try:
+                            confidence = max(
+                                0.0, min(1.0, float(data["conf"][index]) / 100.0)
+                            )
+                        except (ValueError, TypeError):
+                            confidence = 0.0
+                        if confidence < 0.20:
+                            continue
+                        x = round(int(data["left"][index]) / scale)
+                        y = round(int(data["top"][index]) / scale)
+                        word_width = round(int(data["width"][index]) / scale)
+                        word_height = round(int(data["height"][index]) / scale)
+                        if word_width <= 0 or word_height <= 0:
+                            continue
+                        line_key = (
+                            int(data.get("block_num", [0] * len(data["text"]))[index]),
+                            int(data.get("par_num", [0] * len(data["text"]))[index]),
+                            int(data.get("line_num", [index] * len(data["text"]))[index]),
+                        )
+                        lines.setdefault(line_key, []).append({
+                            "text": word,
+                            "confidence": confidence,
+                            "x": x,
+                            "y": y,
+                            "right": x + word_width,
+                            "bottom": y + word_height,
+                        })
+
+                    for words in lines.values():
+                        words.sort(key=lambda word: word["x"])
+                        line_text = " ".join(word["text"] for word in words).strip()
+                        if not line_text:
+                            continue
+                        x = min(word["x"] for word in words)
+                        y = min(word["y"] for word in words)
+                        right = max(word["right"] for word in words)
+                        bottom = max(word["bottom"] for word in words)
+                        observations.append({
+                            "text": line_text[:300],
+                            "bounds": (x, y, right - x, bottom - y),
+                            "confidence": sum(word["confidence"] for word in words) / len(words),
+                            "pass": pass_name,
+                        })
+                except Exception as exc:
+                    pass_errors.append(f"{pass_name}: {exc}")
+                    logger.warning("OCR %s pass failed: %s", pass_name, exc)
+
+            # Merge repeated detections of the same line from the two image passes.
+            merged: list[dict[str, Any]] = []
+            for item in observations:
+                text_key = " ".join(item["text"].casefold().split())
+                x, y, width, height = item["bounds"]
+                duplicate_index = None
+                for index, existing in enumerate(merged):
+                    if " ".join(existing["text"].casefold().split()) != text_key:
+                        continue
+                    ex, ey, ew, eh = existing["bounds"]
+                    ix = max(0, min(x + width, ex + ew) - max(x, ex))
+                    iy = max(0, min(y + height, ey + eh) - max(y, ey))
+                    intersection = ix * iy
+                    union = width * height + ew * eh - intersection
+                    iou = intersection / union if union > 0 else 0.0
+                    center_distance = (
+                        ((x + width / 2) - (ex + ew / 2)) ** 2
+                        + ((y + height / 2) - (ey + eh / 2)) ** 2
+                    ) ** 0.5
+                    if iou >= 0.35 or center_distance <= max(14, min(height, eh) * 0.8):
+                        duplicate_index = index
+                        break
+                if duplicate_index is None:
+                    merged.append(item)
+                elif item["confidence"] > merged[duplicate_index]["confidence"]:
+                    merged[duplicate_index] = item
+
+            selected = sorted(
+                merged, key=lambda item: item["confidence"], reverse=True
+            )[:self.config.max_ocr_items]
+            selected.sort(key=lambda item: (item["bounds"][1], item["bounds"][0]))
+            for found, item in enumerate(selected):
                 snapshot.add_element(ScreenElement(
-                    element_id=f"ocr_{found:03d}", element_type="text",
-                    text=line_text[:300], bounds=(x, y, right - x, bottom - y),
-                    confidence=confidence, source="ocr",
+                    element_id=f"ocr_{found:03d}",
+                    element_type="text",
+                    text=item["text"],
+                    bounds=item["bounds"],
+                    confidence=item["confidence"],
+                    source="ocr",
                 ))
-                found += 1
-                if found >= self.config.max_ocr_items:
-                    break
-            logger.info("OCR complete: %d text regions detected", found)
+
+            logger.info(
+                "OCR complete: %d unique text regions detected from %d observations "
+                "(native/enhanced passes)",
+                len(selected), len(observations),
+            )
+            if not observations and pass_errors:
+                snapshot.notes.append("OCR unavailable: " + " | ".join(pass_errors))
         except Exception as exc:
             snapshot.notes.append(f"OCR unavailable: {exc}")
             logger.warning("OCR failed (screen capture continues): %s", exc)
@@ -227,7 +295,7 @@ class PerceptionEngine:
                     continue
 
                 for control in descendants:
-                    if added >= 100:
+                    if added >= 250:
                         break
                     try:
                         text = (control.window_text() or "").strip()
@@ -253,7 +321,7 @@ class PerceptionEngine:
                         added += 1
                     except Exception:
                         continue
-                if added >= 100:
+                if added >= 250:
                     break
 
             now = time.monotonic()
@@ -299,14 +367,15 @@ class PerceptionWorker(QThread):
         self.engine = PerceptionEngine(config)
         self._running = True
         self._paused = False
-        self._scan_requested = False
+        self._scan_requested = Event()
 
     def set_paused(self, paused: bool) -> None:
         self._paused = paused
         self.status_changed.emit("Paused" if paused else "Monitoring")
 
     def request_scan(self) -> None:
-        self._scan_requested = True
+        self._scan_requested.set()
+        self.status_changed.emit("Immediate scan requested")
 
     def stop(self) -> None:
         self._running = False
@@ -315,15 +384,21 @@ class PerceptionWorker(QThread):
         logger.info("Perception worker started")
         self.status_changed.emit("Monitoring")
         while self._running:
-            if self._paused and not self._scan_requested:
+            requested = self._scan_requested.is_set()
+            if self._paused and not requested:
                 self.msleep(100)
                 continue
-            self._scan_requested = False
+            if requested:
+                self._scan_requested.clear()
             try:
                 snapshot, frame = self.engine.scan_once()
                 self.snapshot_ready.emit(snapshot, frame)
             except Exception as exc:
                 logger.exception("Screen scan failed")
                 self.scan_failed.emit(str(exc))
+            # Do not add the normal polling delay when F9/tray requested a
+            # scan while the current capture was still running.
+            if self._scan_requested.is_set():
+                continue
             self.msleep(self.config.capture_interval_ms)
         logger.info("Perception worker stopped")
