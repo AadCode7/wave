@@ -292,7 +292,7 @@ def _match_action(
             candidates = plausible
             selected = plausible[0]
         else:
-            return candidates, None, (
+            return plausible, None, (
                 f"Action {action_index} target '{action['target_phrase']}' remains ambiguous; "
                 f"the {position_hint} position does not distinguish the visible matches."
             )
@@ -374,8 +374,8 @@ def build_task_plan(
             description = f"Proposed {action['verb']} target: {selected['label']}. "
             if selected_operation == "click_text":
                 description += (
-                    "The target is OCR-detected text; whether it is actually clickable "
-                    "cannot be verified from the screen image."
+                    "The target is directly observed visible text; whether it is actually "
+                    "clickable cannot be verified from its label alone."
                 )
             else:
                 description += "This is a plan only; no interaction has occurred."
