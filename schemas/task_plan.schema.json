@@ -11,7 +11,7 @@
       "required": ["name", "version"],
       "properties": {
         "name": {"const": "wave.task_plan"},
-        "version": {"const": "1.1"}
+        "version": {"const": "1.2"}
       },
       "additionalProperties": false
     },
@@ -69,14 +69,19 @@
         "properties": {
           "step": {"type": "integer", "minimum": 1},
           "action_verb": {"type": "string"},
-          "operation": {"enum": ["focus_input", "select_control", "double_click", "click_text", "inspect_element"]},
+          "operation": {"enum": ["focus_input", "select_control", "double_click", "click_text", "type_text", "press_key", "scroll", "inspect_element"]},
           "description": {"type": "string"},
           "target_element_id": {"type": "string"},
           "target_label": {"type": "string"},
           "target_bounds": {"$ref": "#/$defs/rect"},
           "evidence_ids": {"type": "array", "items": {"type": "string"}},
           "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 1}},
-          "requires_user_approval": {"const": true}
+          "requires_user_approval": {"const": true},
+          "text_value": {"type": "string"},
+          "key": {"type": "string"},
+          "direction": {"enum": ["", "up", "down", "left", "right"]},
+          "amount": {"type": "integer", "minimum": 0, "maximum": 8},
+          "expected_outcome": {"type": "string"}
         },
         "additionalProperties": false
       }
