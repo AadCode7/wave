@@ -14,7 +14,6 @@ import urllib.request
 from typing import Any
 
 from wave_app.config import AppConfig
-from wave_app.screen_model import concise_model_summary
 from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
