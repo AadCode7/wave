@@ -59,6 +59,12 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["target"], "Email")
         self.assertEqual(actions[0]["value"], "aadit@example.com")
 
+    def test_rejects_key_chords_outside_executor_allowlist(self):
+        with self.assertRaises(ValueError):
+            _normalise_actions({
+                "actions": [{"operation": "press_key", "key": "CTRL+ALT+DELETE"}]
+            })
+
 
 if __name__ == "__main__":
     unittest.main()
