@@ -18,7 +18,7 @@ from wave_app.groq_client import GroqInterpreter
 from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
-from wave_app.task_planner import build_task_plan
+from wave_app.workflow_manager import ScreenTransitionManager
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +46,7 @@ class WaveOverlay(QWidget):
         self.status = "Starting"
         self.element_points: list[tuple[int, int, str, bool]] = []
         self._last_frame = None
+        self.workflow_manager = ScreenTransitionManager()
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -146,6 +147,25 @@ class WaveOverlay(QWidget):
         )
         self.update()
 
+        # Continue the same user instruction only after a newer scan arrives.
+        if self.workflow_manager.awaiting_fresh_scan:
+            try:
+                state = self.workflow_manager.on_fresh_screen(build_screen_model(snapshot))
+                self._persist_workflow_state()
+                if state["status"] == "awaiting_user_action":
+                    QTimer.singleShot(0, self._show_workflow_step)
+                elif state["status"] == "blocked":
+                    QTimer.singleShot(0, self._show_workflow_blocker)
+                elif state["status"] == "completed":
+                    QTimer.singleShot(0, self._show_workflow_completed)
+                logger.info(
+                    "Workflow updated after fresh scan: status=%s action=%d/%d changed=%s",
+                    state["status"], state["current_action_index"] + 1,
+                    state["action_count"], state["screen_change_detected"],
+                )
+            except Exception:
+                logger.exception("Could not continue workflow from fresh screen")
+
     def save_capture_diagnostics(self) -> None:
         """Save the latest captured frame and matching semantic graph on explicit request."""
         if self.snapshot is None:
@@ -183,9 +203,10 @@ class WaveOverlay(QWidget):
 
 
     def plan_task(self) -> None:
-        """Show a locally generated task proposal; this method never interacts with the desktop."""
+        """Start a multi-screen proposal; the user performs each step manually."""
         instruction, accepted = QInputDialog.getText(
-            None, "Plan a task", "What would you like Wave to plan on the current screen?"
+            None, "Plan a workflow",
+            "What task should Wave continue planning across screen changes?"
         )
         if not accepted or not instruction.strip():
             return
@@ -194,48 +215,127 @@ class WaveOverlay(QWidget):
             return
         try:
             model = build_screen_model(self.snapshot)
-            plan = build_task_plan(instruction, model)
-            folder = Path("diagnostics")
-            folder.mkdir(parents=True, exist_ok=True)
-            path = folder / "latest_task_plan.json"
-            path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
-            lines = [
-                f"Status: {plan['status']}",
-                f"Window: {plan['context']['active_window']}",
-                f"Goal: {plan['goal']}",
-            ]
-            if plan["steps"]:
-                for step in plan["steps"]:
-                    dependency = (
-                        f" (depends on step {step['depends_on'][0]})"
-                        if step["depends_on"] else ""
-                    )
-                    lines.append(
-                        f"Step {step['step']}: {step['action_verb']} "
-                        f"{step['target_label']} [{step['operation']}]"
-                        f"{dependency} at {step['target_bounds']}"
-                    )
-            lines.append(
-                f"Planned actions: {plan['planned_action_count']} / "
-                f"{plan['requested_action_count']} (current screen only)"
-            )
-            if plan["blockers"]:
-                lines.append("Blockers / caveats:")
-                lines.extend(f"• {item}" for item in plan["blockers"])
-            lines.extend([
-                "",
-                "Approval required: yes",
-                "Execution performed: no",
-                f"Full plan saved to: {path}",
-            ])
-            logger.info(
-                "Task plan generated: status=%s candidates=%d steps=%d",
-                plan["status"], len(plan["target_candidates"]), len(plan["steps"]),
-            )
-            QMessageBox.information(None, "Wave task plan (read-only)", "\n".join(lines))
+            state = self.workflow_manager.start(instruction, model)
+            self._persist_workflow_state()
+            if state["status"] == "awaiting_user_action":
+                self._show_workflow_step()
+            else:
+                self._show_workflow_blocker()
         except Exception as exc:
-            logger.exception("Could not generate task plan")
-            QMessageBox.warning(None, "Wave task planner", f"Could not generate plan: {exc}")
+            logger.exception("Could not start workflow")
+            QMessageBox.warning(None, "Wave workflow", f"Could not start workflow: {exc}")
+
+    def _persist_workflow_state(self) -> None:
+        folder = Path("diagnostics")
+        folder.mkdir(parents=True, exist_ok=True)
+        state = self.workflow_manager.to_dict()
+        (folder / "latest_workflow.json").write_text(
+            json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        if self.workflow_manager.current_plan is not None:
+            (folder / "latest_task_plan.json").write_text(
+                json.dumps(self.workflow_manager.current_plan, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+    def _show_workflow_step(self) -> None:
+        state = self.workflow_manager.to_dict()
+        plan = state.get("current_plan") or {}
+        steps = plan.get("steps") or []
+        if not steps:
+            self._show_workflow_blocker()
+            return
+        step = steps[0]
+        message = (
+            f"Workflow action {step['step']} of {state['action_count']}\n\n"
+            f"Instruction: {state['instruction']}\n\n"
+            f"Proposed action: {step['action_verb']} {step['target_label']}\n"
+            f"Operation: {step['operation']}\n"
+            f"Target ID: {step['target_element_id']}\n"
+            f"Bounds: {step['target_bounds']}\n\n"
+            "WAVE will not click or type. Perform this step yourself. "
+            "When the screen has settled, confirm below so WAVE can capture "
+            "a fresh screen and plan the next part of the same instruction."
+        )
+        dialog = QMessageBox(QMessageBox.Icon.Information, "WAVE workflow", message)
+        completed_button = dialog.addButton(
+            "I completed this step; scan and continue",
+            QMessageBox.ButtonRole.AcceptRole,
+        )
+        cancel_button = dialog.addButton(
+            "Cancel workflow", QMessageBox.ButtonRole.RejectRole
+        )
+        dialog.exec()
+        if dialog.clickedButton() is completed_button:
+            try:
+                self.workflow_manager.confirm_step_completed()
+                self._persist_workflow_state()
+                self.status = "Waiting for fresh screen"
+                self.worker.request_scan()
+                logger.info(
+                    "User confirmed workflow step %d; requesting a fresh capture",
+                    step["step"],
+                )
+                self.update()
+            except Exception as exc:
+                logger.exception("Could not advance workflow")
+                QMessageBox.warning(None, "WAVE workflow", str(exc))
+        elif dialog.clickedButton() is cancel_button:
+            self.workflow_manager.cancel()
+            self._persist_workflow_state()
+            self.status = "Workflow cancelled"
+            self.update()
+
+    def _show_workflow_blocker(self) -> None:
+        state = self.workflow_manager.to_dict()
+        blockers = state.get("blockers") or ["The next action could not be planned."]
+        message = (
+            f"Workflow status: {state['status']}\n"
+            f"Action {min(state['current_action_index'] + 1, max(1, state['action_count']))} "
+            f"of {state['action_count']}\n\n"
+            + "\n".join(f"• {item}" for item in blockers)
+            + "\n\nThe workflow has not executed any action."
+        )
+        dialog = QMessageBox(QMessageBox.Icon.Warning, "WAVE needs a fresh screen", message)
+        retry_button = dialog.addButton(
+            "Scan again and retry", QMessageBox.ButtonRole.AcceptRole
+        )
+        cancel_button = dialog.addButton(
+            "Cancel workflow", QMessageBox.ButtonRole.RejectRole
+        )
+        dialog.exec()
+        if dialog.clickedButton() is retry_button:
+            try:
+                self.workflow_manager.request_retry_scan()
+                self._persist_workflow_state()
+                self.status = "Waiting for fresh screen"
+                self.worker.request_scan()
+                self.update()
+            except Exception as exc:
+                logger.exception("Could not retry workflow scan")
+                QMessageBox.warning(None, "WAVE workflow", str(exc))
+        elif dialog.clickedButton() is cancel_button:
+            self.workflow_manager.cancel()
+            self._persist_workflow_state()
+            self.status = "Workflow cancelled"
+            self.update()
+
+    def _show_workflow_completed(self) -> None:
+        state = self.workflow_manager.to_dict()
+        self._persist_workflow_state()
+        self.status = "Workflow planning completed"
+        logger.info(
+            "Workflow completed: %d user-confirmed steps; WAVE executed none",
+            state["completed_action_count"],
+        )
+        QMessageBox.information(
+            None, "WAVE workflow completed",
+            f"All {state['action_count']} requested actions were planned across fresh screens.\n"
+            f"User-confirmed steps: {state['completed_action_count']}.\n"
+            "WAVE did not execute any mouse or keyboard actions.\n\n"
+            "Session details: diagnostics/latest_workflow.json",
+        )
+        self.update()
 
     def _on_status(self, status: str) -> None:
         self.status = status

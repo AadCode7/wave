@@ -1,0 +1,105 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from wave_app.workflow_manager import ScreenTransitionManager
+
+
+class ScreenTransitionManagerTests(unittest.TestCase):
+    def make_model(self, captured_at=None, include_continue=True):
+        captured_at = captured_at or datetime.now(timezone.utc).isoformat()
+        elements = [
+            {
+                "id": "screen_0000", "role": "input", "text": "Email",
+                "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_000", "source": "uia", "text": "Email", "confidence": 1.0}],
+            }
+        ]
+        if include_continue:
+            elements.append({
+                "id": "screen_0001", "role": "interactive_control", "text": "Continue",
+                "bounds": {"x": 100, "y": 180, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_001", "source": "uia", "text": "Continue", "confidence": 1.0}],
+            })
+        return {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "captured_at": captured_at,
+                "active_window": "Example App",
+                "screen": {"width": 1000, "height": 800},
+            },
+            "interpretation": {"screen_kind": "form"},
+            "elements": elements,
+        }
+
+    def test_replans_next_action_from_a_fresh_changed_screen(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        state = manager.start("type into Email then click Continue", first)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_plan"]["steps"][0]["target_element_id"], "screen_0000")
+
+        manager.confirm_step_completed()
+        later = datetime.now(timezone.utc) + timedelta(seconds=1)
+        second = self.make_model(later.isoformat())
+        second["capture"]["active_window"] = "Example App - Next Page"
+        second["elements"] = [{
+            "id": "screen_1000", "role": "interactive_control", "text": "Continue",
+            "bounds": {"x": 400, "y": 300, "width": 130, "height": 40},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_100", "source": "uia", "text": "Continue", "confidence": 1.0}],
+        }]
+        state = manager.on_fresh_screen(second)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_action_index"], 1)
+        self.assertEqual(state["current_plan"]["steps"][0]["target_element_id"], "screen_1000")
+        self.assertTrue(state["screen_change_detected"])
+        self.assertEqual(state["current_plan"]["steps"][0]["depends_on"], [1])
+
+    def test_stale_capture_does_not_advance_workflow(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        manager.start("type into Email then click Continue", first)
+        manager.confirm_step_completed()
+        state = manager.on_fresh_screen(first)
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+        self.assertEqual(state["current_action_index"], 0)
+        self.assertTrue(state["blockers"])
+
+    def test_missing_next_target_blocks_then_retry_can_replan(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        manager.start("type into Email then click Continue", first)
+        manager.confirm_step_completed()
+        later = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat(), include_continue=False)
+        state = manager.on_fresh_screen(later)
+        self.assertEqual(state["status"], "blocked")
+        self.assertEqual(state["current_action_index"], 1)
+
+        manager.request_retry_scan()
+        retry = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat())
+        state = manager.on_fresh_screen(retry)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Continue")
+
+    def test_workflow_finishes_after_last_confirmed_step_and_fresh_scan(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        manager.start("type into Email", first)
+        manager.confirm_step_completed()
+        later = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat())
+        state = manager.on_fresh_screen(later)
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["completed_action_count"], 1)
+
+    def test_cancel_stops_the_workflow(self):
+        manager = ScreenTransitionManager()
+        manager.start("type into Email then click Continue", self.make_model())
+        state = manager.cancel()
+        self.assertEqual(state["status"], "cancelled")
+        self.assertFalse(state["awaiting_fresh_scan"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -105,3 +105,21 @@
 - All steps still require explicit approval; no executor has been introduced.
 - The planner only references controls present in the supplied Screen Model.
 - It does not predict future screens. After a visible UI transition, capture a fresh model and replan.
+
+
+## 2026-12-07 - Screen Transition Manager (workflow session v1.0)
+
+### Implemented
+- Added a stateful manager that retains the original multi-action instruction across screen changes.
+- Plans one action at a time against the current Screen Model, then waits for the user to perform and confirm that step manually.
+- Requests a fresh capture after confirmation and verifies its timestamp is newer before continuing.
+- Replans the next action against the newly captured Screen Model; it does not reuse old coordinates or infer future-page controls.
+- Fingerprints active-window and canonical element evidence to record whether the semantic screen changed.
+- Adds retry-scan handling when the next target is not yet visible, plus workflow cancellation and completion states.
+- Persists session state in `diagnostics/latest_workflow.json` and the current proposal in `diagnostics/latest_task_plan.json`.
+- Added unit tests for fresh-screen continuation, stale capture rejection, missing-target retry, completion and cancellation.
+
+### Safety boundary
+- WAVE still does not click, type, submit or otherwise interact with desktop applications.
+- The user performs each proposed action and confirms it before WAVE captures and plans the next action.
+- Every next-step target must be present in the fresh Screen Model.

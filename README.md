@@ -107,3 +107,14 @@ python -m unittest discover -s tests -v
 ## Scope and limitations
 
 WAVE remains observation-only. The task planner proposes actions but does not execute them. It does not click, type, launch applications, dismiss dialogs, or execute tasks. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
+
+
+## Multi-screen workflow planning
+
+Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the tray. Enter the complete instruction, including the order of actions. WAVE plans the first action against the current Screen Model. It then asks you to perform that action manually. After you confirm that the screen has settled, WAVE requests a new capture and plans the next action against the fresh Screen Model, while retaining the original instruction and workflow progress.
+
+This continues across application pages, dialogs and other visible UI transitions as long as the next target appears in the newly captured Screen Model. The manager records whether the semantic screen fingerprint changed, but still requires a newer capture even if the screen appears unchanged (for example, after typing into a field). If the next target is not yet visible, you can request another scan or cancel the workflow. Ambiguous targets remain blocked for safety.
+
+The session state is saved to `diagnostics/latest_workflow.json`; the current step proposal is saved to `diagnostics/latest_task_plan.json`. Both can contain private on-screen text and task instructions. Review them before sharing.
+
+**Important:** this is a planning and observation loop, not an action executor. WAVE does not click, type, submit forms or otherwise interact with applications. You perform each proposed action yourself and explicitly confirm it before WAVE captures and replans. Each subsequent step is grounded only in evidence from the fresh capture; WAVE does not assume what a future page will contain.

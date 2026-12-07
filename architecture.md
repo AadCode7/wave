@@ -57,3 +57,10 @@ The planner parses an instruction into ordered action phrases, then matches each
 Planning is deterministic local Python with no network dependency. It cannot grant approval or execute actions. The GUI exposes the planner through Ctrl+Shift+P and the system tray; each plan is saved to `diagnostics/latest_task_plan.json`.
 
 The planner is deliberately single-capture. It does not predict future screens. After an action changes the visible UI, a fresh Screen Model must be captured and a new plan generated.
+
+
+## Screen Transition Manager v1.0
+
+`workflow_manager.py` retains the original instruction, parses its ordered action phrases once, and plans only the next action against the latest Screen Model. After the user manually performs and confirms the proposed step, the manager waits for a capture timestamp newer than the previous one. It fingerprints the semantic screen evidence to record whether a screen change was detected, then replans the next action from the new model. Missing targets can be retried after another scan; ambiguous targets remain blocked until the screen or instruction is clarified.
+
+The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. It has no mouse or keyboard executor: user confirmation means the user performed the step manually, not that WAVE executed it.

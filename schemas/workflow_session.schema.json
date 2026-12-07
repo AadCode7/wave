@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AadCode7/wave/blob/main/schemas/workflow_session.schema.json",
+  "title": "WAVE Workflow Session",
+  "description": "State of a user-confirmed, fresh-screen, multi-screen planning session. It never executes actions.",
+  "type": "object",
+  "required": ["schema", "instruction", "status", "action_count", "current_action_index", "completed_action_count", "completed_steps", "current_action", "current_plan_status", "current_plan", "last_capture_at", "screen_change_detected", "awaiting_fresh_scan", "blockers", "execution_policy"],
+  "properties": {
+    "schema": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "wave.workflow_session"},
+        "version": {"const": "1.0"}
+      },
+      "additionalProperties": false
+    },
+    "instruction": {"type": "string"},
+    "status": {"enum": ["idle", "awaiting_user_action", "awaiting_fresh_scan", "blocked", "completed", "cancelled"]},
+    "action_count": {"type": "integer", "minimum": 0},
+    "current_action_index": {"type": "integer", "minimum": 0},
+    "completed_action_count": {"type": "integer", "minimum": 0},
+    "completed_steps": {"type": "array", "items": {"type": "object"}},
+    "current_action": {"type": ["object", "null"]},
+    "current_plan_status": {"type": ["string", "null"]},
+    "current_plan": {"type": ["object", "null"]},
+    "last_capture_at": {"type": ["string", "null"]},
+    "screen_change_detected": {"type": ["boolean", "null"]},
+    "awaiting_fresh_scan": {"type": "boolean"},
+    "blockers": {"type": "array", "items": {"type": "string"}},
+    "execution_policy": {
+      "type": "object",
+      "required": ["user_performs_each_step", "wave_executes_actions", "fresh_screen_required_between_steps"],
+      "properties": {
+        "user_performs_each_step": {"const": true},
+        "wave_executes_actions": {"const": false},
+        "fresh_screen_required_between_steps": {"const": true}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
