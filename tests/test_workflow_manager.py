@@ -131,6 +131,33 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["automatic_target_retries"], 2)
         self.assertTrue(any("not found" in item for item in state["blockers"]))
 
+    def test_wave_executed_step_is_recorded_as_executed_not_manual(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        state = manager.start("click Continue", first)
+        self.assertEqual(state["status"], "awaiting_user_action")
+
+        execution_result = {
+            "executed": True,
+            "operation": "select_control",
+            "target_label": "Continue",
+            "click_position": {"x": 160, "y": 198},
+        }
+        state = manager.record_step_executed(execution_result)
+        self.assertTrue(state["awaiting_fresh_scan"])
+        self.assertTrue(state["completed_steps"][0]["execution_by_wave"])
+        self.assertEqual(
+            state["completed_steps"][0]["execution_result"]["click_position"],
+            {"x": 160, "y": 198},
+        )
+
+        later = self.make_model(
+            (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+        )
+        state = manager.on_fresh_screen(later)
+        self.assertEqual(state["status"], "completed")
+        self.assertTrue(state["completed_steps"][0]["execution_by_wave"])
+
     def test_workflow_finishes_after_last_confirmed_step_and_fresh_scan(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
