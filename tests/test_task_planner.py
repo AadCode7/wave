@@ -292,6 +292,34 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["status"], "blocked")
         self.assertIn("instruction is required", plan["blockers"][0])
 
+    def test_open_folder_maps_to_double_click_on_exact_folder_control(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_dsp_folder", "role": "interactive_control",
+            "text": "DSP", "bounds": {"x": 220, "y": 260, "width": 180, "height": 28},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
+        })
+        plan = build_task_plan("open folder 'DSP'", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_label"], "DSP")
+        self.assertEqual(plan["steps"][0]["operation"], "double_click")
+
+    def test_click_twice_maps_to_double_click(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_dsp_folder", "role": "interactive_control",
+            "text": "DSP", "bounds": {"x": 220, "y": 260, "width": 180, "height": 28},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
+        })
+        for instruction in ("click DSP twice", "click two times on DSP", "double-click DSP"):
+            with self.subTest(instruction=instruction):
+                plan = build_task_plan(instruction, model)
+                self.assertEqual(plan["status"], "ready_for_approval")
+                self.assertEqual(plan["steps"][0]["operation"], "double_click")
+                self.assertEqual(plan["steps"][0]["target_label"], "DSP")
+
 
 if __name__ == "__main__":
     unittest.main()
