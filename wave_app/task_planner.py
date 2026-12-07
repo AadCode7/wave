@@ -16,14 +16,17 @@ _STOP_WORDS = {
     "click", "tap", "press", "select", "choose", "open", "launch", "go",
     "fill", "enter", "type", "write", "input", "set", "find", "locate",
     "show", "look", "read", "check", "review", "use", "button", "field",
-    "textbox", "text", "box", "control",
+    "textbox", "text", "box", "control", "folder", "directory", "file", "document",
 }
 _ACTION_PATTERN = re.compile(
-    r"\b(?P<verb>go\s+to|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
+    r"\b(?P<verb>double\s+click|double-click|go\s+to|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
     re.IGNORECASE,
 )
 _INPUT_VERBS = {"type", "enter", "fill", "write"}
 _SELECT_VERBS = {"click", "tap", "press", "select", "choose", "open", "launch", "go to"}
+_DOUBLE_CLICK_VERBS = {"double click", "double-click"}
+_TARGET_KIND_PREFIX = re.compile(r"^(?:the\s+)?(?P<kind>folder|directory|file|document)\s+", re.IGNORECASE)
+_DOUBLE_CLICK_SUFFIX = re.compile(r"\s+(?:twice|two\s+times)$", re.IGNORECASE)
 _CONNECTOR_END = re.compile(r"\s+(?:and\s+then|then|and)\s*$", re.IGNORECASE)
 _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.IGNORECASE)
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
@@ -70,7 +73,7 @@ def _display_label(element: dict[str, Any], by_id: dict[str, dict[str, Any]]) ->
 
 
 def _parse_actions(instruction: str) -> list[dict[str, str]]:
-    """Extract ordered action/target phrases without interpreting requested values."""
+    """Extract ordered actions, including explicit double-click and folder-open intent."""
     matches = list(_ACTION_PATTERN.finditer(instruction))
     if not matches:
         return [{
@@ -78,6 +81,8 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "target_phrase": instruction,
             "operation": "inspect_element",
             "required_role": "any",
+            "position_hint": "",
+            "target_kind": "",
         }]
 
     actions = []
@@ -87,6 +92,12 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         phrase = _VALUE_SUFFIX.sub("", phrase)
         phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         phrase = _LEADING_PREPOSITION.sub("", phrase).strip()
+        double_click_suffix = bool(_DOUBLE_CLICK_SUFFIX.search(phrase))
+        phrase = _DOUBLE_CLICK_SUFFIX.sub("", phrase).strip()
+        kind_match = _TARGET_KIND_PREFIX.match(phrase)
+        target_kind = kind_match.group("kind").casefold() if kind_match else ""
+        if kind_match:
+            phrase = phrase[kind_match.end():].strip()
         position_match = _POSITION_PREFIX.match(phrase)
         position_hint = position_match.group(1).casefold() if position_match else ""
         if position_match:
@@ -94,8 +105,13 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
         if verb in _INPUT_VERBS:
             operation, role = "focus_input", "input"
+        elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or (
+            verb in {"open", "launch"} and target_kind in {"folder", "directory"}
+        ):
+            operation, role = "double_click", "interactive_control"
+            if verb in {"open", "launch"} and target_kind in {"folder", "directory"}:
+                verb = "open folder"
         elif verb in _SELECT_VERBS:
-            # A click can target a semantic UI control or explicitly named OCR text.
             operation, role = "select_control", "any"
         else:
             operation, role = "inspect_element", "any"
@@ -105,9 +121,9 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "operation": operation,
             "required_role": role,
             "position_hint": position_hint,
+            "target_kind": target_kind,
         })
     return actions
-
 
 def _match_tokens(value: str) -> set[str]:
     tokens = _tokens(value)
@@ -241,11 +257,13 @@ def _match_action(
             and action["operation"] in {"focus_input", "inspect_element"}
         )
         is_visible_text_target = (
-            action["operation"] == "select_control"
+            action["operation"] in {"select_control", "click_text"}
             and role in {"text", "ui_control"}
             and bool(str(element.get("text") or "").strip())
             and bool(element.get("sources") or element.get("evidence"))
         )
+        if action["operation"] == "double_click" and not is_interactive_control:
+            continue
         if not (is_interactive_control or is_input_target or is_visible_text_target):
             continue
         if action["required_role"] != "any" and role != action["required_role"]:
