@@ -281,10 +281,10 @@
 - OCR and UI Automation still cannot guarantee access to every custom-rendered, protected, or inaccessible interface. F10 diagnostics remain the best way to identify whether a miss is in capture, OCR, UIA, matching, or execution.
 
 ### Verification
-- New GitHub Actions run is pending. Do not treat the changes as validated until compilation and the full unit suite pass.
+- GitHub Actions Run #108 passed on Windows: Python compilation succeeded and all 68 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47829511991
 
 
 ### Follow-up CI correction
 - The first Windows Actions run compiled successfully and ran 68 tests; 67 passed. The only failure was a test assertion that assumed pynput's left-button value was the string `"left"`, while Windows correctly supplied its `Button.left` enum.
 - Updated the test to assert the click count independently of the platform-specific button representation. No production-code change was needed for this failure.
-- A new Windows CI run is required for the corrected test commit.
+- GitHub Actions Run #108 verified the corrected test commit successfully: all 68 unit tests passed.
