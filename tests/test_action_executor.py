@@ -1,0 +1,124 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from wave_app.action_executor import ActionExecutionError, execute_approved_step
+
+
+class FakeMouse:
+    def __init__(self):
+        self.position = None
+        self.clicks = []
+
+    def click(self, button, count):
+        self.clicks.append((button, count))
+
+
+class ActionExecutorTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime.now(timezone.utc)
+        self.model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "captured_at": self.now.isoformat(),
+                "active_window": "Example App",
+                "screen": {"width": 1000, "height": 800},
+            },
+            "elements": [{
+                "id": "screen_0001",
+                "role": "interactive_control",
+                "text": "Continue",
+                "actionable": True,
+                "bounds": {"x": 100, "y": 180, "width": 120, "height": 36},
+                "relationships": [],
+                "evidence": [{"id": "uia_001"}],
+            }],
+        }
+        self.step = {
+            "operation": "select_control",
+            "target_element_id": "screen_0001",
+            "target_label": "Continue",
+            "evidence_ids": ["uia_001"],
+        }
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_click_uses_center_of_grounded_bounds(self, _platform):
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            self.step, self.model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (160, 198))
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertFalse(result["input_text_sent"])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_unapproved_action_is_rejected(self, _platform):
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, self.model, approved=False, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_stale_capture_is_rejected(self, _platform):
+        old_model = {**self.model, "capture": {**self.model["capture"],
+            "captured_at": (self.now - timedelta(seconds=8)).isoformat()}}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, old_model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_foreground_change_is_rejected(self, _platform):
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, self.model, approved=True, now=self.now,
+                foreground_title="Different App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_changed_target_label_is_rejected(self, _platform):
+        changed = {**self.model, "elements": [{**self.model["elements"][0], "text": "Delete"}]}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, changed, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_unsupported_operation_is_rejected(self, _platform):
+        step = {**self.step, "operation": "type_text"}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, self.model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_out_of_screen_target_is_rejected(self, _platform):
+        changed = {**self.model, "elements": [{**self.model["elements"][0],
+            "bounds": {"x": 990, "y": 790, "width": 50, "height": 40}}]}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, changed, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

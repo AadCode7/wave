@@ -1,8 +1,8 @@
-"""Stateful, read-only orchestration across fresh screen captures.
+"""Stateful workflow orchestration across user-approved actions and fresh captures.
 
-The manager never clicks or types. A user performs each proposed step manually,
-confirms completion, and WAVE captures a newer Screen Model before planning
-the next action from the original instruction.
+WAVE can execute one explicitly approved, validated mouse click per step. The
+manager itself never performs desktop I/O and always requires a newer screen
+capture before planning the next action.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 from wave_app.task_planner import _parse_actions, build_task_plan
 
 SCHEMA_NAME = "wave.workflow_session"
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 
 def _timestamp(value: Any) -> datetime | None:
@@ -142,12 +142,47 @@ class ScreenTransitionManager:
             "target_label": step["target_label"],
             "confirmed_by_user": True,
             "execution_by_wave": False,
+            "execution_result": None,
             "screen_capture_at": self.last_capture_at,
         })
         self.expected_capture_at = datetime.now(timezone.utc).isoformat()
         self._step_confirmed = True
         self.status = "awaiting_fresh_scan"
         self.blockers = []
+        return self.to_dict()
+
+    def record_step_executed(self, execution_result: dict[str, Any]) -> dict[str, Any]:
+        """Record one action after the executor reports a successful approved click."""
+        if self.status != "awaiting_user_action" or not self.current_plan:
+            raise RuntimeError("There is no proposed workflow step awaiting execution.")
+        if not isinstance(execution_result, dict) or execution_result.get("executed") is not True:
+            raise RuntimeError("A successful execution result is required.")
+        step = self.current_plan["steps"][0]
+        self.completed_steps.append({
+            "step": step["step"],
+            "action_verb": step["action_verb"],
+            "operation": step["operation"],
+            "target_element_id": step["target_element_id"],
+            "target_label": step["target_label"],
+            "confirmed_by_user": True,
+            "execution_by_wave": True,
+            "execution_result": dict(execution_result),
+            "screen_capture_at": self.last_capture_at,
+        })
+        self.expected_capture_at = datetime.now(timezone.utc).isoformat()
+        self._step_confirmed = True
+        self.status = "awaiting_fresh_scan"
+        self.blockers = []
+        return self.to_dict()
+
+    def request_replan_scan(self, reason: str) -> dict[str, Any]:
+        """Require a fresh capture before retrying the same, not-yet-executed step."""
+        if self.status != "awaiting_user_action":
+            raise RuntimeError("A revalidation scan requires a pending workflow step.")
+        self.expected_capture_at = datetime.now(timezone.utc).isoformat()
+        self._step_confirmed = False
+        self.status = "awaiting_fresh_scan"
+        self.blockers = [str(reason or "The target must be revalidated on a fresh screen.")]
         return self.to_dict()
 
     def request_retry_scan(self) -> dict[str, Any]:
@@ -216,8 +251,9 @@ class ScreenTransitionManager:
             "awaiting_fresh_scan": self.awaiting_fresh_scan,
             "blockers": list(self.blockers),
             "execution_policy": {
-                "user_performs_each_step": True,
-                "wave_executes_actions": False,
+                "user_approval_required_for_each_action": True,
+                "wave_executes_single_approved_clicks": True,
+                "batch_execution_permitted": False,
                 "fresh_screen_required_between_steps": True,
             },
         }

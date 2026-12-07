@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/AadCode7/wave/blob/main/schemas/workflow_session.schema.json",
   "title": "WAVE Workflow Session",
-  "description": "State of a user-confirmed, fresh-screen, multi-screen planning session. It never executes actions.",
+  "description": "State of a user-approved, single-action-at-a-time workflow with fresh-screen verification.",
   "type": "object",
   "required": ["schema", "instruction", "status", "action_count", "current_action_index", "completed_action_count", "completed_steps", "current_action", "current_plan_status", "current_plan", "last_capture_at", "screen_change_detected", "awaiting_fresh_scan", "blockers", "execution_policy"],
   "properties": {
@@ -11,7 +11,7 @@
       "required": ["name", "version"],
       "properties": {
         "name": {"const": "wave.workflow_session"},
-        "version": {"const": "1.0"}
+        "version": {"const": "1.1"}
       },
       "additionalProperties": false
     },
@@ -20,7 +20,25 @@
     "action_count": {"type": "integer", "minimum": 0},
     "current_action_index": {"type": "integer", "minimum": 0},
     "completed_action_count": {"type": "integer", "minimum": 0},
-    "completed_steps": {"type": "array", "items": {"type": "object"}},
+    "completed_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "action_verb", "operation", "target_element_id", "target_label", "confirmed_by_user", "execution_by_wave", "execution_result", "screen_capture_at"],
+        "properties": {
+          "step": {"type": "integer", "minimum": 1},
+          "action_verb": {"type": "string"},
+          "operation": {"type": "string"},
+          "target_element_id": {"type": "string"},
+          "target_label": {"type": "string"},
+          "confirmed_by_user": {"type": "boolean"},
+          "execution_by_wave": {"type": "boolean"},
+          "execution_result": {"type": ["object", "null"]},
+          "screen_capture_at": {"type": ["string", "null"]}
+        },
+        "additionalProperties": true
+      }
+    },
     "current_action": {"type": ["object", "null"]},
     "current_plan_status": {"type": ["string", "null"]},
     "current_plan": {"type": ["object", "null"]},
@@ -30,10 +48,11 @@
     "blockers": {"type": "array", "items": {"type": "string"}},
     "execution_policy": {
       "type": "object",
-      "required": ["user_performs_each_step", "wave_executes_actions", "fresh_screen_required_between_steps"],
+      "required": ["user_approval_required_for_each_action", "wave_executes_single_approved_clicks", "batch_execution_permitted", "fresh_screen_required_between_steps"],
       "properties": {
-        "user_performs_each_step": {"const": true},
-        "wave_executes_actions": {"const": false},
+        "user_approval_required_for_each_action": {"const": true},
+        "wave_executes_single_approved_clicks": {"const": true},
+        "batch_execution_permitted": {"const": false},
         "fresh_screen_required_between_steps": {"const": true}
       },
       "additionalProperties": false

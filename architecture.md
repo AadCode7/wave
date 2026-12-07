@@ -64,3 +64,10 @@ The planner is deliberately single-capture. It does not predict future screens. 
 `workflow_manager.py` retains the original instruction, parses its ordered action phrases once, and plans only the next action against the latest Screen Model. After the user manually performs and confirms the proposed step, the manager waits for a capture timestamp newer than the previous one. It fingerprints the semantic screen evidence to record whether a screen change was detected, then replans the next action from the new model. Missing targets can be retried after another scan; ambiguous targets remain blocked until the screen or instruction is clarified.
 
 The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. It has no mouse or keyboard executor: user confirmation means the user performed the step manually, not that WAVE executed it.
+
+
+## Controlled Action Executor v1.0
+
+`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, a maximum five-second capture age, foreground application title, target identity, direct label evidence, actionable role, evidence IDs, and screen bounds. Only then does it send one left mouse click through pynput.
+
+The executor has no planner, language model, or workflow loop. It cannot type values, invoke keyboard shortcuts, scroll, submit forms, or perform multiple actions. The workflow manager records a successful result and waits for a capture newer than the execution confirmation time. Failed validation requests a fresh capture and replans the same action without marking it complete.

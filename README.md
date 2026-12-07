@@ -9,7 +9,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Optional OCR using Tesseract through pytesseract.
 - Optional Windows UI Automation through pywinauto, prioritising the foreground application.
 - Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
-- Read-only task planning (`wave.task_plan` v1.0): maps a user instruction to existing screen elements, surfaces ambiguity and saves a structured proposal.
+- Grounded task planning (`wave.task_plan` v1.1): maps a user instruction to existing screen elements, surfaces ambiguity and saves a structured proposal.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
@@ -92,7 +92,7 @@ Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the system tray. E
 
 The planner checks Screen Model v1.1 and capture freshness, parses ordered action phrases (for example, `type into Email and then click Continue`), and matches each target only against actionable elements already in the current model. Each proposed step includes its target element ID, evidence IDs, bounds copied from the model, and dependencies on earlier steps. Ambiguous, inferred or missing targets stop planning at that point; already matched steps are retained as a clearly incomplete prefix.
 
-The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, decide what text should be entered, or perform any interaction. The JSON contract is `schemas/task_plan.schema.json`, version 1.1. Approval is always required and the current release has no action executor. Planning is limited to controls visible in one capture. If an action changes the visible UI, capture a fresh Screen Model and create a new plan; WAVE does not guess controls on future screens.
+The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. Each proposed step now has two choices: perform it manually, or explicitly approve one WAVE left-click. Before clicking, the executor rechecks capture freshness, foreground-window identity, target ID, directly observed label, evidence IDs, role and bounds. A successful click is followed by a fresh capture and replanning. If validation fails, no click is sent and the same step is replanned from a fresh screen. The JSON contract is `schemas/task_plan.schema.json`, version 1.1; the workflow session contract is version 1.1. Planning is limited to controls visible in one capture. If an action changes the visible UI, capture a fresh Screen Model and create a new plan; WAVE does not guess controls on future screens.
 
 ## Optional Groq vision
 
@@ -119,3 +119,12 @@ This continues across application pages, dialogs and other visible UI transition
 The session state is saved to `diagnostics/latest_workflow.json`; the current step proposal is saved to `diagnostics/latest_task_plan.json`. Both can contain private on-screen text and task instructions. Review them before sharing.
 
 **Important:** this is a planning and observation loop, not an action executor. WAVE does not click, type, submit forms or otherwise interact with applications. You perform each proposed action yourself and explicitly confirm it before WAVE captures and replans. Each subsequent step is grounded only in evidence from the fresh capture; WAVE does not assume what a future page will contain.
+
+
+## Controlled action execution v1
+
+WAVE's first executor supports only a single left-click at the centre of a directly observed, actionable target. This covers selecting a visible control and focusing a visible input. It does **not** type text, press keys, scroll, submit forms, or execute a batch.
+
+For every step, WAVE displays the proposed target and offers **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies only to that one click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target ID and label still match, the evidence IDs are present, the role matches the operation, and the click point is inside the captured screen. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
+
+This is deliberately a narrow first executor. Review each target and the application before approving. A click can still have consequences inside the target application; approval is not a guarantee that the application itself will behave as expected.

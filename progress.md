@@ -123,3 +123,24 @@
 - WAVE still does not click, type, submit or otherwise interact with desktop applications.
 - The user performs each proposed action and confirms it before WAVE captures and plans the next action.
 - Every next-step target must be present in the fresh Screen Model.
+
+
+## 2026-12-07 - Controlled Action Executor v1.0
+
+### Implemented
+- Added a Windows-only executor for one left-click at the centre of a directly observed target.
+- Added an explicit per-step approval dialog, with a separate manual-completion path and cancellation.
+- Revalidates Screen Model v1.1, capture age (maximum five seconds), foreground-window title, target ID, directly observed label, evidence IDs, actionable role and screen bounds immediately before sending the click.
+- Refuses inferred labels, missing evidence, stale captures, changed foreground applications, unsupported operations and out-of-screen coordinates.
+- Records execution metadata in the workflow session and requests a fresh capture before planning the next action.
+- Failed validation does not advance the workflow; it requests a fresh capture and replans the same action.
+- Added unit tests for approved clicks and key refusal conditions.
+
+### Current execution boundary
+- Supported: click a visible control; click an input to focus it.
+- Not supported: typing text, keyboard shortcuts, scrolling, drag-and-drop, form submission, browser automation or batch execution.
+- Every click requires its own explicit approval. Manual execution remains available.
+- A click can trigger an application-side effect; users must inspect the target and foreground application before approval.
+
+### Verification
+- GitHub Actions is the required integration check for this commit. Desktop click behavior still needs a local Windows test with a harmless target such as a Notepad menu item.

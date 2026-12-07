@@ -19,6 +19,7 @@ from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
+from wave_app.action_executor import ActionExecutionError, execute_approved_step
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,7 @@ class WaveOverlay(QWidget):
         menu = QMenu()
         menu.addAction("Scan now", self.worker.request_scan)
         menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
-        menu.addAction("Plan a task (read-only)", self.plan_task)
+        menu.addAction("Plan a task / execute approved steps", self.plan_task)
         menu.addAction("Ask about screen", self.ask_about_screen)
         menu.addAction("Pause / Resume", self.toggle_pause)
         menu.addSeparator()
@@ -253,27 +254,58 @@ class WaveOverlay(QWidget):
             f"Operation: {step['operation']}\n"
             f"Target ID: {step['target_element_id']}\n"
             f"Bounds: {step['target_bounds']}\n\n"
-            "WAVE will not click or type. Perform this step yourself. "
-            "When the screen has settled, confirm below so WAVE can capture "
-            "a fresh screen and plan the next part of the same instruction."
+            "WAVE can send one left-click to the centre of this verified target. "
+            "It will not type text, submit forms, run later steps, or click again "
+            "without another approval. You can still perform this step manually."
         )
-        dialog = QMessageBox(QMessageBox.Icon.Information, "WAVE workflow", message)
-        completed_button = dialog.addButton(
-            "I completed this step; scan and continue",
-            QMessageBox.ButtonRole.AcceptRole,
+        dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
+        execute_button = dialog.addButton(
+            "Approve and execute this click", QMessageBox.ButtonRole.AcceptRole
+        )
+        manual_button = dialog.addButton(
+            "I'll perform it manually", QMessageBox.ButtonRole.ActionRole
         )
         cancel_button = dialog.addButton(
             "Cancel workflow", QMessageBox.ButtonRole.RejectRole
         )
         dialog.exec()
-        if dialog.clickedButton() is completed_button:
+        if dialog.clickedButton() is execute_button:
+            try:
+                if self.snapshot is None:
+                    raise ActionExecutionError("No current screen capture is available.")
+                model = build_screen_model(self.snapshot)
+                result = execute_approved_step(step, model, approved=True)
+                self.workflow_manager.record_step_executed(result)
+                self._persist_workflow_state()
+                self.status = "Action executed; waiting for fresh screen"
+                self.worker.request_scan()
+                logger.info(
+                    "Approved action executed: step=%d target=%s position=%s",
+                    step["step"], step["target_element_id"], result["click_position"],
+                )
+                self.update()
+            except Exception as exc:
+                logger.exception("Approved action was not executed")
+                try:
+                    self.workflow_manager.request_replan_scan(str(exc))
+                    self._persist_workflow_state()
+                    self.status = "Revalidating target; no action recorded"
+                    self.worker.request_scan()
+                except Exception:
+                    logger.exception("Could not request a fresh revalidation scan")
+                QMessageBox.warning(
+                    None, "WAVE did not execute the action",
+                    f"{exc}\n\nNo action was recorded as completed. WAVE will request a fresh scan before retrying.",
+                )
+                self.update()
+        elif dialog.clickedButton() is manual_button:
             try:
                 self.workflow_manager.confirm_step_completed()
                 self._persist_workflow_state()
                 self.status = "Waiting for fresh screen"
                 self.worker.request_scan()
                 logger.info(
-                    "User confirmed workflow step %d; requesting a fresh capture",
+                    "User performed workflow step %d manually; requesting a fresh capture",
                     step["step"],
                 )
                 self.update()
