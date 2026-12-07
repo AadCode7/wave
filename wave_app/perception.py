@@ -1,6 +1,7 @@
 """Local desktop capture, OCR and Windows UI Automation."""
 from __future__ import annotations
 
+import ctypes
 import logging
 import platform
 import time
@@ -15,6 +16,28 @@ from wave_app.config import AppConfig
 from wave_app.screen_graph import ScreenElement, ScreenSnapshot
 
 logger = logging.getLogger(__name__)
+
+
+def _get_active_window(desktop, user32=None):
+    """Return the foreground window as a pywinauto UIA specification.
+
+    pywinauto's Desktop object has no get_active() method. Windows exposes the
+    foreground HWND through GetForegroundWindow(); pywinauto can then wrap it.
+    The user32 parameter is injectable so this behaviour can be unit-tested
+    without a live Windows desktop.
+    """
+    if user32 is None:
+        user32 = ctypes.windll.user32
+
+    hwnd = int(user32.GetForegroundWindow())
+    if not hwnd:
+        return None
+
+    try:
+        return desktop.window(handle=hwnd)
+    except Exception as exc:
+        logger.debug("Could not wrap foreground window handle %s: %s", hwnd, exc)
+        return None
 
 
 def run_startup_diagnostics(config: AppConfig) -> list[Any]:
@@ -74,6 +97,7 @@ class PerceptionEngine:
         self._previous_gray: np.ndarray | None = None
         self._capture_count = 0
         self._last_uia_log = 0.0
+        self._last_uia_warning = 0.0
 
     def capture(self) -> tuple[np.ndarray, int, int]:
         with mss.mss() as grabber:
@@ -143,21 +167,40 @@ class PerceptionEngine:
             return
         try:
             from pywinauto import Desktop
+
             desktop = Desktop(backend="uia")
-            windows = desktop.windows()
-            active = desktop.get_active()
+            active = _get_active_window(desktop)
             if active is not None:
                 try:
                     snapshot.active_window = active.window_text() or "Untitled window"
                 except Exception:
                     snapshot.active_window = "Unknown window"
 
+            # Inspect the foreground window first, then other top-level windows.
+            # This makes the active application useful even if the desktop has
+            # many background windows, while retaining cross-application coverage.
+            windows = desktop.windows()
+            if active is not None:
+                active_handle = getattr(getattr(active, "element_info", None), "handle", None)
+                ordered_windows = []
+                if active_handle is not None:
+                    ordered_windows.append(active)
+                ordered_windows.extend(
+                    window for window in windows
+                    if getattr(getattr(window, "element_info", None), "handle", None) != active_handle
+                )
+            else:
+                ordered_windows = windows
+
             added = 0
-            for window in windows:
+            for window in ordered_windows:
                 try:
+                    if hasattr(window, "is_visible") and not window.is_visible():
+                        continue
                     descendants = window.descendants()
                 except Exception:
                     continue
+
                 for control in descendants:
                     if added >= 100:
                         break
@@ -183,13 +226,20 @@ class PerceptionEngine:
                         continue
                 if added >= 100:
                     break
+
             now = time.monotonic()
             if now - self._last_uia_log >= 10:
-                logger.info("Windows UI Automation: %d controls detected; active window=%s", added, snapshot.active_window)
+                logger.info(
+                    "Windows UI Automation: %d controls detected; active window=%s",
+                    added, snapshot.active_window,
+                )
                 self._last_uia_log = now
         except Exception as exc:
             snapshot.notes.append(f"Windows UI Automation unavailable: {exc}")
-            logger.warning("Windows UI Automation failed: %s", exc)
+            now = time.monotonic()
+            if now - self._last_uia_warning >= 15:
+                logger.warning("Windows UI Automation failed: %s", exc)
+                self._last_uia_warning = now
 
     def scan_once(self) -> tuple[ScreenSnapshot, np.ndarray]:
         started = time.perf_counter()

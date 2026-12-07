@@ -8,7 +8,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Desktop capture using MSS.
 - Local image-change measurement using OpenCV.
 - Optional OCR using Tesseract through pytesseract.
-- Optional Windows UI Automation through pywinauto.
+- Optional Windows UI Automation through pywinauto, with the foreground window detected through the Windows API.
 - Structured screen observations with element bounds and detection source.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
@@ -39,8 +39,15 @@ If PowerShell blocks activation, run the environment's Python directly:
 .\.venv\Scripts\python.exe run.py
 ```
 
-Set `TESSERACT_CMD` in `.env` if Tesseract is not on PATH. For example:
-`TESSERACT_CMD=C:\\Program Files\\Tesseract-OCR\\tesseract.exe`
+### Tesseract configuration
+
+Install Tesseract for Windows, then set its executable path in the local `.env` file. Example:
+
+```dotenv
+TESSERACT_CMD=C:\\Program Files\\Tesseract-OCR\\tesseract.exe
+```
+
+Use the actual path on your machine. Keep `.env` local; it is excluded from Git. On startup, Wave runs a Tesseract version check and reports whether the configured executable can be launched. If the check fails, verify that the file exists at that exact path and restart Wave.
 
 ## Run
 
@@ -78,13 +85,13 @@ Startup checks and runtime events are printed to the terminal and written to `lo
 - `Perception worker started` when the background scanner starts.
 - `SCAN #...` for each successful capture and analysis cycle.
 - `OCR complete` for detected text regions.
-- `Windows UI Automation` for accessible desktop controls.
+- `Windows UI Automation` for accessible desktop controls and the active foreground window.
 - `Overlay updated` when the visual layer receives a new Screen Graph.
-- Warnings identify optional components that are unavailable without stopping screen capture.
+- Warnings identify optional components that are unavailable without stopping screen capture. UI Automation warnings are rate-limited so a persistent issue does not flood the log.
 
 ## Tests
 
-Run the platform-independent Screen Graph tests:
+Run the unit tests:
 ```powershell
 python -m unittest discover -s tests -v
 ```
