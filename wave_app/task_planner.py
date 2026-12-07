@@ -30,6 +30,7 @@ _DOUBLE_CLICK_SUFFIX = re.compile(r"\s+(?:twice|two\s+times)$", re.IGNORECASE)
 _DOUBLE_CLICK_PREFIX = re.compile(r"^(?:twice|two\s+times)\s+(?:(?:on|at|the)\s+)*", re.IGNORECASE)
 _CONNECTOR_END = re.compile(r"\s+(?:and\s+then|then|and)\s*$", re.IGNORECASE)
 _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.IGNORECASE)
+_VALUE_CAPTURE = re.compile(r"\s+(?:with|as)\s+(.+)$", re.IGNORECASE)
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 # Keep "in" because it changes the meaning of labels such as "Sign in".
@@ -90,6 +91,8 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(instruction)
         phrase = instruction[match.end():end].strip(" ,.;:")
+        value_match = _VALUE_CAPTURE.search(phrase)
+        text_value = value_match.group(1).strip().strip("\\\"'") if value_match else ""
         phrase = _VALUE_SUFFIX.sub("", phrase)
         phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         phrase = _LEADING_PREPOSITION.sub("", phrase).strip()
@@ -107,7 +110,7 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             phrase = phrase[position_match.end():].strip()
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
         if verb in _INPUT_VERBS:
-            operation, role = "focus_input", "input"
+            operation, role = ("type_text" if text_value else "focus_input"), "input"
         elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or double_click_prefix or (
             verb in {"open", "launch"} and target_kind in {"folder", "directory"}
         ):
@@ -125,6 +128,7 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "required_role": role,
             "position_hint": position_hint,
             "target_kind": target_kind,
+            "text_value": text_value,
         })
     return actions
 
@@ -257,7 +261,7 @@ def _match_action(
         is_input_target = (
             role == "input"
             and bool(element.get("actionable"))
-            and action["operation"] in {"focus_input", "inspect_element"}
+            and action["operation"] in {"focus_input", "type_text", "inspect_element"}
         )
         is_visible_text_target = (
             action["operation"] in {"select_control", "click_text"}
