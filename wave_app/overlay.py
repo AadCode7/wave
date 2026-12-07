@@ -334,7 +334,6 @@ class WaveOverlay(QWidget):
                     }
                 self._task_plan_ready.emit({
                     "mode": "replan",
-                    "mode": "replan",
                     "request_id": request_id,
                     "instruction": state["instruction"],
                     "screen_model": model,
