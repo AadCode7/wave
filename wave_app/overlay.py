@@ -16,7 +16,8 @@ from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, 
 from wave_app.config import AppConfig
 from wave_app.groq_client import GroqInterpreter
 from wave_app.hotkeys import HotkeyBridge
-from wave_app.screen_graph import ScreenSnapshot\nfrom wave_app.screen_model import build_screen_model
+from wave_app.screen_graph import ScreenSnapshot
+from wave_app.screen_model import build_screen_model
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,8 @@ class WaveOverlay(QWidget):
             folder = Path("diagnostics")
             folder.mkdir(parents=True, exist_ok=True)
             frame_path = folder / "latest_capture.png"
-            graph_path = folder / "latest_screen_graph.json"\n            model_path = folder / "latest_screen_model.json"
+            graph_path = folder / "latest_screen_graph.json"
+            model_path = folder / "latest_screen_model.json"
             # The frame is supplied with the most recent snapshot through _last_frame.
             if not hasattr(self, "_last_frame") or self._last_frame is None:
                 raise RuntimeError("The latest captured image is not available.")
