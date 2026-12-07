@@ -234,3 +234,23 @@
 
 ### Validation
 - Pending GitHub Actions result.
+
+
+## 2026-12-07 - Approved click handoff and target matching correction
+
+### Problems addressed
+- The modal approval dialog can become the foreground window. Executing immediately after the user clicks Approve can therefore fail foreground-window validation against the original application capture.
+- The completion dialog incorrectly claimed WAVE never executed mouse or keyboard actions, even when the workflow had recorded a successful approved click.
+- The same physical button can be observed as both a UI Automation control and an OCR text region. Role-sensitive deduplication could treat those records as separate targets.
+- A broad label such as Sign In using Google should not compete with an exact Sign In label when the user requests Click on Sign In.
+
+### Changes
+- Approval now closes the modal dialog, timestamps the handoff and waits for a capture that began afterward. WAVE then revalidates the target and foreground application before sending one click.
+- If fresh capture or execution validation fails, no click is sent and the same action is replanned.
+- Completion reporting distinguishes approved clicks sent by WAVE from steps the user confirmed manually. It explicitly avoids claiming that a sent click proves the application action succeeded.
+- Exact normalized target labels take precedence over longer qualified labels.
+- Cross-source duplicate consolidation recognizes exact-labelled OCR/UIA observations of the same physical hitbox and prefers an actionable semantic control.
+- Added regression tests for exact Sign In versus Sign In using Google, OCR/UIA duplicates, and execution provenance in workflow state.
+
+### Verification
+- GitHub Actions result pending.
