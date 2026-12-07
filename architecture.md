@@ -16,7 +16,7 @@ run.py
               ├── MSS desktop capture
               ├── OpenCV change measurement
               ├── pywinauto UI Automation (optional, Windows)
-              ├── Tesseract OCR (optional)
+              ├── Tesseract OCR (native + enhanced image passes)
               └── ScreenSnapshot / ScreenElement
                          └── overlay update
 
@@ -39,7 +39,7 @@ Screen capture/OCR/UI Automation run in a QThread, separate from the Qt renderin
 
 ## Safety boundary
 
-Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved left-click at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not type, press keys, scroll, submit forms or batch actions. Each successful click requires a fresh capture before the workflow can continue.
+Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click or double-click action at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not type, press keys, scroll, submit forms or batch actions. Double-click is limited to actionable UI Automation controls. Each successful click requires a fresh capture before the workflow can continue.
 
 ## Known constraints
 
@@ -68,9 +68,9 @@ The overlay starts a workflow only from a capture timestamped after the instruct
 
 ## Controlled Action Executor v1.0
 
-`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, a maximum five-second capture age, foreground application title, target role, direct label evidence, original screen position and screen bounds. UI Automation IDs and evidence IDs can be regenerated when traversal order changes; the executor therefore re-identifies a control using its exact observed label and proximity to its planned position. Label-only fallback is prohibited, and ambiguous revalidation fails closed. The text-target path accepts exact direct OCR/UIA evidence without a fixed confidence cutoff and does not claim the text is a hyperlink. Multiple matches must be resolved by an explicit user selection. Only then does it send one left mouse click through pynput.
+`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, a maximum five-second capture age, foreground application title, target role, direct label evidence, original screen position and screen bounds. UI Automation IDs and evidence IDs can be regenerated when traversal order changes; the executor therefore re-identifies a control using its exact observed label and proximity to its planned position. Label-only fallback is prohibited, and ambiguous revalidation fails closed. The text-target path accepts exact direct OCR/UIA evidence without a fixed confidence cutoff and does not claim the text is a hyperlink. Multiple matches must be resolved by an explicit user selection. Only then does it send one left mouse click, or two clicks for an explicitly requested double-click, through pynput.
 
-The executor has no planner, language model, or workflow loop. It cannot type values, invoke keyboard shortcuts, scroll, submit forms, or perform multiple actions. The workflow manager records a successful result and waits for a capture newer than the execution confirmation time. Failed validation requests a fresh capture and replans the same action without marking it complete.
+The executor has no planner, language model, or workflow loop. It cannot type values, invoke keyboard shortcuts, scroll, submit forms, or execute unattended batches. It can send a double-click when the plan explicitly identifies a directly observed actionable item. The workflow manager records a successful result and waits for a capture newer than the execution confirmation time. Failed validation requests a fresh capture and replans the same action without marking it complete.
 
 ## Approved-click handoff and matching safeguards
 
@@ -79,3 +79,12 @@ The approval dialog is modal and can temporarily become the Windows foreground w
 Target matching gives priority to an exact normalized target-label match over broader labels containing extra qualifiers. For example, Click on Sign In selects an exact Sign In label ahead of Sign In using Google. Candidate deduplication also recognizes an OCR text region and a UI Automation control as one physical target when their normalized labels match and their hitboxes substantially overlap. The actionable semantic control is preferred. Separate same-label controls at distinct positions remain ambiguous.
 
 Workflow completion reports the recorded execution provenance: approved clicks sent by WAVE versus steps the user confirmed manually. A successful mouse-send result does not establish that the application accepted the click or completed the requested business operation.
+
+
+## OCR coverage and explicit click gestures
+
+The perception worker runs two bounded Tesseract passes per frame: native-resolution sparse-text OCR and a 1.5x enlarged CLAHE-enhanced pass. Word boxes are mapped back to desktop coordinates, line regions are grouped, duplicate lines are merged by normalized text and geometric overlap, and the highest-confidence regions are retained up to the configured limit. This trades additional CPU time for better coverage of small and low-contrast text. It cannot guarantee recognition of text rendered outside standard accessibility/OCR paths.
+
+F9 uses a thread-safe event rather than a shared boolean. A request made during an active scan remains pending; the worker starts the next scan immediately instead of waiting for the ordinary capture interval.
+
+The planner maps `double-click`, `click twice`, and `click two times` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the approval dialog closes.
