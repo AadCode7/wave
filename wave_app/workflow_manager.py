@@ -1,6 +1,6 @@
 """Stateful workflow orchestration across user-approved actions and fresh captures.
 
-WAVE can execute one explicitly approved, validated mouse click per step. The
+WAVE can execute one explicitly approved, validated desktop action per step. The
 manager itself never performs desktop I/O and always requires a newer screen
 capture before planning the next action.
 """
@@ -186,7 +186,7 @@ class ScreenTransitionManager:
                 "instruction": self.instruction,
                 "goal": self.goal_summary,
                 "status": "ready_for_approval",
-                "workflow_scope": "replan_each_step_from_fresh_screen",
+                "workflow_scope": "current_screen_only",
                 "requested_action_count": len(self.actions),
                 "planned_action_count": 1,
                 "target_candidates": [],
