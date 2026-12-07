@@ -42,7 +42,8 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
     executed = [item for item in completed if item.get("execution_by_wave") is True]
     manual = [item for item in completed if item.get("execution_by_wave") is False]
     click_count = sum(
-        1 for item in executed
+        int((item.get("execution_result") or {}).get("mouse_click_count") or 1)
+        for item in executed
         if (item.get("execution_result") or {}).get("executed") is True
     )
     summary = (
