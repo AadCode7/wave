@@ -203,6 +203,9 @@ class WaveOverlay(QWidget):
                 self._persist_workflow_state()
                 if state["status"] == "awaiting_user_action":
                     QTimer.singleShot(0, self._show_workflow_step)
+                elif state["status"] == "awaiting_fresh_scan":
+                    self.status = "Target not detected yet; automatically rescanning"
+                    self.worker.request_scan()
                 elif state["status"] == "blocked":
                     QTimer.singleShot(0, self._show_workflow_blocker)
                 elif state["status"] == "completed":
