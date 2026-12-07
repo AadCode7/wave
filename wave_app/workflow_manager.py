@@ -77,6 +77,31 @@ class ScreenTransitionManager:
     def awaiting_fresh_scan(self) -> bool:
         return self.status == "awaiting_fresh_scan"
 
+    @property
+    def should_replan_after_fresh_capture(self) -> bool:
+        """True after a confirmed step, but not for a missing-target retry."""
+        return self.status == "awaiting_fresh_scan" and self._step_confirmed
+
+    def replace_remaining_actions(
+        self,
+        actions: list[dict[str, Any]],
+        *,
+        goal_summary: str = "",
+        plan_source: str = "groq_vision",
+        plan_warning: str = "",
+    ) -> None:
+        """Replace only future actions after a fresh-screen semantic replan."""
+        if not self.should_replan_after_fresh_capture:
+            raise RuntimeError("Remaining actions can only be replanned after a confirmed step.")
+        completed_prefix = self.actions[:self.current_index + 1]
+        if len(completed_prefix) != self.current_index + 1:
+            raise RuntimeError("Workflow action index is inconsistent.")
+        self.actions = completed_prefix + list(actions)
+        if goal_summary:
+            self.goal_summary = goal_summary
+        self.plan_source = plan_source
+        self.plan_warning = plan_warning
+
     def start(
         self,
         instruction: str,
@@ -280,6 +305,7 @@ class ScreenTransitionManager:
             "operation": step["operation"],
             "target_element_id": step["target_element_id"],
             "target_label": step["target_label"],
+            "expected_outcome": step.get("expected_outcome", ""),
             "confirmed_by_user": True,
             "execution_by_wave": False,
             "execution_result": None,
@@ -304,6 +330,7 @@ class ScreenTransitionManager:
             "operation": step["operation"],
             "target_element_id": step["target_element_id"],
             "target_label": step["target_label"],
+            "expected_outcome": step.get("expected_outcome", ""),
             "confirmed_by_user": True,
             "execution_by_wave": True,
             "execution_result": dict(execution_result),
@@ -351,6 +378,9 @@ class ScreenTransitionManager:
         self.screen_change_detected = (
             previous_fingerprint is not None and previous_fingerprint != next_fingerprint
         )
+        if self._step_confirmed and self.completed_steps:
+            self.completed_steps[-1]["post_action_capture_at"] = fresh_capture
+            self.completed_steps[-1]["screen_changed_after_action"] = self.screen_change_detected
 
         if self._step_confirmed:
             self.current_index += 1
