@@ -79,6 +79,17 @@ class TaskInterpreterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _normalise_actions({"goal_complete": False, "actions": []})
 
+    def test_local_fallback_does_not_turn_non_action_request_into_a_click(self):
+        actions = _fallback_actions("Summarize what is visible on this screen")
+        self.assertEqual(actions, [])
+
+    def test_rejects_goal_complete_response_with_remaining_actions(self):
+        with self.assertRaises(ValueError):
+            _normalise_actions({
+                "goal_complete": True,
+                "actions": [{"operation": "click", "target": "Continue"}],
+            })
+
 
 if __name__ == "__main__":
     unittest.main()
