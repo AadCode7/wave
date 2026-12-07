@@ -327,6 +327,31 @@ class WaveOverlay(QWidget):
 
     def _show_workflow_blocker(self) -> None:
         state = self.workflow_manager.to_dict()
+        plan = state.get("current_plan") or {}
+        candidates = plan.get("target_candidates") or []
+        if len(candidates) > 1 and any("ambiguous" in item.casefold() for item in state.get("blockers", [])):
+            choices = [
+                f"{item['label']}  |  x={item['bounds']['x']}, y={item['bounds']['y']}  "
+                f"|  {item['role']}  |  {item['element_id']}"
+                for item in candidates
+            ]
+            selected, accepted = QInputDialog.getItem(
+                None,
+                "Choose the target to click",
+                "WAVE found multiple visible matches. Select the exact occurrence you mean:",
+                choices,
+                0,
+                False,
+            )
+            if accepted and selected in choices:
+                try:
+                    self.workflow_manager.select_candidate(choices.index(selected))
+                    self._persist_workflow_state()
+                    self._show_workflow_step()
+                except Exception as exc:
+                    logger.exception("Could not apply the user's target selection")
+                    QMessageBox.warning(None, "WAVE target selection", str(exc))
+                return
         blockers = state.get("blockers") or ["The next action could not be planned."]
         message = (
             f"Workflow status: {state['status']}\n"
