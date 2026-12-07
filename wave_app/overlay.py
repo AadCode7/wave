@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import platform
+from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
@@ -22,6 +23,17 @@ from wave_app.workflow_manager import ScreenTransitionManager
 from wave_app.action_executor import ActionExecutionError, execute_approved_step
 
 logger = logging.getLogger(__name__)
+
+
+def _capture_is_newer_than(snapshot: ScreenSnapshot, threshold: datetime) -> bool:
+    """Reject captures that began before the instruction dialog was closed."""
+    try:
+        captured_at = datetime.fromisoformat(snapshot.captured_at.replace("Z", "+00:00"))
+        if captured_at.tzinfo is None:
+            captured_at = captured_at.replace(tzinfo=timezone.utc)
+        return captured_at.astimezone(timezone.utc) > threshold.astimezone(timezone.utc)
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def _element_priority(element) -> tuple[int, int, int]:
@@ -48,6 +60,8 @@ class WaveOverlay(QWidget):
         self.element_points: list[tuple[int, int, str, bool]] = []
         self._last_frame = None
         self.workflow_manager = ScreenTransitionManager()
+        self._pending_instruction: str | None = None
+        self._pending_instruction_after: datetime | None = None
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -148,6 +162,40 @@ class WaveOverlay(QWidget):
         )
         self.update()
 
+        # Start planning only from a capture that began after the modal
+        # instruction dialog closed. Captures taken while typing into that
+        # dialog must never become the workflow's foreground-screen context.
+        if self._pending_instruction is not None:
+            threshold = self._pending_instruction_after
+            if threshold is None or not _capture_is_newer_than(snapshot, threshold):
+                logger.info(
+                    "Ignoring capture for workflow start: capture=%s threshold=%s",
+                    snapshot.captured_at, threshold,
+                )
+                self.worker.request_scan()
+                return
+            instruction = self._pending_instruction
+            self._pending_instruction = None
+            self._pending_instruction_after = None
+            try:
+                state = self.workflow_manager.start(instruction, build_screen_model(snapshot))
+                self._persist_workflow_state()
+                if state["status"] == "awaiting_user_action":
+                    QTimer.singleShot(0, self._show_workflow_step)
+                elif state["status"] == "awaiting_fresh_scan":
+                    self.status = "Target not found yet; rescanning"
+                    self.worker.request_scan()
+                else:
+                    QTimer.singleShot(0, self._show_workflow_blocker)
+                logger.info(
+                    "Workflow started from post-dialog capture: status=%s active=%s captured_at=%s",
+                    state["status"], snapshot.active_window, snapshot.captured_at,
+                )
+            except Exception:
+                logger.exception("Could not start workflow from fresh screen")
+                QMessageBox.warning(None, "WAVE workflow", "Could not start workflow. Check logs/wave.log.")
+            return
+
         # Continue the same user instruction only after a newer scan arrives.
         if self.workflow_manager.awaiting_fresh_scan:
             try:
@@ -204,27 +252,25 @@ class WaveOverlay(QWidget):
 
 
     def plan_task(self) -> None:
-        """Start a multi-screen proposal; the user performs each step manually."""
+        """Collect an instruction, then plan from a capture made after the dialog closes."""
         instruction, accepted = QInputDialog.getText(
             None, "Plan a workflow",
             "What task should Wave continue planning across screen changes?"
         )
         if not accepted or not instruction.strip():
             return
-        if self.snapshot is None:
-            QMessageBox.information(None, "Wave", "The first screen scan has not completed yet.")
-            return
-        try:
-            model = build_screen_model(self.snapshot)
-            state = self.workflow_manager.start(instruction, model)
-            self._persist_workflow_state()
-            if state["status"] == "awaiting_user_action":
-                self._show_workflow_step()
-            else:
-                self._show_workflow_blocker()
-        except Exception as exc:
-            logger.exception("Could not start workflow")
-            QMessageBox.warning(None, "Wave workflow", f"Could not start workflow: {exc}")
+
+        # The perception thread may have captured the modal instruction dialog
+        # while the user was typing. Never plan against self.snapshot here.
+        self._pending_instruction = " ".join(instruction.split())
+        self._pending_instruction_after = datetime.now(timezone.utc)
+        self.status = "Waiting for a fresh application capture"
+        logger.info(
+            "Workflow instruction accepted; waiting for capture newer than %s",
+            self._pending_instruction_after.isoformat(),
+        )
+        self.worker.request_scan()
+        self.update()
 
     def _persist_workflow_state(self) -> None:
         folder = Path("diagnostics")
