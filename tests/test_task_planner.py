@@ -121,6 +121,27 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0004")
         self.assertEqual(len(plan["target_candidates"]), 1)
 
+    def test_top_qualifier_selects_topmost_matching_control(self):
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 120, "y": 140, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign In", "confidence": 1.0}],
+            },
+            {
+                "id": "screen_0004", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 120, "y": 520, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_004", "source": "uia", "text": "Sign In", "confidence": 1.0}],
+            },
+        ])
+        plan = build_task_plan("click the top Sign In button", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0003")
+        self.assertEqual(plan["steps"][0]["target_bounds"]["y"], 140)
+
     def test_separate_sign_in_controls_remain_ambiguous(self):
         model = self.make_model()
         model["elements"].extend([
