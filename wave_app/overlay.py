@@ -295,6 +295,64 @@ class WaveOverlay(QWidget):
             )
             return
 
+        # A configured vision planner re-evaluates the remaining goal after every
+        # confirmed step. Missing-target retries still use the bounded local retry path.
+        if self._task_planning_active:
+            return
+
+        if self.workflow_manager.should_replan_after_fresh_capture and self.config.groq_ready:
+            state = self.workflow_manager.to_dict()
+            model = build_screen_model(snapshot)
+            frame_copy = frame.copy()
+            self._planning_request_id += 1
+            request_id = self._planning_request_id
+            self._task_planning_active = True
+            self.status = "Reassessing remaining goal from the new screen"
+            self.update()
+            fallback_remaining = state["planned_actions"][state["current_action_index"] + 1:]
+
+            def replan_in_background() -> None:
+                try:
+                    result = decompose_task(
+                        self.config,
+                        state["instruction"],
+                        model,
+                        frame_copy,
+                        completed_steps=state["completed_steps"],
+                        remaining_actions=fallback_remaining,
+                        fallback_actions=fallback_remaining,
+                        is_replan=True,
+                    )
+                except Exception as exc:
+                    logger.exception("Adaptive task replanning failed")
+                    result = {
+                        "source": "local_fallback",
+                        "goal_summary": state.get("goal_summary") or state["instruction"],
+                        "actions": fallback_remaining,
+                        "warning": str(exc),
+                        "goal_complete": False,
+                    }
+                self._task_plan_ready.emit({
+                    "mode": "replan",
+                    "mode": "replan",
+                    "request_id": request_id,
+                    "instruction": state["instruction"],
+                    "screen_model": model,
+                    "fallback_actions": fallback_remaining,
+                    "result": result,
+                })
+
+            Thread(
+                target=replan_in_background,
+                name="WaveTaskReplanner",
+                daemon=True,
+            ).start()
+            logger.info(
+                "Adaptive replan started: completed=%d remaining=%d",
+                len(state["completed_steps"]), len(fallback_remaining),
+            )
+            return
+
         # Continue the same user instruction only after a newer scan arrives.
         if self.workflow_manager.awaiting_fresh_scan:
             try:
@@ -324,6 +382,40 @@ class WaveOverlay(QWidget):
             return
         self._task_planning_active = False
         result = payload.get("result") or {}
+        if payload.get("mode") == "replan":
+            try:
+                actions = result.get("actions") or []
+                if result.get("goal_complete") is not True and not actions:
+                    actions = payload.get("fallback_actions") or []
+                self.workflow_manager.replace_remaining_actions(
+                    actions,
+                    goal_summary=result.get("goal_summary", payload["instruction"]),
+                    plan_source=result.get("source", "local_fallback"),
+                    plan_warning=result.get("warning", ""),
+                )
+                state = self.workflow_manager.on_fresh_screen(payload["screen_model"])
+                self._persist_workflow_state()
+                if state["status"] == "awaiting_user_action":
+                    QTimer.singleShot(0, self._show_workflow_step)
+                elif state["status"] == "awaiting_fresh_scan":
+                    self.status = "Target not detected yet; automatically rescanning"
+                    self.worker.request_scan()
+                elif state["status"] == "blocked":
+                    QTimer.singleShot(0, self._show_workflow_blocker)
+                elif state["status"] == "completed":
+                    QTimer.singleShot(0, self._show_workflow_completed)
+                logger.info(
+                    "Adaptive replan applied: source=%s remaining=%d complete=%s status=%s",
+                    result.get("source"), len(actions), result.get("goal_complete"), state["status"],
+                )
+            except Exception:
+                logger.exception("Could not apply adaptive task replan")
+                QMessageBox.warning(
+                    None, "WAVE replanning",
+                    "Could not update the remaining task plan. Check logs/wave.log.",
+                )
+            return
+
         actions = result.get("actions") or []
         if not actions:
             self.status = "Task planning blocked"
