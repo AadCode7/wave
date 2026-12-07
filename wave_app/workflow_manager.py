@@ -379,6 +379,7 @@ class ScreenTransitionManager:
             "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
             "instruction": self.instruction,
             "goal_summary": self.goal_summary,
+            "planned_actions": list(self.actions),
             "plan_source": self.plan_source,
             "plan_warning": self.plan_warning,
             "status": self.status,
