@@ -255,8 +255,9 @@ class WaveOverlay(QWidget):
             f"Target ID: {step['target_element_id']}\n"
             f"Bounds: {step['target_bounds']}\n\n"
             "WAVE can send one left-click to the centre of this verified target. "
-            "It will not type text, submit forms, run later steps, or click again "
-            "without another approval. You can still perform this step manually."
+            "For an input field, this only places the cursor; it does not enter text. "
+            "WAVE will not submit forms, run later steps, or click again without "
+            "another approval. You can still perform this step manually."
         )
         dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
         execute_button = dialog.addButton(

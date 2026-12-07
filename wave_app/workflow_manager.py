@@ -116,7 +116,7 @@ class ScreenTransitionManager:
             step["action_verb"] = action["verb"]
             step["description"] = (
                 f"Proposed {action['verb']} target: {step['target_label']}. "
-                "WAVE will not execute this step; perform it manually."
+                "WAVE will request explicit approval before any supported click."
             )
             self.current_plan["instruction"] = self.instruction
             self.current_plan["goal"] = self.instruction

@@ -39,7 +39,7 @@ Screen capture/OCR/UI Automation run in a QThread, separate from the Qt renderin
 
 ## Safety boundary
 
-Phase 1 is read-only. No mouse or keyboard action executor exists. Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring.
+Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved left-click at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. It does not type, press keys, scroll, submit forms or batch actions. Each successful click requires a fresh capture before the workflow can continue.
 
 ## Known constraints
 
@@ -56,14 +56,14 @@ The planner parses an instruction into ordered action phrases, then matches each
 
 Planning is deterministic local Python with no network dependency. It cannot grant approval or execute actions. The GUI exposes the planner through Ctrl+Shift+P and the system tray; each plan is saved to `diagnostics/latest_task_plan.json`.
 
-The planner is deliberately single-capture. It does not predict future screens. After an action changes the visible UI, a fresh Screen Model must be captured and a new plan generated.
+The planner is deliberately single-step and current-screen grounded. It does not predict future screens. The workflow manager retains the original instruction and replans each next action from a fresh Screen Model after the user performs or explicitly approves the current step.
 
 
 ## Screen Transition Manager v1.0
 
-`workflow_manager.py` retains the original instruction, parses its ordered action phrases once, and plans only the next action against the latest Screen Model. After the user manually performs and confirms the proposed step, the manager waits for a capture timestamp newer than the previous one. It fingerprints the semantic screen evidence to record whether a screen change was detected, then replans the next action from the new model. Missing targets can be retried after another scan; ambiguous targets remain blocked until the screen or instruction is clarified.
+`workflow_manager.py` retains the original instruction, parses its ordered action phrases once, and plans only the next action against the latest Screen Model. After the user manually performs and confirms a step, or WAVE reports one successfully approved click, the manager waits for a capture timestamp newer than the confirmation/execution time. It fingerprints the semantic screen evidence to record whether a screen change was detected, then replans the next action from the new model. Missing targets can be retried after another scan; ambiguous targets remain blocked until the screen or instruction is clarified.
 
-The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. It has no mouse or keyboard executor: user confirmation means the user performed the step manually, not that WAVE executed it.
+The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. The manager itself performs no desktop I/O. It records whether each step was completed manually or by the separate, narrowly scoped action executor.
 
 
 ## Controlled Action Executor v1.0

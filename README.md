@@ -64,7 +64,7 @@ python run.py
 | F9 | Request an immediate scan |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
 | Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
-| Ctrl + Shift + P | Start a multi-screen workflow (local, read-only) |
+| Ctrl + Shift + P | Start a multi-screen workflow (each click requires approval) |
 | Ctrl + Shift + Q | Quit |
 
 The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
@@ -86,13 +86,15 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 `logs/wave.log` is capped at approximately 2 MB. When it reaches the limit, the active file is overwritten and logging starts again. No numbered backup logs are retained. Console output continues independently.
 
 
-## Read-only task planning
+## Task planning and controlled execution
 
-Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the system tray. Enter an instruction such as `click Continue` or `type into Email`.
+Press Ctrl+Shift+P or choose **Plan a task / execute approved steps** from the system tray. Enter the complete instruction, including the order of actions. WAVE plans only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts controls on a future page.
 
-The planner checks Screen Model v1.1 and capture freshness, parses ordered action phrases (for example, `type into Email and then click Continue`), and matches each target only against actionable elements already in the current model. Each proposed step includes its target element ID, evidence IDs, bounds copied from the model, and dependencies on earlier steps. Ambiguous, inferred or missing targets stop planning at that point; already matched steps are retained as a clearly incomplete prefix.
+Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, target ID, directly observed label, evidence IDs, role and screen bounds before sending one left-click at the target centre. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
 
-The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. Each proposed step now has two choices: perform it manually, or explicitly approve one WAVE left-click. Before clicking, the executor rechecks capture freshness, foreground-window identity, target ID, directly observed label, evidence IDs, role and bounds. A successful click is followed by a fresh capture and replanning. If validation fails, no click is sent and the same step is replanned from a fresh screen. The JSON contract is `schemas/task_plan.schema.json`, version 1.1; the workflow session contract is version 1.1. Planning is limited to controls visible in one capture. If an action changes the visible UI, capture a fresh Screen Model and create a new plan; WAVE does not guess controls on future screens.
+The first executor supports clicking a visible control or focusing an input. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
+
+The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. The task-plan contract is `schemas/task_plan.schema.json` v1.1; the workflow-session contract is `schemas/workflow_session.schema.json` v1.1. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions.
 
 ## Optional Groq vision
 
@@ -107,24 +109,12 @@ python -m unittest discover -s tests -v
 
 ## Scope and limitations
 
-WAVE remains observation-only. The task planner proposes actions but does not execute them. It does not click, type, launch applications, dismiss dialogs, or execute tasks. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
+WAVE currently executes only an explicitly approved, single left-click on a directly observed target. It does not type, press keys, scroll, drag-and-drop, submit forms, launch applications or run unattended batches. A click can still trigger a consequential action inside the target application, so inspect the target and foreground app before approving. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
 
+## Controlled action execution
 
-## Multi-screen workflow planning
+WAVE's executor supports one left-click at the centre of a directly observed, actionable target. This can select a visible control or focus a visible input. It does **not** type text, press keys, scroll, submit forms or execute batches.
 
-Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the tray. Enter the complete instruction, including the order of actions. WAVE plans the first action against the current Screen Model. It then asks you to perform that action manually. After you confirm that the screen has settled, WAVE requests a new capture and plans the next action against the fresh Screen Model, while retaining the original instruction and workflow progress.
+For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target ID and label still match, the evidence IDs are present, the role matches the operation, and the click point is inside the captured screen. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
-This continues across application pages, dialogs and other visible UI transitions as long as the next target appears in the newly captured Screen Model. The manager records whether the semantic screen fingerprint changed, but still requires a newer capture even if the screen appears unchanged (for example, after typing into a field). If the next target is not yet visible, you can request another scan or cancel the workflow. Ambiguous targets remain blocked for safety.
-
-The session state is saved to `diagnostics/latest_workflow.json`; the current step proposal is saved to `diagnostics/latest_task_plan.json`. Both can contain private on-screen text and task instructions. Review them before sharing.
-
-**Important:** this is a planning and observation loop, not an action executor. WAVE does not click, type, submit forms or otherwise interact with applications. You perform each proposed action yourself and explicitly confirm it before WAVE captures and replans. Each subsequent step is grounded only in evidence from the fresh capture; WAVE does not assume what a future page will contain.
-
-
-## Controlled action execution v1
-
-WAVE's first executor supports only a single left-click at the centre of a directly observed, actionable target. This covers selecting a visible control and focusing a visible input. It does **not** type text, press keys, scroll, submit forms, or execute a batch.
-
-For every step, WAVE displays the proposed target and offers **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies only to that one click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target ID and label still match, the evidence IDs are present, the role matches the operation, and the click point is inside the captured screen. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
-
-This is deliberately a narrow first executor. Review each target and the application before approving. A click can still have consequences inside the target application; approval is not a guarantee that the application itself will behave as expected.
+A click can have consequences inside the target application. Review the target and foreground application before approving.
