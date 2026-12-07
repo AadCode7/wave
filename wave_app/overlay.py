@@ -44,7 +44,7 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
     executed = [item for item in completed if item.get("execution_by_wave") is True]
     manual = [item for item in completed if item.get("execution_by_wave") is False]
     click_count = sum(
-        int((item.get("execution_result") or {}).get("mouse_click_count") or 1)
+        int((item.get("execution_result") or {}).get("mouse_click_count") or 0)
         for item in executed
         if (item.get("execution_result") or {}).get("executed") is True
     )
@@ -212,8 +212,10 @@ class WaveOverlay(QWidget):
                 self.status = "Action executed; waiting for fresh screen"
                 self.worker.request_scan()
                 logger.info(
-                    "Approved action executed: step=%d target=%s position=%s",
-                    step["step"], result["target_element_id"], result["click_position"],
+                    "Approved action executed: step=%d operation=%s target=%s position=%s",
+                    step["step"], result.get("operation"),
+                    result.get("target_label", "foreground application"),
+                    result.get("click_position", result.get("scroll_position")),
                 )
             except Exception as exc:
                 logger.exception("Approved action was not executed")
@@ -226,7 +228,7 @@ class WaveOverlay(QWidget):
                     logger.exception("Could not request a fresh revalidation scan")
                 QMessageBox.warning(
                     None, "WAVE did not execute the action",
-                    f"{exc}\n\nNo click was sent and the step was not recorded as completed. "
+                    f"{exc}\n\nNo desktop input was sent and the step was not recorded as completed. "
                     "WAVE will request a fresh scan before retrying.",
                 )
             self.update()
@@ -564,6 +566,7 @@ class WaveOverlay(QWidget):
             1 for item in completed
             if item.get("execution_by_wave") is True
             and (item.get("execution_result") or {}).get("executed") is True
+            and (item.get("execution_result") or {}).get("mouse_click_count", 0) > 0
         )
         message = (
             f"Workflow status: {state['status']}\n"
