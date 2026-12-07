@@ -14,7 +14,7 @@ SCHEMA_VERSION = "1.0"
 
 
 def _normalise_text(value: str) -> str:
-    return re.sub(r"\\s+", " ", (value or "").casefold()).strip()
+    return re.sub(r"\s+", " ", (value or "").casefold()).strip()
 
 
 def _bounds(element) -> dict[str, int]:

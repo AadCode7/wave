@@ -1,7 +1,11 @@
 import unittest
 
 from wave_app.screen_graph import ScreenElement, ScreenSnapshot
-from wave_app.screen_model import build_screen_model, concise_model_summary
+from wave_app.screen_model import (
+    _normalise_text,
+    build_screen_model,
+    concise_model_summary,
+)
 
 
 class ScreenModelTests(unittest.TestCase):
@@ -48,7 +52,10 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(relation["status"], "inferred")
         self.assertEqual(relation["basis"], "spatial_heuristic")
 
-    def test_text_normalization_collapses_whitespace_and_case(self):\n        from wave_app.screen_model import _normalise_text\n        self.assertEqual(_normalise_text("  EMAIL\\t Address  "), "email address")\n\n    def test_normalized_coordinates_and_compact_summary(self):
+    def test_text_normalization_collapses_whitespace_and_case(self):
+        self.assertEqual(_normalise_text("  EMAIL\\t Address  "), "email address")
+
+    def test_normalized_coordinates_and_compact_summary(self):
         model = build_screen_model(self.make_snapshot())
         button = next(item for item in model["elements"] if item["text"] == "Continue")
         self.assertEqual(button["normalized_bounds"]["x"], 0.3)
