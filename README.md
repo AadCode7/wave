@@ -7,7 +7,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Transparent, borderless, click-through overlay with a moving whirlpool scan visualization.
 - Desktop capture using MSS and local image-change measurement using OpenCV.
 - Optional OCR using Tesseract through pytesseract.
-- Optional Windows UI Automation through pywinauto, prioritising the foreground application.
+- Optional Windows UI Automation through pywinauto, restricted to the foreground window to avoid background-window false targets.
 - Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
 - Grounded task planning (`wave.task_plan` v1.1): maps a user instruction to existing screen elements, surfaces ambiguity and saves a structured proposal.
 - Optional Groq vision questions, enabled only when explicitly configured.
@@ -90,7 +90,7 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 Press Ctrl+I or choose **Plan a task / execute approved steps** from the system tray. Enter the complete instruction, including the order of actions. WAVE plans only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts controls on a future page.
 
-Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, target ID, directly observed label, evidence IDs, role and screen bounds before sending one left-click at the target centre. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
+Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, semantic role, directly observed label, original screen position and screen bounds before sending one left-click. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
 
 The executor supports clicking a visible UI Automation control, clicking explicitly named OCR-detected text, or focusing an input. OCR text clicks are not proof that the text is a hyperlink: the approval dialog flags this uncertainty, and the planner requires OCR confidence of at least 0.65. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
 
@@ -115,6 +115,6 @@ WAVE currently executes only an explicitly approved, single left-click on a dire
 
 WAVE's executor supports one left-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named high-confidence OCR text, or focus a visible input. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It does **not** type text, press keys, scroll, submit forms or execute batches.
 
-For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target ID and label still match, the evidence IDs are present, the role matches the operation, and the click point is inside the captured screen. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
+For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
 A click can have consequences inside the target application. Review the target and foreground application before approving.
