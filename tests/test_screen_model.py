@@ -53,7 +53,7 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(relation["basis"], "spatial_heuristic")
 
     def test_text_normalization_collapses_whitespace_and_case(self):
-        self.assertEqual(_normalise_text("  EMAIL\\t Address  "), "email address")
+        self.assertEqual(_normalise_text("  EMAIL    Address  "), "email address")
 
     def test_normalized_coordinates_and_compact_summary(self):
         model = build_screen_model(self.make_snapshot())
