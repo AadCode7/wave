@@ -121,6 +121,37 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0004")
         self.assertEqual(len(plan["target_candidates"]), 1)
 
+    def test_exact_sign_in_control_wins_over_qualified_label_and_ocr_duplicate(self):
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_signin_button", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 100, "y": 300, "width": 140, "height": 40},
+                "confidence": 0.98, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_signin", "source": "uia", "text": "Sign In"}],
+            },
+            {
+                "id": "screen_signin_ocr", "role": "text", "text": "Sign In",
+                "bounds": {"x": 104, "y": 304, "width": 132, "height": 32},
+                "confidence": 0.96, "actionable": False, "sources": ["ocr"],
+                "relationships": [],
+                "evidence": [{"id": "ocr_signin", "source": "ocr", "text": "Sign In"}],
+            },
+            {
+                "id": "screen_google_button", "role": "interactive_control",
+                "text": "Sign In using Google",
+                "bounds": {"x": 300, "y": 300, "width": 190, "height": 40},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_google", "source": "uia", "text": "Sign In using Google"}],
+            },
+        ])
+        plan = build_task_plan("Click on Sign In", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_signin_button")
+        self.assertEqual(plan["steps"][0]["target_label"], "Sign In")
+        self.assertEqual(plan["steps"][0]["operation"], "select_control")
+        self.assertEqual(len(plan["target_candidates"]), 1)
+
     def test_top_qualifier_selects_topmost_matching_control(self):
         model = self.make_model()
         model["elements"].extend([
