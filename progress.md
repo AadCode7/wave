@@ -158,3 +158,20 @@
 - Added geometry-aware duplicate consolidation for candidates with the same role and normalized label whose hitboxes substantially overlap and whose centres are close.
 - Keeps separate controls at different screen positions ambiguous; no arbitrary first-match selection is introduced.
 - Added regression tests for exact-versus-qualified labels, duplicate records at one physical control, and genuinely separate same-label controls.
+
+
+## 2026-12-07 - Ctrl+I instruction shortcut and OCR text clicks
+
+### Implemented
+- Changed the global workflow/instruction shortcut from Ctrl+Shift+P to Ctrl+I; retained Ctrl+Shift+Space for screen questions and all other hotkeys.
+- Updated workflow documentation and architecture references to use Ctrl+I.
+- Changed OCR extraction from isolated word boxes to line-level text regions so multi-word browser labels can be matched and clicked as one target.
+- Extended click planning to consider high-confidence OCR text regions (minimum confidence 0.65) when the user explicitly requests a click.
+- Added a distinct `click_text` operation. The executor requires exact direct OCR evidence and confidence >= 0.65, while retaining capture freshness, foreground-window, target identity, evidence and screen-bound checks.
+- Added an explicit approval warning that OCR can locate visible text but cannot verify that it is a hyperlink or clickable element.
+- Added planner and executor regression tests for OCR text targets and low-confidence rejection.
+
+### Limitations
+- Semantic UI Automation hyperlinks and controls remain preferred because their control role is observable.
+- OCR-only text clicks are coordinate clicks on the visible text region. Some browser text is not interactive; WAVE cannot infer link semantics from pixels alone.
+- The user must inspect the target and approve each click individually.
