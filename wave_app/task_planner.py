@@ -91,10 +91,10 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(instruction)
         phrase = instruction[match.end():end].strip(" ,.;:")
+        phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         value_match = _VALUE_CAPTURE.search(phrase)
         text_value = value_match.group(1).strip().strip("\\\"'") if value_match else ""
         phrase = _VALUE_SUFFIX.sub("", phrase)
-        phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         phrase = _LEADING_PREPOSITION.sub("", phrase).strip()
         double_click_suffix = bool(_DOUBLE_CLICK_SUFFIX.search(phrase))
         double_click_prefix = bool(_DOUBLE_CLICK_PREFIX.match(phrase))
