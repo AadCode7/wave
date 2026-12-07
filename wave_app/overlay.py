@@ -62,6 +62,8 @@ class WaveOverlay(QWidget):
         self.workflow_manager = ScreenTransitionManager()
         self._pending_instruction: str | None = None
         self._pending_instruction_after: datetime | None = None
+        self._pending_approved_step: dict | None = None
+        self._pending_approved_after: datetime | None = None
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -161,6 +163,49 @@ class WaveOverlay(QWidget):
             snapshot.active_window,
         )
         self.update()
+
+        # Approval dialogs temporarily become the foreground window. Defer
+        # the actual click until the dialog is closed and a new application
+        # capture has started, so foreground validation checks the target app.
+        if self._pending_approved_step is not None:
+            threshold = self._pending_approved_after
+            if threshold is None or not _capture_is_newer_than(snapshot, threshold):
+                logger.info(
+                    "Ignoring capture for approved action: capture=%s threshold=%s",
+                    snapshot.captured_at, threshold,
+                )
+                self.worker.request_scan()
+                return
+            step = self._pending_approved_step
+            self._pending_approved_step = None
+            self._pending_approved_after = None
+            try:
+                model = build_screen_model(snapshot)
+                result = execute_approved_step(step, model, approved=True)
+                self.workflow_manager.record_step_executed(result)
+                self._persist_workflow_state()
+                self.status = "Action executed; waiting for fresh screen"
+                self.worker.request_scan()
+                logger.info(
+                    "Approved action executed: step=%d target=%s position=%s",
+                    step["step"], result["target_element_id"], result["click_position"],
+                )
+            except Exception as exc:
+                logger.exception("Approved action was not executed")
+                try:
+                    self.workflow_manager.request_replan_scan(str(exc))
+                    self._persist_workflow_state()
+                    self.status = "Revalidating target; no action recorded"
+                    self.worker.request_scan()
+                except Exception:
+                    logger.exception("Could not request a fresh revalidation scan")
+                QMessageBox.warning(
+                    None, "WAVE did not execute the action",
+                    f"{exc}\n\nNo click was sent and the step was not recorded as completed. "
+                    "WAVE will request a fresh scan before retrying.",
+                )
+            self.update()
+            return
 
         # Start planning only from a capture that began after the modal
         # instruction dialog closed. Captures taken while typing into that
@@ -326,34 +371,18 @@ class WaveOverlay(QWidget):
         )
         dialog.exec()
         if dialog.clickedButton() is execute_button:
-            try:
-                if self.snapshot is None:
-                    raise ActionExecutionError("No current screen capture is available.")
-                model = build_screen_model(self.snapshot)
-                result = execute_approved_step(step, model, approved=True)
-                self.workflow_manager.record_step_executed(result)
-                self._persist_workflow_state()
-                self.status = "Action executed; waiting for fresh screen"
-                self.worker.request_scan()
-                logger.info(
-                    "Approved action executed: step=%d target=%s position=%s",
-                    step["step"], step["target_element_id"], result["click_position"],
-                )
-                self.update()
-            except Exception as exc:
-                logger.exception("Approved action was not executed")
-                try:
-                    self.workflow_manager.request_replan_scan(str(exc))
-                    self._persist_workflow_state()
-                    self.status = "Revalidating target; no action recorded"
-                    self.worker.request_scan()
-                except Exception:
-                    logger.exception("Could not request a fresh revalidation scan")
-                QMessageBox.warning(
-                    None, "WAVE did not execute the action",
-                    f"{exc}\n\nNo action was recorded as completed. WAVE will request a fresh scan before retrying.",
-                )
-                self.update()
+            # QMessageBox is the foreground window while its modal loop is
+            # open. Close it first, then validate against a capture that began
+            # afterward so the executor sees the real application foreground.
+            self._pending_approved_step = json.loads(json.dumps(step))
+            self._pending_approved_after = datetime.now(timezone.utc)
+            self.status = "Approval received; revalidating target"
+            logger.info(
+                "User approved one click; waiting for post-dialog capture: step=%d target=%s",
+                step["step"], step["target_element_id"],
+            )
+            self.worker.request_scan()
+            self.update()
         elif dialog.clickedButton() is manual_button:
             try:
                 self.workflow_manager.confirm_step_completed()
@@ -437,15 +466,28 @@ class WaveOverlay(QWidget):
         state = self.workflow_manager.to_dict()
         self._persist_workflow_state()
         self.status = "Workflow planning completed"
-        logger.info(
-            "Workflow completed: %d user-confirmed steps; WAVE executed none",
-            state["completed_action_count"],
+        completed = state.get("completed_steps") or []
+        executed = [item for item in completed if item.get("execution_by_wave") is True]
+        manual = [item for item in completed if item.get("execution_by_wave") is False]
+        click_count = sum(
+            1 for item in executed
+            if (item.get("execution_result") or {}).get("executed") is True
         )
+        logger.info(
+            "Workflow completed: %d steps; WAVE sent %d approved click(s); %d step(s) were manual",
+            state["completed_action_count"], click_count, len(manual),
+        )
+        execution_summary = (
+            f"WAVE sent {click_count} approved mouse click(s)."
+            if click_count else "WAVE did not send any mouse clicks."
+        )
+        if manual:
+            execution_summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
         QMessageBox.information(
             None, "WAVE workflow completed",
             f"All {state['action_count']} requested actions were planned across fresh screens.\n"
-            f"User-confirmed steps: {state['completed_action_count']}.\n"
-            "WAVE did not execute any mouse or keyboard actions.\n\n"
+            f"Completed steps: {state['completed_action_count']}.\n"
+            f"{execution_summary}\n\n"
             "Session details: diagnostics/latest_workflow.json",
         )
         self.update()
