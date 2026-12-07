@@ -2,13 +2,14 @@
 
 Wave is a Windows-first desktop perception prototype. Phase 1 observes the desktop, draws a transparent scanning overlay, extracts visible text, inspects accessible Windows controls, and builds a structured Screen Graph. It does **not** click or type.
 
-## Phase 1 capabilities
+## Capabilities
 
 - Transparent, borderless, click-through overlay with a moving whirlpool scan visualization.
 - Desktop capture using MSS and local image-change measurement using OpenCV.
 - Optional OCR using Tesseract through pytesseract.
 - Optional Windows UI Automation through pywinauto, prioritising the foreground application.
-- Raw Screen Graph plus a versioned normalized Screen Model with canonical elements, source evidence, normalized coordinates, role summaries and explicitly marked spatial inferences.
+- Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
+- Read-only task planning (`wave.task_plan` v1.0): maps a user instruction to existing screen elements, surfaces ambiguity and saves a structured proposal.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
@@ -62,10 +63,10 @@ python run.py
 | F8 | Pause / resume monitoring |
 | F9 | Request an immediate scan |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
-| Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
+| Ctrl + Shift + Space | Ask a question about the screen (Groq required) |\n| Ctrl + Shift + P | Plan a task from the current screen (local, read-only) |
 | Ctrl + Shift + Q | Quit |
 
-The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
+The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
 
 ## Understanding capture and recognition
 
@@ -83,6 +84,15 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 `logs/wave.log` is capped at approximately 2 MB. When it reaches the limit, the active file is overwritten and logging starts again. No numbered backup logs are retained. Console output continues independently.
 
+
+## Read-only task planning
+
+Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the system tray. Enter an instruction such as `click Continue` or `type into Email`.
+
+The planner checks Screen Model v1.1 and capture freshness, classifies the broad operation, and matches instruction terms only against actionable elements already in the model. It returns candidate IDs, evidence IDs, confidence and bounds copied from the model. A plan is proposed only when one target is sufficiently distinct. Ties, missing targets, stale captures and inferred labels are surfaced as blockers or clarification cases.
+
+The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, decide what text should be entered, or perform any interaction. The JSON contract is `schemas/task_plan.schema.json`. Approval is always required and the current release has no action executor. v1.0 supports one target on the current screen, not multi-screen workflows.
+
 ## Optional Groq vision
 
 Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Groq account. Groq is called only when you ask a screen question. Screenshots sent for a question leave the computer; do not use this feature on confidential screens unless you intend to share that content with the provider.
@@ -96,4 +106,4 @@ python -m unittest discover -s tests -v
 
 ## Scope and limitations
 
-Phase 1 is observation-only. It does not click, type, launch applications, dismiss dialogs, or execute tasks. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
+WAVE remains observation-only. The task planner proposes actions but does not execute them. It does not click, type, launch applications, dismiss dialogs, or execute tasks. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.

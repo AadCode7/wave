@@ -48,3 +48,10 @@ Phase 1 is read-only. No mouse or keyboard action executor exists. Screen conten
 - UI Automation is Windows-only and does not expose every custom-rendered interface.
 - Windows capture exclusion is best-effort and depends on OS support.
 - Global hotkeys depend on pynput and may be blocked by system policy.
+
+
+## Read-only Task Planner v1.0
+
+The planner consumes a user instruction and Screen Model v1.1. It checks capture freshness, identifies a broad operation class, scores only actionable elements already in the model and returns at most one proposed step. Target IDs and rectangles are copied from model elements. Inferred labels require clarification. Missing or ambiguous targets do not produce a proposed step. The output contract is `schemas/task_plan.schema.json`.
+
+Planning is deterministic local Python. It has no network dependency and cannot grant approval or execute actions. The GUI exposes the planner through Ctrl+Shift+P and the system tray; each plan is saved to `diagnostics/latest_task_plan.json`.

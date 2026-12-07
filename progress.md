@@ -70,3 +70,20 @@
 - Screen classification is heuristic and intentionally coarse.
 - The concise interpretation is a projection of local evidence, not an LLM-generated understanding.
 - No action execution has been added.
+
+
+
+## 2026-12-07 - Read-only Task Planner v1.0
+
+### Implemented
+- Added a deterministic offline planner consuming a user instruction and Screen Model v1.1.
+- Added a versioned `wave.task_plan` v1.0 JSON Schema.
+- Added capture freshness checks, role-constrained target matching, candidate scores, evidence IDs and ambiguity/blocker reporting.
+- Plan targets and bounds are copied from existing Screen Model elements; stale/unknown model versions are rejected.
+- Added Ctrl+Shift+P and a system-tray action to review a proposal; saves `diagnostics/latest_task_plan.json`.
+- Added tests for grounded targets, exact bounds, input/control role matching, ambiguity, missing targets, stale captures, unsupported model versions, inferred labels and empty instructions.
+
+### Safety boundary
+- Planning is not execution. Approval is always required and never marked granted by the planner.
+- No mouse/keyboard executor, browser automation or application interaction has been added.
+- v1.0 proposes at most one target on the current screen; multi-screen task decomposition is not supported.

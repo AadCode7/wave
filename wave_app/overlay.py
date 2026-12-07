@@ -18,6 +18,7 @@ from wave_app.groq_client import GroqInterpreter
 from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
+from wave_app.task_planner import build_task_plan
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,7 @@ class WaveOverlay(QWidget):
         menu = QMenu()
         menu.addAction("Scan now", self.worker.request_scan)
         menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
+        menu.addAction("Plan a task (read-only)", self.plan_task)
         menu.addAction("Ask about screen", self.ask_about_screen)
         menu.addAction("Pause / Resume", self.toggle_pause)
         menu.addSeparator()
@@ -111,6 +113,7 @@ class WaveOverlay(QWidget):
         self.hotkeys.pause_toggle.connect(self.toggle_pause)
         self.hotkeys.scan_now.connect(self.worker.request_scan)
         self.hotkeys.ask.connect(self.ask_about_screen)
+        self.hotkeys.plan_task.connect(self.plan_task)
         self.hotkeys.save_diagnostics.connect(self.save_capture_diagnostics)
         self.hotkeys.quit_requested.connect(QApplication.quit)
         self._answer_ready.connect(self._show_answer)
@@ -177,6 +180,53 @@ class WaveOverlay(QWidget):
         except Exception as exc:
             logger.exception("Could not save capture diagnostics")
             QMessageBox.warning(None, "Wave diagnostics", f"Could not save diagnostics: {exc}")
+
+
+    def plan_task(self) -> None:
+        """Show a locally generated task proposal; this method never interacts with the desktop."""
+        instruction, accepted = QInputDialog.getText(
+            None, "Plan a task", "What would you like Wave to plan on the current screen?"
+        )
+        if not accepted or not instruction.strip():
+            return
+        if self.snapshot is None:
+            QMessageBox.information(None, "Wave", "The first screen scan has not completed yet.")
+            return
+        try:
+            model = build_screen_model(self.snapshot)
+            plan = build_task_plan(instruction, model)
+            folder = Path("diagnostics")
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / "latest_task_plan.json"
+            path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+            lines = [
+                f"Status: {plan['status']}",
+                f"Window: {plan['context']['active_window']}",
+                f"Goal: {plan['goal']}",
+            ]
+            if plan["steps"]:
+                for step in plan["steps"]:
+                    lines.append(
+                        f"Proposed step {step['step']}: {step['operation']} "
+                        f"{step['target_element_id']} at {step['target_bounds']}"
+                    )
+            if plan["blockers"]:
+                lines.append("Blockers / caveats:")
+                lines.extend(f"• {item}" for item in plan["blockers"])
+            lines.extend([
+                "",
+                "Approval required: yes",
+                "Execution performed: no",
+                f"Full plan saved to: {path}",
+            ])
+            logger.info(
+                "Task plan generated: status=%s candidates=%d steps=%d",
+                plan["status"], len(plan["target_candidates"]), len(plan["steps"]),
+            )
+            QMessageBox.information(None, "Wave task plan (read-only)", "\\n".join(lines))
+        except Exception as exc:
+            logger.exception("Could not generate task plan")
+            QMessageBox.warning(None, "Wave task planner", f"Could not generate plan: {exc}")
 
     def _on_status(self, status: str) -> None:
         self.status = status

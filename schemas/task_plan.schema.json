@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AadCode7/wave/blob/main/schemas/task_plan.schema.json",
+  "title": "WAVE Task Plan",
+  "description": "Read-only, evidence-grounded task proposal. It does not authorize or execute desktop actions.",
+  "type": "object",
+  "required": ["schema", "created_at", "screen_capture", "instruction", "goal", "status", "context", "target_candidates", "steps", "blockers", "approval", "policy"],
+  "properties": {
+    "schema": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "wave.task_plan"},
+        "version": {"const": "1.0"}
+      },
+      "additionalProperties": false
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "screen_capture": {
+      "type": "object",
+      "required": ["captured_at", "active_window"],
+      "properties": {
+        "captured_at": {"type": ["string", "null"]},
+        "active_window": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "instruction": {"type": "string"},
+    "goal": {"type": "string"},
+    "status": {"enum": ["ready_for_approval", "needs_clarification", "blocked"]},
+    "context": {
+      "type": "object",
+      "required": ["screen_kind", "active_window", "screen_model_version"],
+      "properties": {
+        "screen_kind": {"type": "string"},
+        "active_window": {"type": "string"},
+        "screen_model_version": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "target_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["element_id", "role", "label", "label_is_inferred", "bounds", "confidence", "match_score", "evidence_ids"],
+        "properties": {
+          "element_id": {"type": "string"},
+          "role": {"type": "string"},
+          "label": {"type": "string"},
+          "label_is_inferred": {"type": "boolean"},
+          "bounds": {"$ref": "#/$defs/rect"},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "match_score": {"type": "number", "minimum": 0, "maximum": 1},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "operation", "description", "target_element_id", "target_bounds", "requires_user_approval"],
+        "properties": {
+          "step": {"type": "integer", "minimum": 1},
+          "operation": {"enum": ["focus_input", "select_control", "inspect_element"]},
+          "description": {"type": "string"},
+          "target_element_id": {"type": "string"},
+          "target_bounds": {"$ref": "#/$defs/rect"},
+          "requires_user_approval": {"const": true}
+        },
+        "additionalProperties": false
+      }
+    },
+    "blockers": {"type": "array", "items": {"type": "string"}},
+    "approval": {
+      "type": "object",
+      "required": ["required", "granted", "execution_performed"],
+      "properties": {
+        "required": {"const": true},
+        "granted": {"const": false},
+        "execution_performed": {"const": false}
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": ["targets_must_exist_in_screen_model", "coordinates_are_copied_from_screen_model", "automatic_actions_permitted"],
+      "properties": {
+        "targets_must_exist_in_screen_model": {"const": true},
+        "coordinates_are_copied_from_screen_model": {"const": true},
+        "automatic_actions_permitted": {"const": false}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "width": {"type": "integer", "minimum": 0},
+        "height": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
