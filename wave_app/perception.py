@@ -206,21 +206,15 @@ class PerceptionEngine:
                 except Exception:
                     snapshot.active_window = "Unknown window"
 
-            # Inspect the foreground window first, then other top-level windows.
-            # This makes the active application useful even if the desktop has
-            # many background windows, while retaining cross-application coverage.
-            windows = desktop.windows()
-            if active is not None:
-                active_handle = getattr(getattr(active, "element_info", None), "handle", None)
-                ordered_windows = []
-                if active_handle is not None:
-                    ordered_windows.append(active)
-                ordered_windows.extend(
-                    window for window in windows
-                    if getattr(getattr(window, "element_info", None), "handle", None) != active_handle
+            # The screenshot is a view of the desktop, but UI Automation
+            # targets must belong to the foreground window. Scanning background
+            # windows creates false duplicates (for example, Sign in controls
+            # from another browser window that is not currently on screen).
+            ordered_windows = [active] if active is not None else []
+            if active is None:
+                logger.warning(
+                    "Windows UI Automation skipped: no foreground window handle was available"
                 )
-            else:
-                ordered_windows = windows
 
             added = 0
             for window in ordered_windows:
