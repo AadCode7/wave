@@ -1,7 +1,34 @@
 import unittest
-from unittest.mock import Mock
+import time
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from wave_app.perception import _get_active_window
+
+
+class CaptureTimestampTests(unittest.TestCase):
+    def test_capture_timestamp_is_taken_before_screen_capture_finishes(self):
+        import numpy as np
+
+        from wave_app.perception import PerceptionEngine
+
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
+        capture_started = {}
+
+        def slow_capture():
+            capture_started["at"] = datetime.now(timezone.utc)
+            time.sleep(0.02)
+            return np.zeros((20, 30, 3), dtype=np.uint8), 30, 20
+
+        engine.capture = slow_capture
+        with patch.object(engine, "_change_percent", return_value=0.0), \
+             patch.object(engine, "_windows_ui"), \
+             patch.object(engine, "_ocr"):
+            snapshot, _ = engine.scan_once()
+
+        captured_at = datetime.fromisoformat(snapshot.captured_at)
+        self.assertLessEqual(captured_at, capture_started["at"])
 
 
 class ForegroundWindowTests(unittest.TestCase):
