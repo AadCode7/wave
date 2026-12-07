@@ -180,12 +180,24 @@ class ScreenTransitionManager:
         action = self.actions[self.current_index]
         operation = action.get("operation", "select_control")
         if operation in {"press_key", "scroll"}:
-            captured_at = (screen_model.get("capture") or {}).get("captured_at")
+            capture = screen_model.get("capture") or {}
+            captured_at = capture.get("captured_at")
+            active_window = str(capture.get("active_window") or "Unknown")
             self.current_plan = {
                 "schema": {"name": "wave.task_plan", "version": "1.2"},
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "screen_capture": {
+                    "captured_at": captured_at,
+                    "active_window": active_window,
+                },
                 "instruction": self.instruction,
                 "goal": self.goal_summary,
                 "status": "ready_for_approval",
+                "context": {
+                    "screen_kind": (screen_model.get("interpretation") or {}).get("screen_kind", "unknown"),
+                    "active_window": active_window,
+                    "screen_model_version": screen_model.get("schema", {}).get("version"),
+                },
                 "workflow_scope": "current_screen_only",
                 "requested_action_count": len(self.actions),
                 "planned_action_count": 1,
@@ -208,7 +220,16 @@ class ScreenTransitionManager:
                     "expected_outcome": action.get("expected_outcome", ""),
                 }],
                 "blockers": [],
+                "continuation_policy": (
+                    "This keyboard or scroll action applies to the current foreground application. "
+                    "Capture a fresh Screen Model before planning the next action."
+                ),
                 "approval": {"required": True, "granted": False, "execution_performed": False},
+                "policy": {
+                    "targets_must_exist_in_screen_model": False,
+                    "coordinates_are_copied_from_screen_model": False,
+                    "automatic_actions_permitted": False,
+                },
             }
         else:
             self.current_plan = build_task_plan(
