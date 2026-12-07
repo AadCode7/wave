@@ -41,7 +41,7 @@ class AppConfig:
     tesseract_cmd: str = ""
     log_level: str = "INFO"
     log_file: str = "logs/wave.log"
-    max_ocr_items: int = 80
+    max_ocr_items: int = 160
     change_threshold: float = 3.0
 
     @classmethod
@@ -65,7 +65,7 @@ class AppConfig:
             tesseract_cmd=_normalize_tesseract_path(os.getenv("TESSERACT_CMD")),
             log_level=os.getenv("WAVE_LOG_LEVEL", "INFO").upper(),
             log_file=os.getenv("WAVE_LOG_FILE", "logs/wave.log"),
-            max_ocr_items=max(10, int(os.getenv("WAVE_MAX_OCR_ITEMS", "80"))),
+            max_ocr_items=max(20, int(os.getenv("WAVE_MAX_OCR_ITEMS", "160")) ),
             change_threshold=max(0.5, float(os.getenv("WAVE_CHANGE_THRESHOLD", "3.0"))),
         )
 
