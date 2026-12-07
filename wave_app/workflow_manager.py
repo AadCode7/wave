@@ -129,6 +129,44 @@ class ScreenTransitionManager:
         else:
             self.status = "blocked"
 
+    def select_candidate(self, candidate_index: int) -> dict[str, Any]:
+        """Resolve an ambiguous target using the user's explicit candidate choice."""
+        if self.status != "blocked" or not self.current_plan:
+            raise RuntimeError("There is no ambiguous target awaiting selection.")
+        candidates = self.current_plan.get("target_candidates") or []
+        if type(candidate_index) is not int or not 0 <= candidate_index < len(candidates):
+            raise ValueError("The selected target candidate is no longer available.")
+        candidate = candidates[candidate_index]
+        action = self.actions[self.current_index]
+        operation = (
+            "click_text"
+            if action["operation"] == "select_control"
+            and candidate.get("role") in {"text", "ui_control"}
+            else action["operation"]
+        )
+        step_number = self.current_index + 1
+        self.current_plan["steps"] = [{
+            "step": step_number,
+            "action_verb": action["verb"],
+            "operation": operation,
+            "description": (
+                f"User selected visible target: {candidate['label']}. "
+                "WAVE will request explicit approval before clicking."
+            ),
+            "target_element_id": candidate["element_id"],
+            "target_label": candidate["label"],
+            "target_bounds": dict(candidate["bounds"]),
+            "evidence_ids": list(candidate.get("evidence_ids") or []),
+            "depends_on": [step_number - 1] if step_number > 1 else [],
+            "requires_user_approval": True,
+        }]
+        self.current_plan["status"] = "ready_for_approval"
+        self.current_plan["planned_action_count"] = 1
+        self.current_plan["selected_candidate_by_user"] = True
+        self.status = "awaiting_user_action"
+        self.blockers = []
+        return self.to_dict()
+
     def confirm_step_completed(self) -> dict[str, Any]:
         if self.status != "awaiting_user_action" or not self.current_plan:
             raise RuntimeError("There is no proposed workflow step awaiting completion.")
