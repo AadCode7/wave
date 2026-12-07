@@ -69,6 +69,8 @@ class TaskPlannerTests(unittest.TestCase):
         )
         self.assertEqual(plan["status"], "ready_for_approval")
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0000")
+        self.assertEqual(plan["steps"][0]["operation"], "type_text")
+        self.assertEqual(plan["steps"][0]["text_value"], "aadit@example.com")
         self.assertNotIn("aadit", str(plan["target_candidates"]))
 
     def test_missing_second_target_keeps_only_grounded_prefix_and_blocks(self):
