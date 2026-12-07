@@ -215,3 +215,22 @@
 - Clicking a text region does not prove that it is interactive. The click may have no effect if the text is not a link or control.
 - OCR can misread text. The approval step remains important, especially for low-confidence detections.
 - If the intended text is not detected at all, WAVE cannot safely invent its coordinates.
+
+
+## 2026-12-07 - Fresh instruction capture handoff and automatic target retries
+
+### Problems addressed
+- The background scanner continued running while the Ctrl+I instruction dialog was open. A scan could therefore record the dialog text and dialog window as the active screen.
+- The workflow planner used the most recently stored snapshot immediately after the dialog closed, even if that snapshot had been captured while the dialog was open.
+- Intermittent OCR/UI Automation misses required the user to manually press Scan again and retry.
+
+### Changes
+- Workflow instructions are now held pending until a capture starts after the instruction dialog has closed.
+- Captures timestamp their start before screen acquisition, rather than after it, so an in-flight scan from the dialog cannot pass the freshness check.
+- The workflow planner starts from that post-dialog capture, not from the previously cached snapshot.
+- If a requested target is absent, WAVE automatically requests up to two subsequent fresh captures and replans. If the target remains missing, the existing retry/cancel prompt is shown.
+- Automatic retries reset when the workflow advances to a new action.
+- Added tests for capture timestamp ordering, rejecting pre-dialog captures, successful automatic target recovery, and the retry limit.
+
+### Validation
+- Pending GitHub Actions result.
