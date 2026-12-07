@@ -138,9 +138,12 @@ def _score_candidate(target_tokens: set[str], label: str, inferred: bool) -> flo
 
 
 def _same_physical_control(left: dict[str, Any], right: dict[str, Any]) -> bool:
-    """Detect duplicate UIA records for the same labelled control, not nearby peers."""
-    if left["role"] != right["role"]:
-        return False
+    """Detect duplicate detector records for one exact-labelled physical target.
+
+    OCR text and UI Automation controls can describe the same visible button
+    using different semantic roles. Role equality is therefore not required;
+    exact normalized labels plus near-identical hitbox geometry are required.
+    """
     if _normalised_label(left["label"]) != _normalised_label(right["label"]):
         return False
 
@@ -194,9 +197,17 @@ def _collapse_duplicate_candidates(
     representatives = []
     for group in groups:
         # Prefer the tightest hitbox, then higher detector confidence, then stable ID.
+        role_priority = {
+            "interactive_control": 0,
+            "input": 0,
+            "ui_control": 1,
+            "text": 2,
+        }
         representative = min(
             group,
             key=lambda item: (
+                role_priority.get(item["role"], 3),
+                0 if item.get("actionable") else 1,
                 item["bounds"]["width"] * item["bounds"]["height"],
                 -item["confidence"],
                 item["element_id"],
@@ -252,6 +263,7 @@ def _match_action(
             "label_is_inferred": inferred,
             "bounds": {key: bounds[key] for key in ("x", "y", "width", "height")},
             "confidence": round(float(element.get("confidence", 0.0)), 3),
+            "actionable": bool(element.get("actionable")),
             "match_score": score,
             "evidence_ids": [
                 str(evidence["id"])
@@ -261,6 +273,17 @@ def _match_action(
         })
 
     candidates = _collapse_duplicate_candidates(candidates)
+
+    # If the requested words exactly identify a visible label after removing
+    # generic UI descriptors, do not let broader labels such as
+    # "Sign In using Google" compete with the exact "Sign In" target.
+    exact_candidates = [
+        item for item in candidates
+        if _match_tokens(item["label"]) == target_tokens
+    ]
+    if exact_candidates:
+        candidates = exact_candidates
+
     candidates.sort(key=lambda item: (item["match_score"], item["confidence"]), reverse=True)
     candidates = candidates[:10]
     if not candidates:
