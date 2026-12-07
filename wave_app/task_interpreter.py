@@ -32,6 +32,8 @@ def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
     actions = []
     for item in _parse_actions(instruction):
         operation = item.get("operation", "select_control")
+        if operation == "inspect_element":
+            continue
         if operation == "focus_input":
             operation = "type_text" if item.get("text_value") else "focus_input"
         if operation == "select_control":
@@ -68,6 +70,8 @@ def _normalise_actions(
         raise ValueError("The task interpreter did not return an action list.")
     if not raw_actions and not goal_complete:
         raise ValueError("The task interpreter returned no actions without confirming completion.")
+    if goal_complete and raw_actions:
+        raise ValueError("A goal-complete response must not also contain remaining actions.")
     if len(raw_actions) > _MAX_ACTIONS:
         raise ValueError(f"The task interpreter returned more than {_MAX_ACTIONS} actions.")
 
