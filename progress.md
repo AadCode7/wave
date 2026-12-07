@@ -52,3 +52,21 @@
 
 ### Verification
 - CI must pass before this implementation is considered validated on Windows.
+
+
+## 2026-12-07 - Screen interpretation refinement (schema 1.1)
+
+### Implemented
+- Added a concise interpretation object with screen kind, short description, primary actionable controls, visible text and uncertainty notes.
+- Improved control-role classification for checkboxes, radio buttons, toggle buttons, split buttons, list/tree items, sliders and other actionable UIA types.
+- Distinguished observed clickability from inferred actionability so editable fields and selection controls can be surfaced without pretending UIA marked them clickable.
+- Made OCR/UIA duplicate consolidation independent of the order observations arrive in.
+- Tightened label-to-input spatial matching; distant text is no longer attached just because it is the nearest candidate.
+- Reduced the default text briefing to the screen description, key controls, a short text sample and caveats. The complete evidence remains available in the full JSON model.
+- Bumped the model contract to version 1.1 and updated its JSON Schema.
+- Expanded unit tests for role mapping, concise interpretation, duplicate consolidation and conservative relationships.
+
+### Design boundary
+- Screen classification is heuristic and intentionally coarse.
+- The concise interpretation is a projection of local evidence, not an LLM-generated understanding.
+- No action execution has been added.

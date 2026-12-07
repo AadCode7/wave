@@ -1,8 +1,4 @@
-"""Deterministic conversion of raw screen observations into a stable semantic model.
-
-The raw ScreenSnapshot remains the source of truth. This module adds normalized
-objects and cautious spatial relationships without calling an external model.
-"""
+"""Build a concise, evidence-preserving semantic model from screen observations."""
 from __future__ import annotations
 
 import re
@@ -10,11 +6,20 @@ from collections import Counter
 from typing import Any
 
 SCHEMA_NAME = "wave.screen_model"
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
+
+_ACTION_TYPES = {
+    "button", "hyperlink", "tabitem", "menuitem", "checkbox",
+    "radiobutton", "togglebutton", "splitbutton", "listitem",
+    "treeitem", "slider", "spinner", "scrollbar",
+}
+_INPUT_TYPES = {"edit", "combobox", "document"}
+_TEXT_TYPES = {"text", "textblock", "label", "static"}
+_CONTAINER_TYPES = {"window", "pane", "group", "tab", "toolbar", "menu", "list", "tree", "table"}
 
 
 def _normalise_text(value: str) -> str:
-    return re.sub(r"\s+", " ", (value or "").casefold()).strip()
+    return re.sub(r"\\s+", " ", (value or "").casefold()).strip()
 
 
 def _bounds(element) -> dict[str, int]:
@@ -30,32 +35,117 @@ def _contains(bounds: dict[str, int], x: float, y: float, padding: int = 0) -> b
 
 
 def _role(element) -> str:
-    kind = (element.element_type or "").casefold()
-    if element.clickable:
+    kind = (element.element_type or "").casefold().replace(" ", "")
+    if element.clickable or kind in _ACTION_TYPES:
         return "interactive_control"
-    if kind in {"edit", "document", "combobox", "list", "listitem", "treeitem"}:
-        return "input" if kind in {"edit", "combobox"} else "control"
-    if kind in {"button", "hyperlink", "tabitem", "menuitem"}:
-        return "interactive_control"
-    if kind in {"text", "textblock", "label", "static"}:
+    if kind in _INPUT_TYPES:
+        return "input"
+    if kind in _TEXT_TYPES:
         return "text"
+    if kind in _CONTAINER_TYPES:
+        return "container"
     return "ui_control" if element.source == "uia" else "text"
 
 
+def _element_evidence(item) -> dict[str, Any]:
+    return {
+        "id": item.element_id,
+        "source": item.source,
+        "text": item.text,
+        "confidence": round(max(0.0, min(1.0, float(item.confidence))), 3),
+    }
+
+
+def _screen_interpretation(capture: dict[str, Any], summary: dict[str, Any],
+                           elements: list[dict[str, Any]], warnings: list[str]) -> dict[str, Any]:
+    if summary["input_count"]:
+        screen_kind = "form"
+        description = (
+            f"{capture['active_window']} appears to contain a form with "
+            f"{summary['input_count']} input field(s)"
+        )
+    elif summary["interactive_count"]:
+        screen_kind = "interactive_application"
+        description = (
+            f"{capture['active_window']} contains "
+            f"{summary['interactive_count']} actionable control(s)"
+        )
+    elif summary["text_count"]:
+        screen_kind = "text_content"
+        description = f"{capture['active_window']} mainly contains visible text"
+    else:
+        screen_kind = "unknown"
+        description = f"Visible content in {capture['active_window']} could not be classified"
+
+    primary = []
+    for element in elements:
+        if not element["actionable"]:
+            continue
+        primary.append({
+            "id": element["id"],
+            "role": element["role"],
+            "label": element["text"][:100],
+            "bounds": element["bounds"],
+            "confidence": element["confidence"],
+        })
+        if len(primary) >= 12:
+            break
+
+    visible_text = []
+    seen_text = set()
+    for element in elements:
+        if element["role"] != "text" or not element["text"].strip():
+            continue
+        key = _normalise_text(element["text"])
+        if not key or key in seen_text:
+            continue
+        seen_text.add(key)
+        visible_text.append(element["text"][:100])
+        if len(visible_text) >= 10:
+            break
+
+    uncertainties = list(warnings[:5])
+    inferred_count = summary["inferred_relationship_count"]
+    if inferred_count:
+        uncertainties.append(
+            f"{inferred_count} label relationship(s) are spatial guesses, not verified associations"
+        )
+    if not summary["sources"].get("uia"):
+        uncertainties.append("UI Automation supplied no controls; interpretation relies on OCR")
+    if not summary["sources"].get("ocr"):
+        uncertainties.append("OCR supplied no text regions")
+
+    return {
+        "screen_kind": screen_kind,
+        "description": description,
+        "primary_elements": primary,
+        "visible_text": visible_text,
+        "uncertainties": uncertainties,
+    }
+
+
 def build_screen_model(snapshot) -> dict[str, Any]:
-    """Build a versioned, JSON-serializable model while preserving raw evidence."""
+    """Normalize observations without deleting or overstating the original evidence."""
     raw_elements = list(snapshot.elements)
     canonical: list[dict[str, Any]] = []
     uia_by_text: dict[str, list[dict[str, Any]]] = {}
 
-    # UIA usually provides richer control bounds; retain OCR as supporting
-    # evidence when the same text is located inside that control.
-    for item in raw_elements:
+    # Process UIA first so an OCR match can enrich, rather than replace, a control.
+    ordered = sorted(
+        enumerate(raw_elements),
+        key=lambda pair: (0 if pair[1].source == "uia" else 1 if pair[1].source == "ocr" else 2, pair[0]),
+    )
+
+    width = max(1, int(snapshot.screen_width))
+    height = max(1, int(snapshot.screen_height))
+
+    for _, item in ordered:
         box = _bounds(item)
         norm_text = _normalise_text(item.text)
         center_x = box["x"] + box["width"] / 2
         center_y = box["y"] + box["height"] / 2
         duplicate = None
+
         if item.source == "ocr" and norm_text:
             for candidate in uia_by_text.get(norm_text, []):
                 if _contains(candidate["bounds"], center_x, center_y, padding=3):
@@ -63,21 +153,18 @@ def build_screen_model(snapshot) -> dict[str, Any]:
                     break
 
         if duplicate is not None:
-            duplicate["evidence"].append({
-                "id": item.element_id,
-                "source": item.source,
-                "text": item.text,
-                "confidence": round(float(item.confidence), 3),
-            })
+            duplicate["evidence"].append(_element_evidence(item))
             duplicate["sources"] = sorted(set(duplicate["sources"] + [item.source]))
-            duplicate["confidence"] = max(duplicate["confidence"], round(float(item.confidence), 3))
+            duplicate["confidence"] = max(
+                duplicate["confidence"], _element_evidence(item)["confidence"]
+            )
             continue
 
-        width = max(1, snapshot.screen_width)
-        height = max(1, snapshot.screen_height)
+        role = _role(item)
+        confidence = _element_evidence(item)["confidence"]
         obj = {
             "id": f"screen_{len(canonical):04d}",
-            "role": _role(item),
+            "role": role,
             "element_type": item.element_type,
             "text": item.text,
             "bounds": box,
@@ -88,23 +175,18 @@ def build_screen_model(snapshot) -> dict[str, Any]:
                 "width": round(box["width"] / width, 5),
                 "height": round(box["height"] / height, 5),
             },
-            "confidence": round(float(item.confidence), 3),
+            "confidence": confidence,
             "clickable": bool(item.clickable),
+            "actionable": role in {"interactive_control", "input"},
             "sources": [item.source],
-            "evidence": [{
-                "id": item.element_id,
-                "source": item.source,
-                "text": item.text,
-                "confidence": round(float(item.confidence), 3),
-            }],
+            "evidence": [_element_evidence(item)],
             "relationships": [],
         }
         canonical.append(obj)
         if item.source == "uia" and norm_text:
             uia_by_text.setdefault(norm_text, []).append(obj)
 
-    # A nearby OCR text region can be a label for an input. This is only a
-    # geometric candidate; it is explicitly marked as inferred, not observed.
+    # Associate nearby OCR text with an input only when geometry is reasonably close.
     inputs = [obj for obj in canonical if obj["role"] == "input"]
     labels = [obj for obj in canonical if obj["role"] == "text" and obj["text"].strip()]
     for control in inputs:
@@ -112,51 +194,64 @@ def build_screen_model(snapshot) -> dict[str, Any]:
         candidates = []
         for label in labels:
             lb = label["bounds"]
-            vertical_overlap = min(cb["y"] + cb["height"], lb["y"] + lb["height"]) - max(cb["y"], lb["y"])
+            vertical_overlap = min(
+                cb["y"] + cb["height"], lb["y"] + lb["height"]
+            ) - max(cb["y"], lb["y"])
             horizontal_gap = cb["x"] - (lb["x"] + lb["width"])
             above_gap = cb["y"] - (lb["y"] + lb["height"])
-            if horizontal_gap >= -12 and horizontal_gap <= 180 and vertical_overlap > 0:
-                distance = max(0, horizontal_gap) + abs((lb["y"] + lb["height"] / 2) - (cb["y"] + cb["height"] / 2))
+            if 0 <= horizontal_gap <= 120 and vertical_overlap > 0:
+                distance = horizontal_gap + abs(
+                    (lb["y"] + lb["height"] / 2) - (cb["y"] + cb["height"] / 2)
+                )
                 candidates.append((distance, label, "left_of"))
-            elif above_gap >= -8 and above_gap <= 70 and lb["x"] < cb["x"] + cb["width"] and lb["x"] + lb["width"] > cb["x"]:
-                distance = max(0, above_gap) + abs((lb["x"] + lb["width"] / 2) - (cb["x"] + cb["width"] / 2))
+            elif 0 <= above_gap <= 55 and lb["x"] < cb["x"] + cb["width"] and lb["x"] + lb["width"] > cb["x"]:
+                distance = above_gap + abs(
+                    (lb["x"] + lb["width"] / 2) - (cb["x"] + cb["width"] / 2)
+                )
                 candidates.append((distance, label, "above"))
+
         if candidates:
             distance, label, position = min(candidates, key=lambda value: value[0])
-            confidence = max(0.35, round(1.0 - distance / 300.0, 2))
-            control["relationships"].append({
-                "type": "candidate_label",
-                "target_id": label["id"],
-                "confidence": confidence,
-                "basis": "spatial_heuristic",
-                "position": position,
-                "status": "inferred",
-            })
+            confidence = round(max(0.0, 1.0 - distance / 180.0), 2)
+            if confidence >= 0.55:
+                control["relationships"].append({
+                    "type": "candidate_label",
+                    "target_id": label["id"],
+                    "confidence": confidence,
+                    "basis": "spatial_heuristic",
+                    "position": position,
+                    "status": "inferred",
+                })
 
     by_role = Counter(obj["role"] for obj in canonical)
     by_source = Counter(source for obj in canonical for source in obj["sources"])
     summary = {
         "raw_observation_count": len(raw_elements),
         "canonical_element_count": len(canonical),
-        "interactive_count": sum(1 for obj in canonical if obj["clickable"]),
+        "interactive_count": sum(1 for obj in canonical if obj["actionable"]),
         "text_count": sum(1 for obj in canonical if obj["role"] == "text"),
         "input_count": sum(1 for obj in canonical if obj["role"] == "input"),
+        "container_count": sum(1 for obj in canonical if obj["role"] == "container"),
         "roles": dict(sorted(by_role.items())),
         "sources": dict(sorted(by_source.items())),
         "inferred_relationship_count": sum(len(obj["relationships"]) for obj in canonical),
     }
+    capture = {
+        "captured_at": snapshot.captured_at,
+        "screen": {"width": snapshot.screen_width, "height": snapshot.screen_height},
+        "active_window": snapshot.active_window,
+        "changed_percent": round(float(snapshot.changed_percent), 2),
+    }
+    warnings = list(snapshot.notes)
+    interpretation = _screen_interpretation(capture, summary, canonical, warnings)
 
     return {
         "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
-        "capture": {
-            "captured_at": snapshot.captured_at,
-            "screen": {"width": snapshot.screen_width, "height": snapshot.screen_height},
-            "active_window": snapshot.active_window,
-            "changed_percent": round(float(snapshot.changed_percent), 2),
-        },
+        "capture": capture,
         "summary": summary,
+        "interpretation": interpretation,
         "elements": canonical,
-        "warnings": list(snapshot.notes),
+        "warnings": warnings,
         "interpretation_policy": {
             "observations_are_evidence": True,
             "relationships_are_inferences": True,
@@ -165,30 +260,45 @@ def build_screen_model(snapshot) -> dict[str, Any]:
     }
 
 
-def concise_model_summary(model: dict[str, Any], limit: int = 60) -> str:
-    """Human/LLM-friendly compact view; the full model remains available."""
+def concise_model_summary(model: dict[str, Any], max_primary: int = 8) -> str:
+    """Return a compact screen briefing for a person or downstream model."""
     capture = model["capture"]
     summary = model["summary"]
+    interpretation = model["interpretation"]
     lines = [
-        f"Active window: {capture['active_window']}",
-        f"Screen: {capture['screen']['width']}x{capture['screen']['height']}",
-        f"Elements: {summary['canonical_element_count']} canonical from {summary['raw_observation_count']} raw observations",
-        f"Interactive: {summary['interactive_count']}; text: {summary['text_count']}; inputs: {summary['input_count']}",
+        interpretation["description"] + ".",
+        f"Window: {capture['active_window']} | Screen: {capture['screen']['width']}x{capture['screen']['height']}",
+        (
+            f"Detected: {summary['canonical_element_count']} elements "
+            f"({summary['interactive_count']} actionable, {summary['input_count']} inputs, "
+            f"{summary['text_count']} text regions)"
+        ),
     ]
-    for element in model["elements"][:limit]:
-        box = element["bounds"]
-        lines.append(
-            f"[{element['id']}] {element['role']} ({element['element_type']}): "
-            f"{element['text'][:120]!r} at ({box['x']},{box['y']},{box['width']},{box['height']}); "
-            f"sources={','.join(element['sources'])}; confidence={element['confidence']:.2f}"
-        )
-        for relation in element["relationships"]:
+
+    primary = interpretation["primary_elements"][:max_primary]
+    if primary:
+        lines.append("Actionable elements:")
+        for item in primary:
+            box = item["bounds"]
+            label = item["label"] or "(unlabelled)"
             lines.append(
-                f"  inferred {relation['type']} -> {relation['target_id']} "
-                f"(confidence={relation['confidence']:.2f}, basis={relation['basis']})"
+                f"- {item['id']} {item['role']}: {label} "
+                f"at ({box['x']},{box['y']},{box['width']},{box['height']})"
             )
-    if len(model["elements"]) > limit:
-        lines.append(f"... {len(model['elements']) - limit} more elements omitted")
-    if model["warnings"]:
-        lines.append("Warnings: " + "; ".join(model["warnings"][:5]))
+
+    if interpretation["visible_text"]:
+        lines.append("Other visible text: " + " | ".join(interpretation["visible_text"][:6]))
+
+    inferred = []
+    for element in model["elements"]:
+        for relation in element["relationships"]:
+            inferred.append(
+                f"{element['id']} may be labelled by {relation['target_id']} "
+                f"(confidence {relation['confidence']:.2f})"
+            )
+    if inferred:
+        lines.append("Unverified spatial associations: " + "; ".join(inferred[:4]))
+
+    if interpretation["uncertainties"]:
+        lines.append("Caveats: " + "; ".join(interpretation["uncertainties"][:3]))
     return "\n".join(lines)

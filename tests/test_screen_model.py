@@ -13,55 +13,76 @@ class ScreenModelTests(unittest.TestCase):
         snapshot = ScreenSnapshot.create(1000, 800)
         snapshot.active_window = "Example"
         snapshot.add_element(ScreenElement(
-            element_id="uia_000", element_type="edit", text="Email",
+            element_id="uia_000", element_type="Edit", text="",
             bounds=(300, 200, 250, 32), confidence=1.0, source="uia",
         ))
         snapshot.add_element(ScreenElement(
             element_id="ocr_000", element_type="text", text="Email",
-            bounds=(310, 205, 45, 16), confidence=0.91, source="ocr",
-        ))
-        snapshot.add_element(ScreenElement(
-            element_id="ocr_001", element_type="text", text="Email address",
-            bounds=(180, 205, 100, 20), confidence=0.88, source="ocr",
+            bounds=(180, 205, 100, 20), confidence=0.91, source="ocr",
         ))
         snapshot.add_element(ScreenElement(
             element_id="uia_001", element_type="Button", text="Continue",
             bounds=(300, 260, 120, 36), confidence=1.0, source="uia", clickable=True,
+        ))
+        snapshot.add_element(ScreenElement(
+            element_id="uia_002", element_type="CheckBox", text="Remember me",
+            bounds=(300, 310, 140, 24), confidence=1.0, source="uia",
         ))
         return snapshot
 
     def test_model_has_versioned_schema_and_capture_metadata(self):
         model = build_screen_model(self.make_snapshot())
         self.assertEqual(model["schema"]["name"], "wave.screen_model")
-        self.assertEqual(model["schema"]["version"], "1.0")
+        self.assertEqual(model["schema"]["version"], "1.1")
         self.assertEqual(model["capture"]["screen"], {"width": 1000, "height": 800})
 
     def test_duplicate_ocr_is_retained_as_evidence_not_duplicate_element(self):
-        model = build_screen_model(self.make_snapshot())
-        self.assertEqual(model["summary"]["raw_observation_count"], 4)
-        self.assertEqual(model["summary"]["canonical_element_count"], 3)
-        edit = next(item for item in model["elements"] if item["element_type"] == "edit")
-        self.assertEqual(edit["sources"], ["ocr", "uia"])
-        self.assertEqual({entry["id"] for entry in edit["evidence"]}, {"uia_000", "ocr_000"})
+        snapshot = self.make_snapshot()
+        snapshot.add_element(ScreenElement(
+            element_id="ocr_001", element_type="text", text="Continue",
+            bounds=(310, 268, 80, 16), confidence=0.91, source="ocr",
+        ))
+        model = build_screen_model(snapshot)
+        self.assertEqual(model["summary"]["raw_observation_count"], 5)
+        self.assertEqual(model["summary"]["canonical_element_count"], 4)
+        button = next(item for item in model["elements"] if item["text"] == "Continue")
+        self.assertEqual(button["sources"], ["ocr", "uia"])
+        self.assertEqual({entry["id"] for entry in button["evidence"]}, {"uia_001", "ocr_001"})
 
-    def test_input_label_relationship_is_explicitly_inferred(self):
+    def test_input_label_relationship_is_explicit_and_conservative(self):
         model = build_screen_model(self.make_snapshot())
-        edit = next(item for item in model["elements"] if item["element_type"] == "edit")
+        edit = next(item for item in model["elements"] if item["element_type"] == "Edit")
         self.assertEqual(len(edit["relationships"]), 1)
         relation = edit["relationships"][0]
         self.assertEqual(relation["status"], "inferred")
         self.assertEqual(relation["basis"], "spatial_heuristic")
+        self.assertGreaterEqual(relation["confidence"], 0.55)
+
+    def test_actionable_controls_include_checkbox_and_button(self):
+        model = build_screen_model(self.make_snapshot())
+        actionable = [item for item in model["elements"] if item["actionable"]]
+        self.assertEqual({item["text"] for item in actionable}, {"Continue", "Remember me"})
+        self.assertEqual(model["summary"]["interactive_count"], 2)
+
+    def test_interpretation_is_compact_and_classifies_form(self):
+        model = build_screen_model(self.make_snapshot())
+        interpretation = model["interpretation"]
+        self.assertEqual(interpretation["screen_kind"], "form")
+        self.assertIn("form", interpretation["description"])
+        self.assertEqual(len(interpretation["primary_elements"]), 3)
+        compact = concise_model_summary(model)
+        self.assertIn("Window: Example", compact)
+        self.assertIn("Continue", compact)
+        self.assertIn("Unverified spatial associations", compact)
+        self.assertLess(len(compact.splitlines()), 15)
 
     def test_text_normalization_collapses_whitespace_and_case(self):
         self.assertEqual(_normalise_text("  EMAIL    Address  "), "email address")
 
-    def test_normalized_coordinates_and_compact_summary(self):
+    def test_normalized_coordinates(self):
         model = build_screen_model(self.make_snapshot())
         button = next(item for item in model["elements"] if item["text"] == "Continue")
         self.assertEqual(button["normalized_bounds"]["x"], 0.3)
-        summary = concise_model_summary(model)
-        self.assertIn("Active window: Example", summary)
-        self.assertIn("Continue", summary)
 
 
 if __name__ == "__main__":
