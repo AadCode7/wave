@@ -142,6 +142,40 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertFalse(plan["steps"])
         self.assertEqual(len(plan["target_candidates"]), 2)
 
+    def test_explicit_click_can_target_high_confidence_ocr_text(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
+            "bounds": {"x": 420, "y": 650, "width": 118, "height": 22},
+            "confidence": 0.92, "actionable": False, "sources": ["ocr"],
+            "relationships": [],
+            "evidence": [{
+                "id": "ocr_001", "source": "ocr", "text": "Privacy policy",
+                "confidence": 0.92,
+            }],
+        })
+        plan = build_task_plan("click Privacy policy", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_ocr_0001")
+        self.assertEqual(plan["steps"][0]["operation"], "click_text")
+        self.assertIn("cannot be verified", plan["steps"][0]["description"])
+
+    def test_low_confidence_ocr_text_is_not_a_click_target(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
+            "bounds": {"x": 420, "y": 650, "width": 118, "height": 22},
+            "confidence": 0.54, "actionable": False, "sources": ["ocr"],
+            "relationships": [],
+            "evidence": [{
+                "id": "ocr_001", "source": "ocr", "text": "Privacy policy",
+                "confidence": 0.54,
+            }],
+        })
+        plan = build_task_plan("click Privacy policy", model)
+        self.assertEqual(plan["status"], "blocked")
+        self.assertFalse(plan["steps"])
+
     def test_ambiguous_targets_require_clarification(self):
         model = self.make_model()
         model["elements"].append({
