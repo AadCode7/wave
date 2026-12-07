@@ -63,7 +63,8 @@ python run.py
 | F8 | Pause / resume monitoring |
 | F9 | Request an immediate scan |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
-| Ctrl + Shift + Space | Ask a question about the screen (Groq required) |\n| Ctrl + Shift + P | Plan a task from the current screen (local, read-only) |
+| Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
+| Ctrl + Shift + P | Start a multi-screen workflow (local, read-only) |
 | Ctrl + Shift + Q | Quit |
 
 The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
