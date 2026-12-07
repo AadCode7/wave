@@ -203,6 +203,60 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["status"], "awaiting_user_action")
         self.assertEqual(state["current_plan"]["steps"][0]["operation"], "double_click")
 
+    def test_semantic_type_text_action_is_grounded_to_input_and_preserves_value(self):
+        manager = ScreenTransitionManager()
+        actions = [{
+            "verb": "type", "target_phrase": "Email", "operation": "type_text",
+            "required_role": "input", "text_value": "aadit@example.com",
+            "description": "Enter the user's email address",
+            "expected_outcome": "The email is visible in the field",
+        }]
+        state = manager.start(
+            "Fill in the email address", self.make_model(),
+            actions=actions, goal_summary="Complete the email form",
+            plan_source="groq_vision",
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "type_text")
+        self.assertEqual(step["target_label"], "Email")
+        self.assertEqual(step["text_value"], "aadit@example.com")
+        self.assertEqual(state["plan_source"], "groq_vision")
+
+    def test_semantic_key_action_does_not_require_a_fake_screen_target(self):
+        manager = ScreenTransitionManager()
+        actions = [{
+            "verb": "press", "target_phrase": "", "operation": "press_key",
+            "required_role": "any", "key": "CTRL+L",
+            "description": "Focus the browser address bar",
+        }]
+        state = manager.start(
+            "Navigate to a website", self.make_model(),
+            actions=actions, goal_summary="Open a website",
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "press_key")
+        self.assertEqual(step["key"], "CTRL+L")
+        self.assertEqual(step["target_element_id"], "")
+
+    def test_semantic_scroll_action_is_bounded_and_requires_approval(self):
+        manager = ScreenTransitionManager()
+        actions = [{
+            "verb": "scroll", "target_phrase": "", "operation": "scroll",
+            "required_role": "any", "direction": "down", "amount": 4,
+            "description": "Scroll down to the next section",
+        }]
+        state = manager.start(
+            "Find the next section", self.make_model(),
+            actions=actions, goal_summary="Find the next section",
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "scroll")
+        self.assertEqual(step["direction"], "down")
+        self.assertEqual(step["amount"], 4)
+
 
 if __name__ == "__main__":
     unittest.main()
