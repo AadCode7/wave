@@ -6,7 +6,6 @@ import json
 import logging
 import math
 import platform
-from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -44,6 +43,7 @@ class WaveOverlay(QWidget):
         self.paused = False
         self.status = "Starting"
         self.element_points: list[tuple[int, int, str, bool]] = []
+        self._last_frame = None
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -126,6 +126,7 @@ class WaveOverlay(QWidget):
 
     def _on_snapshot(self, snapshot: ScreenSnapshot, frame) -> None:
         self.snapshot = snapshot
+        self._last_frame = frame.copy()
         ordered = sorted(snapshot.elements, key=_element_priority)
         self.element_points = [
             (x + width // 2, y + height // 2, element.text[:34], element.clickable)
