@@ -154,6 +154,9 @@ def build_task_plan(
             if selected["label"] == "(unlabelled)":
                 status = "needs_clarification"
                 blockers.append("The best-matching control is unlabelled; confirm the intended target.")
+            elif selected["label_is_inferred"]:
+                status = "needs_clarification"
+                blockers.append("The target label is inferred from spatial proximity; visually confirm the target before a step can be proposed.")
             else:
                 status = "ready_for_approval"
                 operation = "focus_input" if action_type == "enter_text" else (
@@ -170,9 +173,6 @@ def build_task_plan(
                     "target_bounds": selected["bounds"],
                     "requires_user_approval": True,
                 })
-                if selected["label_is_inferred"]:
-                    blockers.append("The target label is inferred from spatial proximity and needs visual confirmation.")
-                    status = "needs_clarification"
 
     # Defensive grounding check: all references must exist in the supplied model.
     for step in steps:

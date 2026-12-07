@@ -82,10 +82,15 @@ class TaskPlannerTests(unittest.TestCase):
     def test_inferred_label_requires_clarification(self):
         model = self.make_model()
         model["elements"][0]["text"] = ""
-        model["elements"][0]["relationships"] = [{"target_id": "screen_0002", "status": "inferred"}]
-        plan = build_task_plan("type into Cancel", model)
+        model["elements"].append({
+            "id": "screen_0003", "role": "text", "text": "Email",
+            "bounds": {"x": 100, "y": 90, "width": 60, "height": 18},
+            "confidence": 0.9, "actionable": False, "relationships": [], "evidence": [],
+        })
+        model["elements"][0]["relationships"] = [{"target_id": "screen_0003", "status": "inferred"}]
+        plan = build_task_plan("type into Email", model)
         self.assertEqual(plan["status"], "needs_clarification")
-        self.assertTrue(plan["steps"][0]["requires_user_approval"])
+        self.assertFalse(plan["steps"])
         self.assertTrue(any("inferred" in item for item in plan["blockers"]))
 
     def test_empty_instruction_is_blocked(self):
