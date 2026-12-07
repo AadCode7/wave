@@ -50,17 +50,37 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     if len(matches) != 1:
         raise ActionExecutionError("The target is not uniquely present in the latest screen model.")
     target = matches[0]
-    if not target.get("actionable"):
-        raise ActionExecutionError("The target is not marked actionable in the latest screen model.")
-
     operation = step.get("operation")
-    expected_role = {"focus_input": "input", "select_control": "interactive_control"}.get(operation)
+    expected_role = {
+        "focus_input": "input",
+        "select_control": "interactive_control",
+        "click_text": "text",
+    }.get(operation)
     if expected_role is None:
         raise ActionExecutionError(
-            "This executor supports only focusing an input or selecting a visible control."
+            "This executor supports focusing an input, selecting a UI control, "
+            "or clicking explicitly named OCR-detected text."
         )
     if target.get("role") != expected_role:
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
+
+    if operation == "click_text":
+        ocr_evidence = [
+            item for item in target.get("evidence") or []
+            if item.get("source") == "ocr"
+            and " ".join(str(item.get("text") or "").split()).casefold()
+                == " ".join(str(target.get("text") or "").split()).casefold()
+        ]
+        if not ocr_evidence:
+            raise ActionExecutionError(
+                "Text clicks require direct OCR evidence for the exact visible text."
+            )
+        if max(float(item.get("confidence", 0.0)) for item in ocr_evidence) < 0.65:
+            raise ActionExecutionError(
+                "OCR confidence is too low for a text click. Scan again or use a clearer display."
+            )
+    elif not target.get("actionable"):
+        raise ActionExecutionError("The target is not marked actionable in the latest screen model.")
 
     relationships = target.get("relationships") or []
     if any(
@@ -168,5 +188,6 @@ def execute_approved_step(
         "screen_captured_at": (screen_model.get("capture") or {}).get("captured_at"),
         "executed_at": requested_at.isoformat(),
         "input_text_sent": False,
+        "clickability_verified": step["operation"] != "click_text",
         "batch_execution": False,
     }
