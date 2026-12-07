@@ -28,7 +28,7 @@ _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 # Keep "in" because it changes the meaning of labels such as "Sign in".
-_POSITION_PREFIX = re.compile(r"^(top|upper|bottom|lower|leftmost|left|rightmost|right)\\b\\s*", re.IGNORECASE)
+_POSITION_PREFIX = re.compile(r"^(top|upper|bottom|lower|leftmost|left|rightmost|right)\b\s*", re.IGNORECASE)
 _MATCH_IGNORED_WORDS = (_STOP_WORDS - {"in"}) | {
     "menu", "link", "tab", "button", "checkbox", "radio", "toggle",
     "item", "dropdown", "option", "control", "top", "upper", "bottom",
