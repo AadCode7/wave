@@ -57,7 +57,10 @@ class ScreenTransitionManager:
 
     def reset(self) -> None:
         self.instruction = ""
-        self.actions: list[dict[str, str]] = []
+        self.goal_summary = ""
+        self.plan_source = "local"
+        self.plan_warning = ""
+        self.actions: list[dict[str, Any]] = []
         self.current_index = 0
         self.completed_steps: list[dict[str, Any]] = []
         self.status = "idle"
@@ -74,7 +77,16 @@ class ScreenTransitionManager:
     def awaiting_fresh_scan(self) -> bool:
         return self.status == "awaiting_fresh_scan"
 
-    def start(self, instruction: str, screen_model: dict[str, Any]) -> dict[str, Any]:
+    def start(
+        self,
+        instruction: str,
+        screen_model: dict[str, Any],
+        *,
+        actions: list[dict[str, Any]] | None = None,
+        goal_summary: str = "",
+        plan_source: str = "local",
+        plan_warning: str = "",
+    ) -> dict[str, Any]:
         self.reset()
         self.instruction = " ".join((instruction or "").split())
         if not self.instruction:
@@ -82,7 +94,14 @@ class ScreenTransitionManager:
             self.blockers = ["A task instruction is required."]
             return self.to_dict()
 
-        self.actions = _parse_actions(self.instruction)
+        self.actions = list(actions) if actions else _parse_actions(self.instruction)
+        self.goal_summary = goal_summary or self.instruction
+        self.plan_source = plan_source
+        self.plan_warning = plan_warning
+        if not self.actions:
+            self.status = "blocked"
+            self.blockers = ["The task interpreter did not produce any actionable steps."]
+            return self.to_dict()
         self.current_index = 0
         self._plan_current(screen_model)
         self._arm_missing_target_retry(screen_model)
@@ -115,10 +134,15 @@ class ScreenTransitionManager:
         target = action["target_phrase"]
         if verb == "inspect":
             return target
-        if action.get("operation") == "double_click" and verb != "open folder":
-            verb = "double click"
-        if verb == "open folder":
-            return f"open folder {target}".strip()
+        operation = action.get("operation")
+        if operation == "double_click":
+            return f"double click {target}".strip()
+        if operation == "type_text":
+            return f"type into {target}".strip()
+        if operation == "focus_input":
+            return f"focus {target}".strip()
+        if operation == "click":
+            return f"click {target}".strip()
         return f"{verb} {target}".strip()
 
     def _plan_current(self, screen_model: dict[str, Any]) -> None:
@@ -129,10 +153,43 @@ class ScreenTransitionManager:
             return
 
         action = self.actions[self.current_index]
-        self.current_plan = build_task_plan(
-            self._action_instruction(action),
-            screen_model,
-        )
+        operation = action.get("operation", "select_control")
+        if operation in {"press_key", "scroll"}:
+            captured_at = (screen_model.get("capture") or {}).get("captured_at")
+            self.current_plan = {
+                "schema": {"name": "wave.task_plan", "version": "1.2"},
+                "instruction": self.instruction,
+                "goal": self.goal_summary,
+                "status": "ready_for_approval",
+                "workflow_scope": "replan_each_step_from_fresh_screen",
+                "requested_action_count": len(self.actions),
+                "planned_action_count": 1,
+                "target_candidates": [],
+                "steps": [{
+                    "step": self.current_index + 1,
+                    "action_verb": action.get("verb", operation),
+                    "operation": operation,
+                    "description": action.get("description", operation),
+                    "target_element_id": "",
+                    "target_label": "Current foreground application",
+                    "target_bounds": {"x": 0, "y": 0, "width": 0, "height": 0},
+                    "evidence_ids": [],
+                    "depends_on": [self.current_index] if self.current_index else [],
+                    "requires_user_approval": True,
+                    "key": action.get("key", ""),
+                    "direction": action.get("direction", ""),
+                    "amount": action.get("amount", 0),
+                    "text_value": action.get("text_value", action.get("value", "")),
+                    "expected_outcome": action.get("expected_outcome", ""),
+                }],
+                "blockers": [],
+                "approval": {"required": True, "granted": False, "execution_performed": False},
+            }
+        else:
+            self.current_plan = build_task_plan(
+                self._action_instruction(action),
+                screen_model,
+            )
         self.last_capture_at = (screen_model.get("capture") or {}).get("captured_at")
         self.last_fingerprint = _fingerprint(screen_model)
         self.blockers = list(self.current_plan.get("blockers") or [])
@@ -142,13 +199,22 @@ class ScreenTransitionManager:
             global_step = self.current_index + 1
             step["step"] = global_step
             step["depends_on"] = [global_step - 1] if global_step > 1 else []
-            step["action_verb"] = action["verb"]
+            step["action_verb"] = action.get("verb", operation)
             step["description"] = (
-                f"Proposed {action['verb']} target: {step['target_label']}. "
-                "WAVE will request explicit approval before any supported click."
+                action.get("description")
+                or f"Proposed {action.get('verb', operation)} target: {step['target_label']}."
             )
+            step["expected_outcome"] = action.get("expected_outcome", "")
+            step["text_value"] = action.get("text_value", action.get("value", ""))
+            step["key"] = action.get("key", "")
+            step["direction"] = action.get("direction", "")
+            step["amount"] = action.get("amount", 0)
+            if operation == "type_text":
+                step["operation"] = "type_text"
             self.current_plan["instruction"] = self.instruction
-            self.current_plan["goal"] = self.instruction
+            self.current_plan["goal"] = self.goal_summary
+            self.current_plan["plan_source"] = self.plan_source
+            self.current_plan["plan_warning"] = self.plan_warning
             self.current_plan["requested_action_count"] = len(self.actions)
             self.current_plan["planned_action_count"] = 1
             for candidate in self.current_plan.get("target_candidates", []):
@@ -305,6 +371,9 @@ class ScreenTransitionManager:
         return {
             "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
             "instruction": self.instruction,
+            "goal_summary": self.goal_summary,
+            "plan_source": self.plan_source,
+            "plan_warning": self.plan_warning,
             "status": self.status,
             "action_count": len(self.actions),
             "current_action_index": self.current_index,
@@ -322,7 +391,7 @@ class ScreenTransitionManager:
             "blockers": list(self.blockers),
             "execution_policy": {
                 "user_approval_required_for_each_action": True,
-                "wave_executes_single_approved_clicks": True,
+                "wave_executes_single_approved_action_per_approval": True,
                 "batch_execution_permitted": False,
                 "fresh_screen_required_between_steps": True,
             },
