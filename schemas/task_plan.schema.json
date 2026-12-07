@@ -2,16 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/AadCode7/wave/blob/main/schemas/task_plan.schema.json",
   "title": "WAVE Task Plan",
-  "description": "Read-only, evidence-grounded task proposal. It does not authorize or execute desktop actions.",
+  "description": "Read-only, ordered, evidence-grounded task proposal for controls visible in one Screen Model.",
   "type": "object",
-  "required": ["schema", "created_at", "screen_capture", "instruction", "goal", "status", "context", "target_candidates", "steps", "blockers", "approval", "policy"],
+  "required": ["schema", "created_at", "screen_capture", "instruction", "goal", "status", "context", "workflow_scope", "requested_action_count", "planned_action_count", "target_candidates", "steps", "blockers", "continuation_policy", "approval", "policy"],
   "properties": {
     "schema": {
       "type": "object",
       "required": ["name", "version"],
       "properties": {
         "name": {"const": "wave.task_plan"},
-        "version": {"const": "1.0"}
+        "version": {"const": "1.1"}
       },
       "additionalProperties": false
     },
@@ -38,12 +38,16 @@
       },
       "additionalProperties": false
     },
+    "workflow_scope": {"const": "current_screen_only"},
+    "requested_action_count": {"type": "integer", "minimum": 0},
+    "planned_action_count": {"type": "integer", "minimum": 0},
     "target_candidates": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["element_id", "role", "label", "label_is_inferred", "bounds", "confidence", "match_score", "evidence_ids"],
+        "required": ["action_index", "element_id", "role", "label", "label_is_inferred", "bounds", "confidence", "match_score", "evidence_ids"],
         "properties": {
+          "action_index": {"type": "integer", "minimum": 1},
           "element_id": {"type": "string"},
           "role": {"type": "string"},
           "label": {"type": "string"},
@@ -60,19 +64,24 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["step", "operation", "description", "target_element_id", "target_bounds", "requires_user_approval"],
+        "required": ["step", "action_verb", "operation", "description", "target_element_id", "target_label", "target_bounds", "evidence_ids", "depends_on", "requires_user_approval"],
         "properties": {
           "step": {"type": "integer", "minimum": 1},
+          "action_verb": {"type": "string"},
           "operation": {"enum": ["focus_input", "select_control", "inspect_element"]},
           "description": {"type": "string"},
           "target_element_id": {"type": "string"},
+          "target_label": {"type": "string"},
           "target_bounds": {"$ref": "#/$defs/rect"},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}},
+          "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 1}},
           "requires_user_approval": {"const": true}
         },
         "additionalProperties": false
       }
     },
     "blockers": {"type": "array", "items": {"type": "string"}},
+    "continuation_policy": {"type": "string"},
     "approval": {
       "type": "object",
       "required": ["required", "granted", "execution_performed"],

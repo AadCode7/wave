@@ -87,3 +87,21 @@
 - Planning is not execution. Approval is always required and never marked granted by the planner.
 - No mouse/keyboard executor, browser automation or application interaction has been added.
 - v1.0 proposes at most one target on the current screen; multi-screen task decomposition is not supported.
+
+
+## 2026-12-07 - Multi-step Task Planner (schema 1.1)
+
+### Implemented
+- Upgraded the read-only planner to parse ordered action phrases such as `type into Email and then click Continue`.
+- Matched each action against the correct role class (input versus interactive control).
+- Added step dependencies, per-action target candidates, copied evidence IDs and target labels.
+- Added requested-versus-planned action counts and a current-screen-only scope marker.
+- If an action is ambiguous, inferred or missing, planning stops at that point. Earlier grounded steps are retained as an incomplete prefix with an explicit blocker.
+- Requested input values are not copied into target labels or plan candidates.
+- Updated the task plan schema to version 1.1 and expanded regression coverage.
+- Updated the task-plan dialog and documentation.
+
+### Safety and scope
+- All steps still require explicit approval; no executor has been introduced.
+- The planner only references controls present in the supplied Screen Model.
+- It does not predict future screens. After a visible UI transition, capture a fresh model and replan.

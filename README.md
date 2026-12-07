@@ -89,9 +89,9 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 Press Ctrl+Shift+P or choose **Plan a task (read-only)** from the system tray. Enter an instruction such as `click Continue` or `type into Email`.
 
-The planner checks Screen Model v1.1 and capture freshness, classifies the broad operation, and matches instruction terms only against actionable elements already in the model. It returns candidate IDs, evidence IDs, confidence and bounds copied from the model. A plan is proposed only when one target is sufficiently distinct. Ties, missing targets, stale captures and inferred labels are surfaced as blockers or clarification cases.
+The planner checks Screen Model v1.1 and capture freshness, parses ordered action phrases (for example, `type into Email and then click Continue`), and matches each target only against actionable elements already in the current model. Each proposed step includes its target element ID, evidence IDs, bounds copied from the model, and dependencies on earlier steps. Ambiguous, inferred or missing targets stop planning at that point; already matched steps are retained as a clearly incomplete prefix.
 
-The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, decide what text should be entered, or perform any interaction. The JSON contract is `schemas/task_plan.schema.json`. Approval is always required and the current release has no action executor. v1.0 supports one target on the current screen, not multi-screen workflows.
+The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, decide what text should be entered, or perform any interaction. The JSON contract is `schemas/task_plan.schema.json`, version 1.1. Approval is always required and the current release has no action executor. Planning is limited to controls visible in one capture. If an action changes the visible UI, capture a fresh Screen Model and create a new plan; WAVE does not guess controls on future screens.
 
 ## Optional Groq vision
 

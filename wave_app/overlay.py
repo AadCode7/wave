@@ -206,10 +206,19 @@ class WaveOverlay(QWidget):
             ]
             if plan["steps"]:
                 for step in plan["steps"]:
-                    lines.append(
-                        f"Proposed step {step['step']}: {step['operation']} "
-                        f"{step['target_element_id']} at {step['target_bounds']}"
+                    dependency = (
+                        f" (depends on step {step['depends_on'][0]})"
+                        if step["depends_on"] else ""
                     )
+                    lines.append(
+                        f"Step {step['step']}: {step['action_verb']} "
+                        f"{step['target_label']} [{step['operation']}]"
+                        f"{dependency} at {step['target_bounds']}"
+                    )
+            lines.append(
+                f"Planned actions: {plan['planned_action_count']} / "
+                f"{plan['requested_action_count']} (current screen only)"
+            )
             if plan["blockers"]:
                 lines.append("Blockers / caveats:")
                 lines.extend(f"• {item}" for item in plan["blockers"])

@@ -49,6 +49,36 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["operation"], "focus_input")
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0000")
 
+    def test_multi_action_instruction_creates_ordered_dependent_steps(self):
+        model = self.make_model()
+        plan = build_task_plan("type into Email and then click Continue", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["requested_action_count"], 2)
+        self.assertEqual(plan["planned_action_count"], 2)
+        self.assertEqual([step["target_element_id"] for step in plan["steps"]], [
+            "screen_0000", "screen_0001"
+        ])
+        self.assertEqual(plan["steps"][0]["depends_on"], [])
+        self.assertEqual(plan["steps"][1]["depends_on"], [1])
+        self.assertEqual(plan["steps"][0]["operation"], "focus_input")
+        self.assertEqual(plan["steps"][1]["operation"], "select_control")
+
+    def test_multi_action_values_are_not_treated_as_target_labels(self):
+        plan = build_task_plan(
+            "fill Email with aadit@example.com and click Continue", self.make_model()
+        )
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0000")
+        self.assertNotIn("aadit", str(plan["target_candidates"]))
+
+    def test_missing_second_target_keeps_only_grounded_prefix_and_blocks(self):
+        model = self.make_model()
+        plan = build_task_plan("click Continue then click Submit", model)
+        self.assertEqual(plan["status"], "blocked")
+        self.assertEqual(len(plan["steps"]), 1)
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0001")
+        self.assertIn("Submit", plan["blockers"][0])
+
     def test_ambiguous_targets_require_clarification(self):
         model = self.make_model()
         model["elements"].append({
@@ -64,7 +94,7 @@ class TaskPlannerTests(unittest.TestCase):
         plan = build_task_plan("click Submit", self.make_model())
         self.assertEqual(plan["status"], "blocked")
         self.assertFalse(plan["steps"])
-        self.assertIn("No matching actionable element", plan["blockers"][0])
+        self.assertIn("Submit", plan["blockers"][0])
 
     def test_stale_model_is_rejected(self):
         old = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
@@ -87,7 +117,9 @@ class TaskPlannerTests(unittest.TestCase):
             "bounds": {"x": 100, "y": 90, "width": 60, "height": 18},
             "confidence": 0.9, "actionable": False, "relationships": [], "evidence": [],
         })
-        model["elements"][0]["relationships"] = [{"target_id": "screen_0003", "status": "inferred"}]
+        model["elements"][0]["relationships"] = [{
+            "type": "candidate_label", "target_id": "screen_0003", "status": "inferred"
+        }]
         plan = build_task_plan("type into Email", model)
         self.assertEqual(plan["status"], "needs_clarification")
         self.assertFalse(plan["steps"])
