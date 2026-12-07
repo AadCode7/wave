@@ -8,7 +8,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Desktop capture using MSS and local image-change measurement using OpenCV.
 - Optional OCR using Tesseract through pytesseract.
 - Optional Windows UI Automation through pywinauto, prioritising the foreground application.
-- Structured screen observations with element bounds and detection source.
+- Raw Screen Graph plus a versioned normalized Screen Model with canonical elements, source evidence, normalized coordinates, role summaries and explicitly marked spatial inferences.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
@@ -65,7 +65,7 @@ python run.py
 | Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
 | Ctrl + Shift + Q | Quit |
 
-The F10 audit writes `diagnostics/latest_capture.png` and `diagnostics/latest_screen_graph.json`, replacing the previous pair. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
+The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
 
 ## Understanding capture and recognition
 
@@ -73,9 +73,9 @@ There are three separate stages:
 
 1. **Capture:** MSS obtains a desktop image. Successful `SCAN #...` entries with dimensions and elapsed time confirm that the capture call returned an image.
 2. **Recognition:** Windows UI Automation and OCR turn the image/window into elements with text and bounding boxes. Look for `Windows UI Automation: N controls detected` and `OCR complete: N text regions detected`.
-3. **Visual verification:** Press F10. Open the saved PNG and JSON. The PNG should match the desktop (excluding the overlay where Windows capture exclusion works); the JSON should contain the active window, dimensions, detected text/control labels, sources and coordinates. Compare a few coordinates with visible buttons or text. A high element count alone does not prove accuracy.
+3. **Visual verification:** Press F10. Open the saved PNG and JSON. The PNG should match the desktop (excluding the overlay where Windows capture exclusion works). The raw graph contains extracted observations. The screen model adds canonical elements, evidence links, normalized coordinates, role counts and cautious label-to-input relationships marked as inferred. Compare a few coordinates with visible buttons or text. A high element count alone does not prove accuracy.
 
-The overlay whirlpool is a visual representation of traversal priority, not a separate sensor and not proof that a region has been semantically understood. The current ordering prioritises clickable UIA controls, then other UIA controls and OCR text. It is a prioritised visual sweep, not a learned estimate of actual user frequency.
+The normalized Screen Model is deterministic and local. It does not call an LLM. OCR/UIA evidence is retained, likely OCR/UIA duplicates are combined into one canonical element with both evidence records, and spatial label relationships are marked as inferred. The model schema is versioned (`wave.screen_model`, version `1.0`).\n\nThe overlay whirlpool is a visual representation of traversal priority, not a separate sensor and not proof that a region has been semantically understood. The current ordering prioritises clickable UIA controls, then other UIA controls and OCR text. It is a prioritised visual sweep, not a learned estimate of actual user frequency.
 
 ## Logging
 

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, 
 from wave_app.config import AppConfig
 from wave_app.groq_client import GroqInterpreter
 from wave_app.hotkeys import HotkeyBridge
-from wave_app.screen_graph import ScreenSnapshot
+from wave_app.screen_graph import ScreenSnapshot\nfrom wave_app.screen_model import build_screen_model
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ class WaveOverlay(QWidget):
             folder = Path("diagnostics")
             folder.mkdir(parents=True, exist_ok=True)
             frame_path = folder / "latest_capture.png"
-            graph_path = folder / "latest_screen_graph.json"
+            graph_path = folder / "latest_screen_graph.json"\n            model_path = folder / "latest_screen_model.json"
             # The frame is supplied with the most recent snapshot through _last_frame.
             if not hasattr(self, "_last_frame") or self._last_frame is None:
                 raise RuntimeError("The latest captured image is not available.")
@@ -161,10 +161,10 @@ class WaveOverlay(QWidget):
                 json.dumps(self.snapshot.to_dict(), indent=2, ensure_ascii=False),
                 encoding="utf-8",
             )
-            logger.info("Capture diagnostics saved: %s and %s", frame_path, graph_path)
+            logger.info("Capture diagnostics saved: %s, %s and %s", frame_path, graph_path, model_path)
             QMessageBox.information(
                 None, "Wave diagnostics saved",
-                "Saved the latest screen image and matching detected-element map to the diagnostics folder. "
+                "Saved the latest screen image, raw Screen Graph and normalized Screen Model to the diagnostics folder. "
                 "These files may contain private on-screen information; review them before sharing.",
             )
         except Exception as exc:

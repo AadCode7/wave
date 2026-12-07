@@ -29,3 +29,26 @@
 3. Press F10 and inspect both diagnostic files locally.
 4. Test File Explorer, Notepad, a browser and Settings; compare graph labels/coordinates with the visible interface.
 5. Send the Tesseract startup check, OCR counts, UIA counts and any misidentified elements before proceeding.
+
+
+## 2026-12-07 - Screen Model foundation
+
+### Implemented
+- Added a deterministic, local Screen Model layer with schema name `wave.screen_model` and version `1.0`.
+- Kept the original Screen Graph unchanged as the raw observation/evidence layer.
+- Canonicalized matching OCR text inside UIA control bounds, retaining both source records as evidence.
+- Added semantic role mapping, absolute and normalized coordinates, screen-level counts and warnings.
+- Added cautious candidate label-to-input relationships. Each relationship is marked as inferred, includes confidence and identifies its spatial heuristic basis.
+- F10 now writes `latest_screen_model.json` alongside the screenshot and raw graph.
+- Optional Groq screen Q&A receives the compact normalized model summary instead of the flat raw element listing.
+- Added unit tests for schema metadata, duplicate evidence, inferred relationships and normalized coordinates.
+
+### Design boundary
+- No LLM is required for normalization.
+- No raw observation is deleted.
+- A spatial relationship is not treated as ground truth.
+- No click or typing capability is introduced.
+- This is a first schema contract; schema changes should be versioned and tested before downstream consumers depend on it.
+
+### Verification
+- CI must pass before this implementation is considered validated on Windows.

@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 
 from wave_app.config import AppConfig
-from wave_app.screen_graph import ScreenSnapshot
+from wave_app.screen_graph import ScreenSnapshot\nfrom wave_app.screen_model import build_screen_model, concise_model_summary
 
 logger = logging.getLogger(__name__)
 

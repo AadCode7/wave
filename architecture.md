@@ -20,14 +20,14 @@ run.py
               └── ScreenSnapshot / ScreenElement
                          └── overlay update
 
-User question -> GroqInterpreter -> Groq vision API (optional)
+User question -> normalized Screen Model + screenshot -> GroqInterpreter -> Groq vision API (optional)
 ```
 
 ## Responsibilities
 
 - `config.py`: environment parsing and safe configuration summary. API keys are never logged.
 - `perception.py`: capture, local change detection, OCR and Windows UI inspection.
-- `screen_graph.py`: typed, serializable representation of observed controls/text and their bounds.
+- `screen_graph.py`: raw, typed and serializable OCR/UIA observations.\n- `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, role summaries and explicitly marked spatial inferences.
 - `overlay.py`: visual-only rendering, tray controls and question dialog.
 - `groq_client.py`: explicit, opt-in cloud interpretation.
 - `hotkeys.py`: global hotkey listener and Qt signal bridge.
