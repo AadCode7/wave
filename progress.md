@@ -194,3 +194,24 @@
 
 ### Validation
 - GitHub Actions must pass before the change is considered validated. The real browser sign-in scenario still needs a local Windows test.
+
+
+## 2026-12-07 - Flexible visible-text click targeting
+
+### Problem addressed
+- Instructions such as `click top 'Sign In' buttton` could fail because a misspelled generic descriptor was treated as part of the target label.
+- Click planning excluded ordinary visible text unless it was high-confidence OCR or marked actionable by UI Automation.
+- Multiple same-label occurrences were reported as ambiguous without a direct way for the user to choose one.
+
+### Changes
+- Generic UI descriptors are removed from target matching, including common near-miss spellings such as `buttton`.
+- Click matching now considers directly observed text nodes from OCR and UI Automation, including non-actionable UIA text nodes.
+- Removed the fixed OCR confidence cutoff for explicit text clicks. Direct evidence, valid bounds, fresh capture, foreground-window identity and explicit approval are still required.
+- When multiple matches remain, WAVE presents a list with each candidate's label, screen position, role and element ID. The user's selection becomes the proposed target.
+- The approval dialog remains mandatory; this change does not make clicks automatic.
+- Added regression coverage for misspelled descriptors, low-confidence OCR text, UIA text nodes and explicit selection among duplicate controls.
+
+### Limitations
+- Clicking a text region does not prove that it is interactive. The click may have no effect if the text is not a link or control.
+- OCR can misread text. The approval step remains important, especially for low-confidence detections.
+- If the intended text is not detected at all, WAVE cannot safely invent its coordinates.
