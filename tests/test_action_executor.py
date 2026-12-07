@@ -161,7 +161,8 @@ class ActionExecutorTests(unittest.TestCase):
         )
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (161, 198))
-        self.assertEqual(result["target_element_id"], "screen_0001")
+        self.assertEqual(result["target_element_id"], "screen_0002")
+        self.assertEqual(result["planned_target_element_id"], "screen_0001")
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_revalidation_does_not_choose_same_label_far_away(self, _platform):
