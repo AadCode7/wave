@@ -48,12 +48,15 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     elements = screen_model.get("elements") or []
     matches = [item for item in elements if str(item.get("id") or "") == target_id]
     operation = step.get("operation")
-    expected_role = {
-        "focus_input": "input",
-        "select_control": "interactive_control",
-        "click_text": "text",
+    expected_roles = {
+        "focus_input": {"input"},
+        "select_control": {"interactive_control"},
+        # A user-selected text hit can originate from OCR or a non-actionable
+        # UIA node. The click is still a coordinate click on directly observed
+        # text, not a claim that the text is a semantic hyperlink.
+        "click_text": {"text", "ui_control"},
     }.get(operation)
-    if expected_role is None:
+    if expected_roles is None:
         raise ActionExecutionError(
             "This executor supports focusing an input, selecting a UI control, "
             "or clicking explicitly named OCR-detected text."
@@ -96,7 +99,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     # observed label + role + original position if the ID moved or changed.
     target_needs_revalidation = (
         target is None
-        or target.get("role") != expected_role
+        or target.get("role") not in expected_roles
         or not label_matches(target)
         or (has_planned_bounds and position_distance(target) > max_distance)
     )
@@ -107,11 +110,11 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
             )
         revalidated = []
         for item in elements:
-            if item.get("role") != expected_role or not label_matches(item):
+            if item.get("role") not in expected_roles or not label_matches(item):
                 continue
             if operation == "click_text":
                 direct_evidence = any(
-                    entry.get("source") == "ocr"
+                    entry.get("source") in {"ocr", "uia"}
                     and " ".join(str(entry.get("text") or "").split()).casefold()
                         == proposed_label.casefold()
                     for entry in item.get("evidence") or []
@@ -135,7 +138,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
             )
         target = revalidated[0][1]
 
-    if target.get("role") != expected_role:
+    if target.get("role") not in expected_roles:
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
 
     if operation == "click_text":
@@ -145,13 +148,15 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
             and " ".join(str(item.get("text") or "").split()).casefold()
                 == " ".join(str(target.get("text") or "").split()).casefold()
         ]
-        if not ocr_evidence:
+        direct_text_evidence = [
+            item for item in target.get("evidence") or []
+            if item.get("source") in {"ocr", "uia"}
+            and " ".join(str(item.get("text") or "").split()).casefold()
+                == actual_label.casefold()
+        ]
+        if not direct_text_evidence:
             raise ActionExecutionError(
-                "Text clicks require direct OCR evidence for the exact visible text."
-            )
-        if max(float(item.get("confidence", 0.0)) for item in ocr_evidence) < 0.65:
-            raise ActionExecutionError(
-                "OCR confidence is too low for a text click. Scan again or use a clearer display."
+                "Text clicks require direct OCR or UI Automation evidence for the exact visible text."
             )
     elif not target.get("actionable"):
         raise ActionExecutionError("The target is not marked actionable in the latest screen model.")
@@ -177,7 +182,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # UIA may assign new evidence IDs when traversal order changes. In the
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
-        direct_sources = {"ocr"} if operation == "click_text" else {"uia"}
+        direct_sources = {"ocr", "uia"} if operation == "click_text" else {"uia"}
         direct_match = any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
