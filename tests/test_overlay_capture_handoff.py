@@ -22,7 +22,7 @@ class CaptureHandoffTests(unittest.TestCase):
         click_count, manual_count, summary = _workflow_completion_summary({
             "completed_steps": [{
                 "execution_by_wave": True,
-                "execution_result": {"executed": True},
+                "execution_result": {"executed": True, "mouse_click_count": 1},
             }]
         })
         self.assertEqual(click_count, 1)
