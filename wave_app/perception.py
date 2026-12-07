@@ -137,7 +137,9 @@ class PerceptionEngine:
                 output_type=pytesseract.Output.DICT,
                 config="--psm 11",
             )
-            found = 0
+            # Group OCR words into line-sized targets so multi-word browser labels
+            # can be matched and clicked as one visible text region.
+            lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
             for index, raw_text in enumerate(data["text"]):
                 text = " ".join(str(raw_text).split())
                 if not text:
@@ -149,16 +151,38 @@ class PerceptionEngine:
                 if confidence < 0.30:
                     continue
                 x, y = int(data["left"][index]), int(data["top"][index])
-                width, height = int(data["width"][index]), int(data["height"][index])
-                if width <= 0 or height <= 0:
+                word_width, word_height = int(data["width"][index]), int(data["height"][index])
+                if word_width <= 0 or word_height <= 0:
                     continue
+                line_key = (
+                    int(data.get("block_num", [0] * len(data["text"]))[index]),
+                    int(data.get("par_num", [0] * len(data["text"]))[index]),
+                    int(data.get("line_num", [index] * len(data["text"]))[index]),
+                )
+                lines.setdefault(line_key, []).append({
+                    "text": text, "confidence": confidence, "x": x, "y": y,
+                    "right": x + word_width, "bottom": y + word_height,
+                })
+
+            found = 0
+            ordered_lines = sorted(
+                lines.values(),
+                key=lambda words: (min(word["y"] for word in words), min(word["x"] for word in words)),
+            )
+            for words in ordered_lines:
+                words.sort(key=lambda word: word["x"])
+                line_text = " ".join(word["text"] for word in words).strip()
+                if not line_text:
+                    continue
+                x = min(word["x"] for word in words)
+                y = min(word["y"] for word in words)
+                right = max(word["right"] for word in words)
+                bottom = max(word["bottom"] for word in words)
+                confidence = sum(word["confidence"] for word in words) / len(words)
                 snapshot.add_element(ScreenElement(
-                    element_id=f"ocr_{found:03d}",
-                    element_type="text",
-                    text=text,
-                    bounds=(x, y, width, height),
-                    confidence=confidence,
-                    source="ocr",
+                    element_id=f"ocr_{found:03d}", element_type="text",
+                    text=line_text[:300], bounds=(x, y, right - x, bottom - y),
+                    confidence=confidence, source="ocr",
                 ))
                 found += 1
                 if found >= self.config.max_ocr_items:
