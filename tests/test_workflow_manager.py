@@ -180,12 +180,11 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         model = self.make_model()
         model["elements"].append({
             "id": "screen_dsp_folder", "role": "interactive_control",
-            " text": "DSP",
+            "text": "DSP",
             "bounds": {"x": 220, "y": 260, "width": 180, "height": 28},
             "confidence": 1.0, "actionable": True, "relationships": [],
             "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
         })
-        model["elements"][-1]["text"] = "DSP"
         state = manager.start("open folder DSP", model)
         self.assertEqual(state["status"], "awaiting_user_action")
         self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "DSP")
