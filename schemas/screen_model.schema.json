@@ -164,7 +164,8 @@
               "role",
               "label",
               "bounds",
-              "confidence"
+              "confidence",
+              "label_is_inferred"
             ],
             "properties": {
               "id": {
@@ -183,6 +184,9 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "label_is_inferred": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
