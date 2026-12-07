@@ -48,9 +48,18 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
         for item in executed
         if (item.get("execution_result") or {}).get("executed") is True
     )
+    non_click_actions = [
+        item for item in executed
+        if (item.get("execution_result") or {}).get("executed") is True
+        and not (item.get("execution_result") or {}).get("mouse_click_count")
+    ]
     summary = (
         f"WAVE sent {click_count} approved mouse click(s)."
-        if click_count else "WAVE did not send any mouse clicks."
+        if click_count else (
+            f"WAVE executed {len(non_click_actions)} approved typing, key or scroll action(s) "
+            "without sending mouse clicks."
+            if non_click_actions else "WAVE did not send any mouse clicks or other input."
+        )
     )
     if manual:
         summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
@@ -228,8 +237,8 @@ class WaveOverlay(QWidget):
                     logger.exception("Could not request a fresh revalidation scan")
                 QMessageBox.warning(
                     None, "WAVE did not execute the action",
-                    f"{exc}\n\nNo desktop input was sent and the step was not recorded as completed. "
-                    "WAVE will request a fresh scan before retrying.",
+                    f"{exc}\n\nWAVE could not record this action as completed. "
+                    "Inspect the application before retrying because a partial input may have reached it.",
                 )
             self.update()
             return
@@ -478,7 +487,8 @@ class WaveOverlay(QWidget):
             f"Action: {step.get('description') or step['action_verb']}\n"
             f"Operation: {operation}\n"
             f"Target: {step.get('target_label', 'Current foreground application')}\n"
-            f"Bounds: {step.get('target_bounds', {})}\n\n"
+            f"Bounds: {step.get('target_bounds', {})}\n"
+            f"Expected outcome: {step.get('expected_outcome') or 'Review the resulting screen'}\n\n"
             f"{execution_note}\n\n"
             "WAVE will wait for a fresh screen before planning the next action. "
             "Every action requires its own approval."
