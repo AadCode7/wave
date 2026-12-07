@@ -35,7 +35,7 @@ User question -> normalized Screen Model + screenshot -> GroqInterpreter -> Groq
 
 ## Threading
 
-Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. Groq requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
+Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. UI Automation enumerates only the current foreground window; background windows are excluded from click-target discovery to avoid duplicate labels from other applications or browser windows. Groq requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
 
 ## Safety boundary
 
@@ -52,7 +52,7 @@ Screen contents are untrusted input. Groq is opt-in and only invoked after a use
 
 ## Read-only Task Planner v1.1
 
-The planner parses an instruction into ordered action phrases, then matches each action against actionable elements in the current Screen Model v1.1. Explicit click requests can also target OCR text regions with confidence >= 0.65; those targets are flagged as not semantically verified clickable. Each step contains the operation, target element ID, target label, evidence IDs, copied bounds, and a dependency on the previous step. Candidate matches are retained for review. An unresolved or ambiguous action stops planning; any earlier grounded steps remain visible as an incomplete prefix. The output contract is `schemas/task_plan.schema.json`.
+The planner parses an instruction into ordered action phrases, then matches each action against actionable elements in the current Screen Model v1.1. Explicit click requests can also target OCR text regions with confidence >= 0.65; those targets are flagged as not semantically verified clickable. Each step contains the operation, target element ID, target label, evidence IDs, copied bounds, and a dependency on the previous step. Candidate matches are retained for review. An unresolved or ambiguous action stops planning; any earlier grounded steps remain visible as an incomplete prefix. Explicit positional qualifiers such as `top`, `bottom`, `left` and `right` can disambiguate otherwise equivalent labels using their observed bounding-box positions. The output contract is `schemas/task_plan.schema.json`.
 
 Planning is deterministic local Python with no network dependency. It cannot grant approval or execute actions. The GUI exposes the planner through Ctrl+I and the system tray; each plan is saved to `diagnostics/latest_task_plan.json`.
 
@@ -68,6 +68,6 @@ The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `
 
 ## Controlled Action Executor v1.0
 
-`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, a maximum five-second capture age, foreground application title, target identity, direct label evidence, role, evidence IDs, and screen bounds. The separate OCR-text path requires confidence >= 0.65 and does not claim the text is a hyperlink. Only then does it send one left mouse click through pynput.
+`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, a maximum five-second capture age, foreground application title, target role, direct label evidence, original screen position and screen bounds. UI Automation IDs and evidence IDs can be regenerated when traversal order changes; the executor therefore re-identifies a control using its exact observed label and proximity to its planned position. Label-only fallback is prohibited, and ambiguous revalidation fails closed. The separate OCR-text path requires confidence >= 0.65 and does not claim the text is a hyperlink. Only then does it send one left mouse click through pynput.
 
 The executor has no planner, language model, or workflow loop. It cannot type values, invoke keyboard shortcuts, scroll, submit forms, or perform multiple actions. The workflow manager records a successful result and waits for a capture newer than the execution confirmation time. Failed validation requests a fresh capture and replans the same action without marking it complete.
