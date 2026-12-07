@@ -32,12 +32,12 @@ class HotkeyBridge(QObject):
                 "<f9>": self.scan_now.emit,
                 "<f10>": self.save_diagnostics.emit,
                 "<ctrl>+<shift>+<space>": self.ask.emit,
-                "<ctrl>+<shift>+p": self.plan_task.emit,
+                "<ctrl>+i": self.plan_task.emit,
                 "<ctrl>+<shift>+q": self.quit_requested.emit,
             }
             self.listener = keyboard.GlobalHotKeys(hotkeys)
             self.listener.start()
-            logger.info("Global hotkeys registered (F8/F9/F10/Ctrl+Shift+Space/Ctrl+Shift+P/Ctrl+Shift+Q)")
+            logger.info("Global hotkeys registered (F8/F9/F10/Ctrl+Shift+Space/Ctrl+I/Ctrl+Shift+Q)")
         except Exception as exc:
             logger.warning("Global hotkeys unavailable: %s", exc)
 
