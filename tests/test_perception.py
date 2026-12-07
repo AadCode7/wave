@@ -38,5 +38,45 @@ class ForegroundWindowTests(unittest.TestCase):
         self.assertIsNone(result)
 
 
+class ForegroundOnlyAutomationTests(unittest.TestCase):
+    def test_only_foreground_window_is_enumerated_for_click_targets(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        rect = SimpleNamespace(left=100, top=120, right=220, bottom=156)
+        control = Mock()
+        control.window_text.return_value = "Sign In"
+        control.rectangle.return_value = rect
+        control.element_info.control_type = "Button"
+
+        foreground = Mock()
+        foreground.window_text.return_value = "Active Browser"
+        foreground.descendants.return_value = [control]
+
+        desktop = Mock()
+        desktop.windows.side_effect = AssertionError(
+            "Background windows must not be enumerated as click targets"
+        )
+
+        fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
+        config = SimpleNamespace(enable_windows_ui=True)
+        engine = PerceptionEngine(config)
+        snapshot = ScreenSnapshot.create(1000, 800)
+
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \
+             patch("wave_app.perception._get_active_window", return_value=foreground), \
+             patch.dict("sys.modules", {"pywinauto": fake_pywinauto}):
+            engine._windows_ui(snapshot)
+
+        self.assertEqual(snapshot.active_window, "Active Browser")
+        self.assertEqual(len(snapshot.elements), 1)
+        self.assertEqual(snapshot.elements[0].text, "Sign In")
+        self.assertTrue(snapshot.elements[0].clickable)
+        desktop.windows.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
