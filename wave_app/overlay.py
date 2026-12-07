@@ -223,7 +223,7 @@ class WaveOverlay(QWidget):
                 "Task plan generated: status=%s candidates=%d steps=%d",
                 plan["status"], len(plan["target_candidates"]), len(plan["steps"]),
             )
-            QMessageBox.information(None, "Wave task plan (read-only)", "\\n".join(lines))
+            QMessageBox.information(None, "Wave task plan (read-only)", "\n".join(lines))
         except Exception as exc:
             logger.exception("Could not generate task plan")
             QMessageBox.warning(None, "Wave task planner", f"Could not generate plan: {exc}")
