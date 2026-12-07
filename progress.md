@@ -316,4 +316,4 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - A successful input send does not prove that the application accepted it. The fresh screen is supplied to the next planning pass, but a dedicated outcome-verification classifier remains a future improvement.
 
 ### Verification
-- Windows CI is running for the current implementation. Do not treat the changes as verified until compilation and the complete unit suite pass.
+- GitHub Actions Run #157 passed on Windows: Python compilation succeeded and all 88 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47836899504
