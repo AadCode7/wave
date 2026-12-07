@@ -288,3 +288,32 @@
 - The first Windows Actions run compiled successfully and ran 68 tests; 67 passed. The only failure was a test assertion that assumed pynput's left-button value was the string `"left"`, while Windows correctly supplied its `Button.left` enum.
 - Updated the test to assert the click count independently of the platform-specific button representation. No production-code change was needed for this failure.
 - GitHub Actions Run #108 verified the corrected test commit successfully: all 68 unit tests passed.
+
+
+## 2026-12-07 - Goal-level task decomposition and adaptive desktop actions
+
+### Goal
+Move WAVE beyond phrase-to-click matching. The system should understand a user's desired outcome, propose a sequence of smaller actions, ground each action in current screen evidence, and revise the remaining plan when the interface changes.
+
+### Implemented
+- Added `wave_app/task_interpreter.py`: optional Groq vision task decomposition using the user's goal, a screenshot and a bounded Screen Model summary. It returns a validated semantic action outline, never coordinates or element IDs.
+- The initial plan is built in a background thread, reviewed as a numbered action outline, and persisted with its source and any fallback warning.
+- Added semantic operations: `click`, `double_click`, `type_text`, `press_key`, and `scroll`.
+- The executor supports exact user-supplied text entry into a directly observed input, a strict allowlist of navigation keys/chords, and scrolling capped at eight units. Each action has an independent approval dialog and fresh-capture/foreground-window checks.
+- Added an adaptive replan after every confirmed step when Groq is configured. The interpreter receives completed steps, the previous unfinished outline and the new screen, then returns only remaining actions or an explicit goal-complete result. The workflow manager replaces only unfinished actions and retains the completed prefix.
+- Added task-plan schema v1.2, action execution tests, semantic action normalization tests and workflow replan tests.
+- The local parser remains available without Groq, but it is intentionally limited to explicit commands and does not provide full natural-language task understanding.
+
+### Configuration
+- Set `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` to a vision-capable Groq model that supports JSON response formatting. Without these settings, WAVE uses the local fallback.
+- Screenshots are uploaded only for user-initiated task decomposition/replanning or screen Q&A, not ordinary background monitoring.
+- Typing actions preview the text in the approval dialog. Do not include passwords or secrets in task instructions.
+
+### Safety and current boundaries
+- The model proposes semantic actions only. It cannot supply coordinates, element IDs, arbitrary code, shell commands or unapproved key combinations.
+- The local planner binds only the current action to the latest Screen Model. Future targets are re-detected after each fresh capture.
+- Each action requires approval. There is no unattended batch execution, drag-and-drop, arbitrary scripts, form submission or direct deletion operation.
+- A successful input send does not prove that the application accepted it. The fresh screen is supplied to the next planning pass, but a dedicated outcome-verification classifier remains a future improvement.
+
+### Verification
+- Windows CI is running for the current implementation. Do not treat the changes as verified until compilation and the complete unit suite pass.
