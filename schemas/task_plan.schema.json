@@ -27,6 +27,8 @@
     },
     "instruction": {"type": "string"},
     "goal": {"type": "string"},
+    "plan_source": {"type": "string"},
+    "plan_warning": {"type": "string"},
     "status": {"enum": ["ready_for_approval", "needs_clarification", "blocked"]},
     "context": {
       "type": "object",
