@@ -102,8 +102,8 @@
       "type": "object",
       "required": ["targets_must_exist_in_screen_model", "coordinates_are_copied_from_screen_model", "automatic_actions_permitted"],
       "properties": {
-        "targets_must_exist_in_screen_model": {"const": true},
-        "coordinates_are_copied_from_screen_model": {"const": true},
+        "targets_must_exist_in_screen_model": {"type": "boolean"},
+        "coordinates_are_copied_from_screen_model": {"type": "boolean"},
         "automatic_actions_permitted": {"const": false}
       },
       "additionalProperties": false
