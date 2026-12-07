@@ -181,7 +181,7 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["operation"], "click_text")
         self.assertIn("cannot be verified", plan["steps"][0]["description"])
 
-    def test_low_confidence_ocr_text_is_not_a_click_target(self):
+    def test_low_confidence_ocr_text_remains_a_directly_observed_click_target(self):
         model = self.make_model()
         model["elements"].append({
             "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
@@ -194,8 +194,20 @@ class TaskPlannerTests(unittest.TestCase):
             }],
         })
         plan = build_task_plan("click Privacy policy", model)
-        self.assertEqual(plan["status"], "blocked")
-        self.assertFalse(plan["steps"])
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "click_text")
+
+    def test_misspelled_button_descriptor_does_not_change_the_target(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "screen_0003", "role": "interactive_control", "text": "Sign In",
+            "bounds": {"x": 120, "y": 140, "width": 120, "height": 36},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign In", "confidence": 1.0}],
+        })
+        plan = build_task_plan("click top 'Sign In' buttton", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_label"], "Sign In")
 
     def test_ambiguous_targets_require_clarification(self):
         model = self.make_model()
