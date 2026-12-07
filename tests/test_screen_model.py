@@ -61,7 +61,7 @@ class ScreenModelTests(unittest.TestCase):
     def test_actionable_controls_include_checkbox_and_button(self):
         model = build_screen_model(self.make_snapshot())
         actionable = [item for item in model["elements"] if item["actionable"]]
-        self.assertEqual({item["text"] for item in actionable}, {"Continue", "Remember me"})
+        self.assertEqual({item["text"] for item in actionable if item["text"]}, {"Continue", "Remember me"})
         self.assertEqual(model["summary"]["interactive_count"], 2)
         self.assertEqual(model["summary"]["actionable_count"], 3)
 
@@ -71,6 +71,9 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(interpretation["screen_kind"], "form")
         self.assertIn("form", interpretation["description"])
         self.assertEqual(len(interpretation["primary_elements"]), 3)
+        inferred_input = next(item for item in interpretation["primary_elements"] if item["role"] == "input")
+        self.assertEqual(inferred_input["label"], "Email (inferred)")
+        self.assertTrue(inferred_input["label_is_inferred"])
         compact = concise_model_summary(model)
         self.assertIn("Window: Example", compact)
         self.assertIn("Continue", compact)

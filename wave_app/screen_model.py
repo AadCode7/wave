@@ -19,7 +19,7 @@ _CONTAINER_TYPES = {"window", "pane", "group", "tab", "toolbar", "menu", "list",
 
 
 def _normalise_text(value: str) -> str:
-    return re.sub(r"\\s+", " ", (value or "").casefold()).strip()
+    return re.sub(r"\s+", " ", (value or "").casefold()).strip()
 
 
 def _bounds(element) -> dict[str, int]:
@@ -78,13 +78,28 @@ def _screen_interpretation(capture: dict[str, Any], summary: dict[str, Any],
         description = f"Visible content in {capture['active_window']} could not be classified"
 
     primary = []
+    elements_by_id = {element["id"]: element for element in elements}
     for element in elements:
         if not element["actionable"]:
             continue
+        display_label = element["text"].strip()
+        label_is_inferred = False
+        if not display_label:
+            for relation in element["relationships"]:
+                target = elements_by_id.get(relation["target_id"])
+                if target and target["text"].strip():
+                    display_label = target["text"].strip()
+                    label_is_inferred = True
+                    break
+        if not display_label:
+            display_label = "(unlabelled)"
+        if label_is_inferred:
+            display_label += " (inferred)"
         primary.append({
             "id": element["id"],
             "role": element["role"],
-            "label": element["text"][:100],
+            "label": display_label[:100],
+            "label_is_inferred": label_is_inferred,
             "bounds": element["bounds"],
             "confidence": element["confidence"],
         })
