@@ -88,11 +88,11 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 ## Task planning and controlled execution
 
-Press Ctrl+I or choose **Plan a task / execute approved steps** from the system tray. Enter the complete instruction, including the order of actions. WAVE plans only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts controls on a future page.
+Press Ctrl+I or choose **Plan a task / execute approved steps** from the system tray. Describe the outcome you want; you do not need to specify every click in advance. The configured task interpreter proposes a sequence of semantic actions, while WAVE grounds only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts future coordinates.
 
 After the instruction dialog closes, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans before showing the retry/cancel prompt.
 
-Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, semantic role, directly observed label, original screen position and screen bounds before sending one click or double-click. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
+Each proposed step has an operation-specific approval dialog. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
 
 A click can target a visible UI Automation control, OCR text, or a non-actionable UI Automation text node. The matcher tolerates generic descriptor typos such as `buttton`. It does not require OCR confidence to cross a fixed threshold; instead, it requires directly observed text, valid coordinates and explicit approval. If multiple occurrences match, WAVE displays their labels, positions and roles so you can choose the intended occurrence. Text clicks are coordinate clicks, not proof that the text is a hyperlink. Focusing an input only places the cursor. WAVE can type exact user-supplied text into a directly observed input, send allowlisted keyboard shortcuts and perform bounded scrolling. It does not drag, submit forms or run unattended batches. Double-click is supported only for directly observed actionable controls, including folder/list items. Each action requires separate approval and is followed by a fresh screen capture.
 
@@ -150,7 +150,7 @@ The planner understands `double-click DSP`, `click DSP twice`, `click two times 
 
 ## Optional Groq vision
 
-Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Groq account. Groq is called only when you ask a screen question. Screenshots sent for a question leave the computer; do not use this feature on confidential screens unless you intend to share that content with the provider.
+Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Groq account. Groq is called only for user-initiated screen questions or task planning/replanning. Screenshots and visible screen text leave the computer for those requests; do not use this feature on confidential screens unless you intend to share that content with the provider.
 
 ## Tests
 
@@ -173,7 +173,7 @@ A click can have consequences inside the target application. Review the target a
 
 ### Approved-click handoff and target matching
 
-After you approve a click, WAVE closes the approval dialog and waits for a new capture before executing. This matters because the modal approval dialog temporarily becomes the foreground window; validating the old capture while that dialog is active would incorrectly identify WAVE rather than the target application as foreground. The fresh capture is revalidated for target label, role, original position, capture age, screen bounds and foreground application before one click is sent. If any check fails, WAVE sends no click and replans the same step.
+After you approve an action, WAVE closes the approval dialog and waits for a new capture before executing. This matters because the modal approval dialog temporarily becomes the foreground window; validating the old capture while that dialog is active would incorrectly identify WAVE rather than the target application as foreground. The fresh capture is revalidated for capture age and foreground application; target-based actions are also checked for label, role, original position and screen bounds. If any check fails, WAVE sends no new input and replans the same step.
 
 When the requested label exactly matches a visible target, exact matches take precedence over longer labels such as Sign In using Google. OCR and UI Automation records for the same exact-labelled, overlapping physical target are consolidated, with the semantic actionable control preferred. Separate controls at different positions remain ambiguous and require your selection.
 
