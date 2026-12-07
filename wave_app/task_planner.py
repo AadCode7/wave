@@ -88,7 +88,8 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         if verb in _INPUT_VERBS:
             operation, role = "focus_input", "input"
         elif verb in _SELECT_VERBS:
-            operation, role = "select_control", "interactive_control"
+            # A click can target a semantic UI control or explicitly named OCR text.
+            operation, role = "select_control", "any"
         else:
             operation, role = "inspect_element", "any"
         actions.append({
@@ -202,7 +203,15 @@ def _match_action(
     candidates = []
     for element in elements:
         role = str(element.get("role") or "")
-        if not element.get("actionable"):
+        is_interactive_control = role == "interactive_control" and bool(element.get("actionable"))
+        is_ocr_text_target = (
+            action["operation"] == "select_control"
+            and role == "text"
+            and "ocr" in (element.get("sources") or [])
+            and float(element.get("confidence", 0.0)) >= 0.65
+            and bool(str(element.get("text") or "").strip())
+        )
+        if not (is_interactive_control or is_ocr_text_target):
             continue
         if action["required_role"] != "any" and role != action["required_role"]:
             continue
@@ -308,14 +317,24 @@ def build_task_plan(
                 break
 
             previous_step = steps[-1]["step"] if steps else None
+            selected_operation = (
+                "click_text"
+                if action["operation"] == "select_control" and selected["role"] == "text"
+                else action["operation"]
+            )
+            description = f"Proposed {action['verb']} target: {selected['label']}. "
+            if selected_operation == "click_text":
+                description += (
+                    "The target is OCR-detected text; whether it is actually clickable "
+                    "cannot be verified from the screen image."
+                )
+            else:
+                description += "This is a plan only; no interaction has occurred."
             steps.append({
                 "step": action_index,
                 "action_verb": action["verb"],
-                "operation": action["operation"],
-                "description": (
-                    f"Proposed {action['verb']} target: {selected['label']}. "
-                    "This is a plan only; no interaction has occurred."
-                ),
+                "operation": selected_operation,
+                "description": description,
                 "target_element_id": selected["element_id"],
                 "target_label": selected["label"],
                 "target_bounds": selected["bounds"],
