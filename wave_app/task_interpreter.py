@@ -20,6 +20,12 @@ logger = logging.getLogger(__name__)
 
 _ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "press_key", "scroll"}
 _MAX_ACTIONS = 15
+_ALLOWED_KEYS = {
+    "ENTER", "TAB", "SHIFT+TAB", "ESC", "SPACE", "BACKSPACE", "DELETE",
+    "HOME", "END", "PAGEUP", "PAGEDOWN", "UP", "DOWN", "LEFT", "RIGHT",
+    "F5", "CTRL+L", "CTRL+A", "CTRL+C", "CTRL+V", "CTRL+X", "CTRL+F",
+    "CTRL+SHIFT+N", "ALT+LEFT", "ALT+RIGHT",
+}
 
 
 def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
@@ -77,6 +83,8 @@ def _normalise_actions(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], s
             raise ValueError(f"Action {index} requires the exact text to type.")
         if operation == "press_key" and not key:
             raise ValueError(f"Action {index} requires a key or key combination.")
+        if operation == "press_key" and key not in _ALLOWED_KEYS:
+            raise ValueError(f"Action {index} requested a key outside WAVE's allowlist: {key}.")
         if operation == "scroll" and direction not in {"up", "down", "left", "right"}:
             raise ValueError(f"Action {index} has an invalid scroll direction.")
         if operation == "scroll":
