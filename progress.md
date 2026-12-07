@@ -144,3 +144,17 @@
 
 ### Verification
 - GitHub Actions is the required integration check for this commit. Desktop click behavior still needs a local Windows test with a harmless target such as a Notepad menu item.
+
+
+## 2026-12-07 - Target matching precision fix
+
+### Problem observed
+- A request to click the visible Sign in button was blocked as ambiguous despite one apparent target.
+- The prior matcher rewarded target-token overlap without sufficiently penalizing unrelated words in longer labels. It also treated multiple actionable UIA records at the same physical location as separate candidates.
+
+### Changes
+- Replaced target-only overlap scoring with Jaccard similarity so exact labels outrank broader labels such as Sign in with Google.
+- Preserved the word "in" during target matching because it is semantically meaningful in labels such as Sign in.
+- Added geometry-aware duplicate consolidation for candidates with the same role and normalized label whose hitboxes substantially overlap and whose centres are close.
+- Keeps separate controls at different screen positions ambiguous; no arbitrary first-match selection is introduced.
+- Added regression tests for exact-versus-qualified labels, duplicate records at one physical control, and genuinely separate same-label controls.

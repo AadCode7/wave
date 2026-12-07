@@ -27,6 +27,11 @@ _CONNECTOR_END = re.compile(r"\s+(?:and\s+then|then|and)\s*$", re.IGNORECASE)
 _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.IGNORECASE)
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+# Keep "in" because it changes the meaning of labels such as "Sign in".
+_MATCH_IGNORED_WORDS = (_STOP_WORDS - {"in"}) | {
+    "menu", "link", "tab", "button", "checkbox", "radio", "toggle",
+    "item", "dropdown", "option", "control",
+}
 
 
 def _tokens(value: str) -> set[str]:
@@ -95,17 +100,93 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
     return actions
 
 
+def _match_tokens(value: str) -> set[str]:
+    return _tokens(value) - _MATCH_IGNORED_WORDS
+
+
 def _score_candidate(target_tokens: set[str], label: str, inferred: bool) -> float:
-    label_tokens = _tokens(label) - _STOP_WORDS
+    label_tokens = _match_tokens(label)
     if not target_tokens or not label_tokens:
         return 0.0
-    overlap = len(target_tokens & label_tokens) / len(target_tokens)
-    if overlap == 0:
+    intersection = len(target_tokens & label_tokens)
+    if intersection == 0:
         return 0.0
-    score = min(1.0, overlap * 0.75 + 0.25)
+
+    # Jaccard similarity penalizes labels that merely contain the requested
+    # words plus unrelated qualifiers (e.g. "Sign in with Google").
+    score = intersection / len(target_tokens | label_tokens)
     if inferred:
         score = max(0.0, score - 0.15)
     return round(score, 3)
+
+
+def _same_physical_control(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    """Detect duplicate UIA records for the same labelled control, not nearby peers."""
+    if left["role"] != right["role"]:
+        return False
+    if _normalised_label(left["label"]) != _normalised_label(right["label"]):
+        return False
+
+    a, b = left["bounds"], right["bounds"]
+    ax1, ay1 = a["x"], a["y"]
+    ax2, ay2 = ax1 + a["width"], ay1 + a["height"]
+    bx1, by1 = b["x"], b["y"]
+    bx2, by2 = bx1 + b["width"], by1 + b["height"]
+    intersection_width = max(0, min(ax2, bx2) - max(ax1, bx1))
+    intersection_height = max(0, min(ay2, by2) - max(ay1, by1))
+    intersection = intersection_width * intersection_height
+    area_a = a["width"] * a["height"]
+    area_b = b["width"] * b["height"]
+    smaller_area = min(area_a, area_b)
+    if smaller_area <= 0:
+        return False
+
+    overlap_of_smaller = intersection / smaller_area
+    center_a = (ax1 + a["width"] / 2, ay1 + a["height"] / 2)
+    center_b = (bx1 + b["width"] / 2, by1 + b["height"] / 2)
+    center_distance = (
+        (center_a[0] - center_b[0]) ** 2 + (center_a[1] - center_b[1]) ** 2
+    ) ** 0.5
+    min_dimension = min(a["width"], a["height"], b["width"], b["height"])
+    close_centres = center_distance <= max(8.0, min_dimension * 0.2)
+    return overlap_of_smaller >= 0.9 and close_centres
+
+
+def _normalised_label(value: str) -> str:
+    return " ".join((value or "").casefold().split())
+
+
+def _collapse_duplicate_candidates(
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Keep one precise representative for multiple records of one physical control."""
+    groups: list[list[dict[str, Any]]] = []
+    for candidate in candidates:
+        matching_group = next(
+            (
+                group for group in groups
+                if any(_same_physical_control(candidate, member) for member in group)
+            ),
+            None,
+        )
+        if matching_group is None:
+            groups.append([candidate])
+        else:
+            matching_group.append(candidate)
+
+    representatives = []
+    for group in groups:
+        # Prefer the tightest hitbox, then higher detector confidence, then stable ID.
+        representative = min(
+            group,
+            key=lambda item: (
+                item["bounds"]["width"] * item["bounds"]["height"],
+                -item["confidence"],
+                item["element_id"],
+            ),
+        )
+        representatives.append(representative)
+    return representatives
 
 
 def _match_action(
@@ -114,7 +195,7 @@ def _match_action(
     elements: list[dict[str, Any]],
     by_id: dict[str, dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None, str | None]:
-    target_tokens = _tokens(action["target_phrase"]) - _STOP_WORDS
+    target_tokens = _match_tokens(action["target_phrase"])
     if not target_tokens:
         return [], None, "The action does not specify a target."
 
@@ -150,6 +231,7 @@ def _match_action(
             ],
         })
 
+    candidates = _collapse_duplicate_candidates(candidates)
     candidates.sort(key=lambda item: (item["match_score"], item["confidence"]), reverse=True)
     candidates = candidates[:5]
     if not candidates:

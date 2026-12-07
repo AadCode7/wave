@@ -79,6 +79,69 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0001")
         self.assertIn("Submit", plan["blockers"][0])
 
+    def test_exact_sign_in_label_beats_a_qualified_partial_match(self):
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Sign in",
+                "bounds": {"x": 100, "y": 300, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign in", "confidence": 1.0}],
+            },
+            {
+                "id": "screen_0004", "role": "interactive_control", "text": "Sign in with Google",
+                "bounds": {"x": 250, "y": 300, "width": 180, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_004", "source": "uia", "text": "Sign in with Google", "confidence": 1.0}],
+            },
+        ])
+        plan = build_task_plan("click Sign in Button", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0003")
+        self.assertEqual(plan["target_candidates"][0]["label"], "Sign in")
+
+    def test_same_physical_sign_in_control_is_not_counted_twice(self):
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Sign In",
+                "bounds": {"x": 100, "y": 300, "width": 120, "height": 36},
+                "confidence": 0.95, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign In", "confidence": 0.95}],
+            },
+            {
+                "id": "screen_0004", "role": "interactive_control", "text": "Sign in",
+                "bounds": {"x": 102, "y": 301, "width": 116, "height": 34},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_004", "source": "uia", "text": "Sign in", "confidence": 1.0}],
+            },
+        ])
+        plan = build_task_plan("click Sign in Button", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0004")
+        self.assertEqual(len(plan["target_candidates"]), 1)
+
+    def test_separate_sign_in_controls_remain_ambiguous(self):
+        model = self.make_model()
+        model["elements"].extend([
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Sign in",
+                "bounds": {"x": 100, "y": 300, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Sign in", "confidence": 1.0}],
+            },
+            {
+                "id": "screen_0004", "role": "interactive_control", "text": "Sign in",
+                "bounds": {"x": 400, "y": 300, "width": 120, "height": 36},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "uia_004", "source": "uia", "text": "Sign in", "confidence": 1.0}],
+            },
+        ])
+        plan = build_task_plan("click Sign in Button", model)
+        self.assertEqual(plan["status"], "needs_clarification")
+        self.assertFalse(plan["steps"])
+        self.assertEqual(len(plan["target_candidates"]), 2)
+
     def test_ambiguous_targets_require_clarification(self):
         model = self.make_model()
         model["elements"].append({
