@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import platform
+from threading import Thread
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, 
 
 from wave_app.config import AppConfig
 from wave_app.groq_client import GroqInterpreter
+from wave_app.task_interpreter import decompose_task
 from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
@@ -65,6 +67,7 @@ def _element_priority(element) -> tuple[int, int, int]:
 
 class WaveOverlay(QWidget):
     _answer_ready = Signal(str)
+    _task_plan_ready = Signal(object)
 
     def __init__(self, config: AppConfig, worker, diagnostics: list) -> None:
         super().__init__()
@@ -83,6 +86,8 @@ class WaveOverlay(QWidget):
         self._pending_instruction_after: datetime | None = None
         self._pending_approved_step: dict | None = None
         self._pending_approved_after: datetime | None = None
+        self._planning_request_id = 0
+        self._task_planning_active = False
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -154,6 +159,7 @@ class WaveOverlay(QWidget):
         self.hotkeys.save_diagnostics.connect(self.save_capture_diagnostics)
         self.hotkeys.quit_requested.connect(QApplication.quit)
         self._answer_ready.connect(self._show_answer)
+        self._task_plan_ready.connect(self._on_task_plan_ready)
 
     def show_overlay(self) -> None:
         self.show()
@@ -241,23 +247,41 @@ class WaveOverlay(QWidget):
             instruction = self._pending_instruction
             self._pending_instruction = None
             self._pending_instruction_after = None
-            try:
-                state = self.workflow_manager.start(instruction, build_screen_model(snapshot))
-                self._persist_workflow_state()
-                if state["status"] == "awaiting_user_action":
-                    QTimer.singleShot(0, self._show_workflow_step)
-                elif state["status"] == "awaiting_fresh_scan":
-                    self.status = "Target not found yet; rescanning"
-                    self.worker.request_scan()
-                else:
-                    QTimer.singleShot(0, self._show_workflow_blocker)
-                logger.info(
-                    "Workflow started from post-dialog capture: status=%s active=%s captured_at=%s",
-                    state["status"], snapshot.active_window, snapshot.captured_at,
-                )
-            except Exception:
-                logger.exception("Could not start workflow from fresh screen")
-                QMessageBox.warning(None, "WAVE workflow", "Could not start workflow. Check logs/wave.log.")
+            model = build_screen_model(snapshot)
+            frame_copy = frame.copy()
+            self._planning_request_id += 1
+            request_id = self._planning_request_id
+            self._task_planning_active = True
+            self.status = "Understanding goal and decomposing task"
+            self.update()
+
+            def plan_in_background() -> None:
+                try:
+                    result = decompose_task(self.config, instruction, model, frame_copy)
+                except Exception as exc:
+                    logger.exception("Task decomposition worker failed")
+                    result = {
+                        "source": "local_fallback",
+                        "goal_summary": instruction,
+                        "actions": [],
+                        "warning": str(exc),
+                    }
+                self._task_plan_ready.emit({
+                    "request_id": request_id,
+                    "instruction": instruction,
+                    "screen_model": model,
+                    "result": result,
+                })
+
+            Thread(
+                target=plan_in_background,
+                name="WaveTaskPlanner",
+                daemon=True,
+            ).start()
+            logger.info(
+                "Task decomposition started: request=%d active=%s captured_at=%s",
+                request_id, snapshot.active_window, snapshot.captured_at,
+            )
             return
 
         # Continue the same user instruction only after a newer scan arrives.
@@ -281,6 +305,65 @@ class WaveOverlay(QWidget):
                 )
             except Exception:
                 logger.exception("Could not continue workflow from fresh screen")
+
+    def _on_task_plan_ready(self, payload: dict) -> None:
+        """Accept a background semantic plan and begin fresh-screen-grounded execution."""
+        if payload.get("request_id") != self._planning_request_id:
+            logger.info("Ignoring stale task-plan response request=%s", payload.get("request_id"))
+            return
+        self._task_planning_active = False
+        result = payload.get("result") or {}
+        actions = result.get("actions") or []
+        if not actions:
+            self.status = "Task planning blocked"
+            QMessageBox.warning(
+                None, "WAVE could not plan this task",
+                str(result.get("warning") or "No valid actions were returned. Please rephrase the goal."),
+            )
+            return
+
+        try:
+            state = self.workflow_manager.start(
+                payload["instruction"],
+                payload["screen_model"],
+                actions=actions,
+                goal_summary=result.get("goal_summary", payload["instruction"]),
+                plan_source=result.get("source", "local_fallback"),
+                plan_warning=result.get("warning", ""),
+            )
+            self._persist_workflow_state()
+            lines = [
+                f"{index}. {item.get('description') or item.get('verb') or item.get('operation')}"
+                for index, item in enumerate(actions, start=1)
+            ]
+            summary = (
+                f"Goal: {result.get('goal_summary') or payload['instruction']}\n\n"
+                f"Proposed {len(actions)} action(s):\n" + "\n".join(lines)
+            )
+            if result.get("warning"):
+                summary += f"\n\nPlanning note: {result['warning']}"
+            summary += (
+                "\n\nWAVE will re-detect the next target after every step. "
+                "Each action requires separate approval."
+            )
+            QMessageBox.information(None, "WAVE task plan", summary)
+            if state["status"] == "awaiting_user_action":
+                QTimer.singleShot(0, self._show_workflow_step)
+            elif state["status"] == "awaiting_fresh_scan":
+                self.status = "Target not found yet; rescanning"
+                self.worker.request_scan()
+            else:
+                QTimer.singleShot(0, self._show_workflow_blocker)
+            logger.info(
+                "Task plan accepted: source=%s actions=%d status=%s",
+                result.get("source"), len(actions), state["status"],
+            )
+        except Exception:
+            logger.exception("Could not initialize decomposed workflow")
+            QMessageBox.warning(
+                None, "WAVE workflow",
+                "Could not initialize the task plan. Check logs/wave.log.",
+            )
 
     def save_capture_diagnostics(self) -> None:
         """Save the latest captured frame and matching semantic graph on explicit request."""
@@ -362,27 +445,41 @@ class WaveOverlay(QWidget):
         step = steps[0]
         operation = step["operation"]
         if operation == "double_click":
+            execution_note = "WAVE will send two left-clicks to this verified target."
+            approval_label = "Approve double-click"
+        elif operation == "type_text":
+            value = str(step.get("text_value") or "")
+            preview = value if len(value) <= 160 else value[:157] + "..."
             execution_note = (
-                "WAVE will send two left-clicks to the centre of this target as a double-click. "
-                "This is intended for opening a directly observed folder or item."
+                f"WAVE will click the verified input '{step['target_label']}' and type: "
+                f"{preview!r}"
             )
-            approval_label = "Approve and execute this double-click"
+            approval_label = "Approve typing"
+        elif operation == "press_key":
+            execution_note = f"WAVE will send the keyboard shortcut: {step.get('key', '')}"
+            approval_label = "Approve key press"
+        elif operation == "scroll":
+            execution_note = (
+                f"WAVE will scroll {step.get('direction', '')} "
+                f"({step.get('amount', 3)} units) in the foreground application."
+            )
+            approval_label = "Approve scroll"
         elif operation == "focus_input":
-            execution_note = "WAVE will send one left-click to focus this input; it will not type text."
-            approval_label = "Approve and focus this input"
+            execution_note = f"WAVE will click the input '{step['target_label']}' to focus it."
+            approval_label = "Approve focus"
         else:
-            execution_note = "WAVE will send one left-click to the centre of this proposed target."
-            approval_label = "Approve and execute this click"
+            execution_note = f"WAVE will send one left-click to '{step['target_label']}'."
+            approval_label = "Approve click"
         message = (
             f"Workflow action {step['step']} of {state['action_count']}\n\n"
-            f"Instruction: {state['instruction']}\n\n"
-            f"Proposed action: {step['action_verb']} {step['target_label']}\n"
+            f"Goal: {state.get('goal_summary') or state['instruction']}\n"
+            f"Action: {step.get('description') or step['action_verb']}\n"
             f"Operation: {operation}\n"
-            f"Target ID: {step['target_element_id']}\n"
-            f"Bounds: {step['target_bounds']}\n\n"
-            f"{execution_note} "
-            "WAVE will not run later steps or repeat an action without another approval. "
-            "You can still perform this step manually."
+            f"Target: {step.get('target_label', 'Current foreground application')}\n"
+            f"Bounds: {step.get('target_bounds', {})}\n\n"
+            f"{execution_note}\n\n"
+            "WAVE will wait for a fresh screen before planning the next action. "
+            "Every action requires its own approval."
         )
         if step["operation"] == "click_text":
             message += (
