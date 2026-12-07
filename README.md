@@ -1,6 +1,6 @@
 # Wave - AI Screen Crawler
 
-Wave is a Windows-first desktop perception prototype. Phase 1 observes the desktop, draws a transparent scanning overlay, extracts visible text, inspects accessible Windows controls, and builds a structured Screen Graph. It does **not** click or type.
+Wave is a Windows-first desktop perception prototype. Phase 1 observes the desktop, draws a transparent scanning overlay, extracts visible text, inspects accessible Windows controls, and builds a structured Screen Graph. It can perform one explicitly approved click at a time; typing and other keyboard actions are not yet supported.
 
 ## Capabilities
 
@@ -9,7 +9,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Optional OCR using Tesseract through pytesseract.
 - Optional Windows UI Automation through pywinauto, restricted to the foreground window to avoid background-window false targets.
 - Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
-- Grounded task planning (`wave.task_plan` v1.1): maps a user instruction to existing screen elements, surfaces ambiguity and saves a structured proposal.
+- Grounded task planning (`wave.task_plan` v1.1): maps a user instruction to directly observed screen elements, surfaces ambiguity for user selection and saves a structured proposal.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
@@ -92,7 +92,7 @@ Press Ctrl+I or choose **Plan a task / execute approved steps** from the system 
 
 Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, semantic role, directly observed label, original screen position and screen bounds before sending one left-click. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
 
-The executor supports clicking a visible UI Automation control, clicking explicitly named OCR-detected text, or focusing an input. OCR text clicks are not proof that the text is a hyperlink: the approval dialog flags this uncertainty, and the planner requires OCR confidence of at least 0.65. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
+A click can target a visible UI Automation control, OCR text, or a non-actionable UI Automation text node. The matcher tolerates generic descriptor typos such as `buttton`. It does not require OCR confidence to cross a fixed threshold; instead, it requires directly observed text, valid coordinates and explicit approval. If multiple occurrences match, WAVE displays their labels, positions and roles so you can choose the intended occurrence. Text clicks are coordinate clicks, not proof that the text is a hyperlink. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
 
 The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. The task-plan contract is `schemas/task_plan.schema.json` v1.1; the workflow-session contract is `schemas/workflow_session.schema.json` v1.1. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions.
 
@@ -109,11 +109,11 @@ python -m unittest discover -s tests -v
 
 ## Scope and limitations
 
-WAVE currently executes only an explicitly approved, single left-click on a directly observed UI control or high-confidence OCR text target. OCR text is not semantically verified as clickable. It does not type, press keys, scroll, drag-and-drop, submit forms, launch applications or run unattended batches. A click can still trigger a consequential action inside the target application, so inspect the target and foreground app before approving. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
+WAVE currently executes only an explicitly approved, single left-click on a directly observed UI control or visible text target. OCR text is not semantically verified as clickable. It does not type, press keys, scroll, drag-and-drop, submit forms, launch applications or run unattended batches. A click can still trigger a consequential action inside the target application, so inspect the target and foreground app before approving. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
 
 ## Controlled action execution
 
-WAVE's executor supports one left-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named high-confidence OCR text, or focus a visible input. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It does **not** type text, press keys, scroll, submit forms or execute batches.
+WAVE's executor supports one left-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named visible text, or focus a visible input. When multiple same-label occurrences are present, WAVE asks you to select one before showing the approval dialog. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It does **not** type text, press keys, scroll, submit forms or execute batches.
 
 For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
