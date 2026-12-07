@@ -13,8 +13,8 @@ _ACTION_TYPES = {
     "radiobutton", "togglebutton", "splitbutton", "listitem",
     "treeitem", "slider", "spinner", "scrollbar",
 }
-_INPUT_TYPES = {"edit", "combobox", "document"}
-_TEXT_TYPES = {"text", "textblock", "label", "static"}
+_INPUT_TYPES = {"edit", "combobox"}
+_TEXT_TYPES = {"text", "textblock", "label", "static", "document"}
 _CONTAINER_TYPES = {"window", "pane", "group", "tab", "toolbar", "menu", "list", "tree", "table"}
 
 
@@ -68,7 +68,7 @@ def _screen_interpretation(capture: dict[str, Any], summary: dict[str, Any],
         screen_kind = "interactive_application"
         description = (
             f"{capture['active_window']} contains "
-            f"{summary['interactive_count']} actionable control(s)"
+            f"{summary['actionable_count']} actionable control(s)"
         )
     elif summary["text_count"]:
         screen_kind = "text_content"
@@ -228,7 +228,8 @@ def build_screen_model(snapshot) -> dict[str, Any]:
     summary = {
         "raw_observation_count": len(raw_elements),
         "canonical_element_count": len(canonical),
-        "interactive_count": sum(1 for obj in canonical if obj["actionable"]),
+        "interactive_count": sum(1 for obj in canonical if obj["role"] == "interactive_control"),
+        "actionable_count": sum(1 for obj in canonical if obj["actionable"]),
         "text_count": sum(1 for obj in canonical if obj["role"] == "text"),
         "input_count": sum(1 for obj in canonical if obj["role"] == "input"),
         "container_count": sum(1 for obj in canonical if obj["role"] == "container"),

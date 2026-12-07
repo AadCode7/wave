@@ -63,6 +63,7 @@ class ScreenModelTests(unittest.TestCase):
         actionable = [item for item in model["elements"] if item["actionable"]]
         self.assertEqual({item["text"] for item in actionable}, {"Continue", "Remember me"})
         self.assertEqual(model["summary"]["interactive_count"], 2)
+        self.assertEqual(model["summary"]["actionable_count"], 3)
 
     def test_interpretation_is_compact_and_classifies_form(self):
         model = build_screen_model(self.make_snapshot())

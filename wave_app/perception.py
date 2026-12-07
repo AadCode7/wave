@@ -217,7 +217,11 @@ class PerceptionEngine:
                         if not text or width <= 0 or height <= 0:
                             continue
                         control_type = control.element_info.control_type or "control"
-                        clickable = control_type in {\n                            "Button", "Hyperlink", "TabItem", "MenuItem",\n                            "CheckBox", "RadioButton", "ToggleButton", "SplitButton",\n                            "ListItem", "TreeItem", "Slider", "Spinner", "ScrollBar",\n                        }
+                        clickable = control_type in {
+                            "Button", "Hyperlink", "TabItem", "MenuItem",
+                            "CheckBox", "RadioButton", "ToggleButton", "SplitButton",
+                            "ListItem", "TreeItem", "Slider", "Spinner", "ScrollBar",
+                        }
                         snapshot.add_element(ScreenElement(
                             element_id=f"uia_{added:03d}",
                             element_type=control_type.lower(),

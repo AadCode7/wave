@@ -81,7 +81,8 @@
         "container_count",
         "roles",
         "sources",
-        "inferred_relationship_count"
+        "inferred_relationship_count",
+        "actionable_count"
       ],
       "properties": {
         "raw_observation_count": {
@@ -123,6 +124,10 @@
           }
         },
         "inferred_relationship_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "actionable_count": {
           "type": "integer",
           "minimum": 0
         }
@@ -422,4 +427,4 @@
     }
   },
   "additionalProperties": false
-}\n
+}
