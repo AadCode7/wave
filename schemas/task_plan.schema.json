@@ -41,6 +41,7 @@
     "workflow_scope": {"const": "current_screen_only"},
     "requested_action_count": {"type": "integer", "minimum": 0},
     "planned_action_count": {"type": "integer", "minimum": 0},
+    "selected_candidate_by_user": {"type": "boolean"},
     "target_candidates": {
       "type": "array",
       "items": {
