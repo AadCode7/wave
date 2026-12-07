@@ -69,7 +69,7 @@
         "properties": {
           "step": {"type": "integer", "minimum": 1},
           "action_verb": {"type": "string"},
-          "operation": {"enum": ["focus_input", "select_control", "click_text", "inspect_element"]},
+          "operation": {"enum": ["focus_input", "select_control", "double_click", "click_text", "inspect_element"]},
           "description": {"type": "string"},
           "target_element_id": {"type": "string"},
           "target_label": {"type": "string"},
