@@ -142,12 +142,6 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
 
     if operation == "click_text":
-        ocr_evidence = [
-            item for item in target.get("evidence") or []
-            if item.get("source") == "ocr"
-            and " ".join(str(item.get("text") or "").split()).casefold()
-                == " ".join(str(target.get("text") or "").split()).casefold()
-        ]
         direct_text_evidence = [
             item for item in target.get("evidence") or []
             if item.get("source") in {"ocr", "uia"}
