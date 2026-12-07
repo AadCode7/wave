@@ -253,4 +253,4 @@
 - Added regression tests for exact Sign In versus Sign In using Google, OCR/UIA duplicates, and execution provenance in workflow state.
 
 ### Verification
-- GitHub Actions result pending.
+- GitHub Actions Run #85 passed: Python compilation succeeded and all 61 unit tests passed.
