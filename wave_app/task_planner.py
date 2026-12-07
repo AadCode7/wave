@@ -27,6 +27,7 @@ _SELECT_VERBS = {"click", "tap", "press", "select", "choose", "open", "launch", 
 _DOUBLE_CLICK_VERBS = {"double click", "double-click"}
 _TARGET_KIND_PREFIX = re.compile(r"^(?:the\s+)?(?P<kind>folder|directory|file|document)\s+", re.IGNORECASE)
 _DOUBLE_CLICK_SUFFIX = re.compile(r"\s+(?:twice|two\s+times)$", re.IGNORECASE)
+_DOUBLE_CLICK_PREFIX = re.compile(r"^(?:twice|two\s+times)\s+(?:(?:on|at|the)\s+)*", re.IGNORECASE)
 _CONNECTOR_END = re.compile(r"\s+(?:and\s+then|then|and)\s*$", re.IGNORECASE)
 _LEADING_PREPOSITION = re.compile(r"^(?:(?:into|in|on|at|to|the|a|an)\s+)+", re.IGNORECASE)
 _VALUE_SUFFIX = re.compile(r"\s+(?:with|as)\s+.+$", re.IGNORECASE)
@@ -93,7 +94,9 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         phrase = _CONNECTOR_END.sub("", phrase).strip(" ,.;:")
         phrase = _LEADING_PREPOSITION.sub("", phrase).strip()
         double_click_suffix = bool(_DOUBLE_CLICK_SUFFIX.search(phrase))
+        double_click_prefix = bool(_DOUBLE_CLICK_PREFIX.match(phrase))
         phrase = _DOUBLE_CLICK_SUFFIX.sub("", phrase).strip()
+        phrase = _DOUBLE_CLICK_PREFIX.sub("", phrase).strip()
         kind_match = _TARGET_KIND_PREFIX.match(phrase)
         target_kind = kind_match.group("kind").casefold() if kind_match else ""
         if kind_match:
@@ -105,7 +108,7 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
         if verb in _INPUT_VERBS:
             operation, role = "focus_input", "input"
-        elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or (
+        elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or double_click_prefix or (
             verb in {"open", "launch"} and target_kind in {"folder", "directory"}
         ):
             operation, role = "double_click", "interactive_control"
