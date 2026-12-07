@@ -9,7 +9,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Two-pass local OCR using Tesseract: native-resolution sparse-text detection plus a 1.5x contrast-enhanced pass, with duplicate-line merging and up to 160 retained text regions.
 - Optional Windows UI Automation through pywinauto, restricted to the foreground window to avoid background-window false targets.
 - Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
-- Grounded task planning (`wave.task_plan` v1.1): maps a user instruction to directly observed screen elements, surfaces ambiguity for user selection and saves a structured proposal.
+- Goal-level task understanding: optional Groq vision decomposition turns a natural-language goal into a reviewed sequence of semantic actions; each next action is independently grounded against a fresh Screen Model before approval. Local deterministic planning remains available as a fallback.
 - Optional Groq vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
@@ -98,6 +98,40 @@ A click can target a visible UI Automation control, OCR text, or a non-actionabl
 
 The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. The task-plan contract is `schemas/task_plan.schema.json` v1.1; the workflow-session contract is `schemas/workflow_session.schema.json` v1.1. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions.
 
+
+
+## Goal-level task understanding
+
+WAVE is designed around a goal, not a fixed list of mouse commands. When you submit a task with Ctrl+I, it captures the foreground screen and starts task decomposition in a background thread so the overlay remains responsive.
+
+If Groq is configured with a vision-capable model, WAVE sends the user's goal, the current screenshot and a bounded Screen Model summary to the task interpreter. It asks for a structured sequence of semantic actions: click, double-click, type text, press an allowlisted key/chord, or scroll. The model may describe future targets semantically, but it cannot provide coordinates or element IDs. WAVE grounds only the next action against the current Screen Model, shows the proposed plan for review, and requests separate approval for every action. After each action, it captures the screen again and replans the next step. A missing or ambiguous target blocks rather than fabricating a click.
+
+Without Groq configuration, WAVE falls back to the local deterministic parser. That fallback understands a smaller set of explicit commands and is not equivalent to natural-language task decomposition.
+
+### Enable vision-based task decomposition
+
+In your local `.env`, set:
+```dotenv
+WAVE_ENABLE_GROQ=true
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=your_vision_capable_groq_model
+GROQ_TIMEOUT_SECONDS=25
+```
+Use a Groq model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Groq only when a user starts a task or asks a screen question; ordinary background monitoring remains local.
+
+### Current approved action vocabulary
+
+| Operation | What WAVE does |
+|---|---|
+| `click` | Clicks a directly observed control or visible text target |
+| `double_click` | Sends two clicks to a directly observed actionable control |
+| `type_text` | Revalidates a visible input, clicks it and types the exact supplied value |
+| `press_key` | Sends an allowlisted navigation key or shortcut |
+| `scroll` | Scrolls a bounded number of units in the foreground application |
+
+Keyboard shortcuts are restricted to a small allowlist (for example Enter, Tab, Escape, Ctrl+L, Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Shift+N). Arbitrary shell commands, scripts, key combinations, file deletion, unattended batch execution and form submission are not supported. Every action needs its own approval. Typing previews are shown in the approval dialog; avoid placing passwords or other secrets in task instructions.
+
+The action executor validates the fresh capture and foreground window before sending input. For target-based actions it also revalidates the exact visible label, role, evidence and original position. A successful input send does not prove that the application accepted it; check the resulting screen before approving the next step.
 
 ### Better text detection and supported click language
 
