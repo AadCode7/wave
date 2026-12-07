@@ -64,7 +64,7 @@ python run.py
 | F9 | Request an immediate scan |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
 | Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
-| Ctrl + Shift + P | Start a multi-screen workflow (each click requires approval) |
+| Ctrl + I | Run an instruction as a multi-screen workflow (each click requires approval) |
 | Ctrl + Shift + Q | Quit |
 
 The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
@@ -88,11 +88,11 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 ## Task planning and controlled execution
 
-Press Ctrl+Shift+P or choose **Plan a task / execute approved steps** from the system tray. Enter the complete instruction, including the order of actions. WAVE plans only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts controls on a future page.
+Press Ctrl+I or choose **Plan a task / execute approved steps** from the system tray. Enter the complete instruction, including the order of actions. WAVE plans only the next action against the latest Screen Model v1.1. After each step, it requires a newer capture and replans against the newly visible interface. It never predicts controls on a future page.
 
 Each proposed step offers three choices: **Approve and execute this click**, **I'll perform it manually**, or **Cancel workflow**. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds), foreground-window title, target ID, directly observed label, evidence IDs, role and screen bounds before sending one left-click at the target centre. Inferred labels are not executable. If validation fails, no click is sent; WAVE captures again and replans the same step.
 
-The first executor supports clicking a visible control or focusing an input. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
+The executor supports clicking a visible UI Automation control, clicking explicitly named OCR-detected text, or focusing an input. OCR text clicks are not proof that the text is a hyperlink: the approval dialog flags this uncertainty, and the planner requires OCR confidence of at least 0.65. Focusing an input only places the cursor. WAVE does not yet type text, press keys, scroll, drag, submit forms, launch applications or batch actions. Each click requires separate approval, and each successful click is followed by a fresh screen capture.
 
 The planner is deterministic and offline. It does not call Groq, invent controls or coordinates, or decide what text should be entered. The task-plan contract is `schemas/task_plan.schema.json` v1.1; the workflow-session contract is `schemas/workflow_session.schema.json` v1.1. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions.
 
@@ -109,11 +109,11 @@ python -m unittest discover -s tests -v
 
 ## Scope and limitations
 
-WAVE currently executes only an explicitly approved, single left-click on a directly observed target. It does not type, press keys, scroll, drag-and-drop, submit forms, launch applications or run unattended batches. A click can still trigger a consequential action inside the target application, so inspect the target and foreground app before approving. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
+WAVE currently executes only an explicitly approved, single left-click on a directly observed UI control or high-confidence OCR text target. OCR text is not semantically verified as clickable. It does not type, press keys, scroll, drag-and-drop, submit forms, launch applications or run unattended batches. A click can still trigger a consequential action inside the target application, so inspect the target and foreground app before approving. OCR accuracy depends on Tesseract installation, language data, display scaling and screen content. UI Automation cannot inspect every custom-rendered or protected interface. Windows may restrict capture of secure desktop surfaces. The overlay uses Windows capture exclusion where supported; if that API is unavailable, the overlay may appear in captured frames.
 
 ## Controlled action execution
 
-WAVE's executor supports one left-click at the centre of a directly observed, actionable target. This can select a visible control or focus a visible input. It does **not** type text, press keys, scroll, submit forms or execute batches.
+WAVE's executor supports one left-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named high-confidence OCR text, or focus a visible input. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It does **not** type text, press keys, scroll, submit forms or execute batches.
 
 For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target ID and label still match, the evidence IDs are present, the role matches the operation, and the click point is inside the captured screen. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
