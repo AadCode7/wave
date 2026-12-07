@@ -202,7 +202,12 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     center_y = bounds["y"] + bounds["height"] // 2
     if not (0 <= center_x < width and 0 <= center_y < height):
         raise ActionExecutionError("The target center lies outside the captured screen.")
-    return {"x": center_x, "y": center_y, "label": actual_label}
+    return {
+        "x": center_x,
+        "y": center_y,
+        "label": actual_label,
+        "element_id": str(target.get("id") or step.get("target_element_id") or ""),
+    }
 
 
 def execute_approved_step(
@@ -265,7 +270,7 @@ def execute_approved_step(
     return {
         "executed": True,
         "operation": step["operation"],
-        "target_element_id": str(target.get("id") or step["target_element_id"]),
+        "target_element_id": target["element_id"],
         "planned_target_element_id": step["target_element_id"],
         "target_label": target["label"],
         "click_position": {"x": target["x"], "y": target["y"]},
