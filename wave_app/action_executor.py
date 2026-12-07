@@ -47,9 +47,6 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     target_id = str(step.get("target_element_id") or "")
     elements = screen_model.get("elements") or []
     matches = [item for item in elements if str(item.get("id") or "") == target_id]
-    if len(matches) != 1:
-        raise ActionExecutionError("The target is not uniquely present in the latest screen model.")
-    target = matches[0]
     operation = step.get("operation")
     expected_role = {
         "focus_input": "input",
@@ -61,6 +58,69 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
             "This executor supports focusing an input, selecting a UI control, "
             "or clicking explicitly named OCR-detected text."
         )
+    proposed_label = " ".join(str(step.get("target_label") or "").split())
+    planned_bounds = step.get("target_bounds") or {}
+    target = matches[0] if len(matches) == 1 else None
+
+    def label_matches(item: dict[str, Any]) -> bool:
+        observed = " ".join(str(item.get("text") or "").split())
+        return bool(observed) and observed.casefold() == proposed_label.casefold()
+
+    # UIA traversal order can change between scans. If the old generated ID
+    # disappeared or now points at another control, resolve by exact observed
+    # label + role + proximity to the originally proposed bounding box.
+    if target is None or target.get("role") != expected_role or not label_matches(target):
+        if not all(type(planned_bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+            raise ActionExecutionError(
+                "The target ID changed and the plan has no valid original position for revalidation."
+            )
+        planned_center = (
+            planned_bounds["x"] + planned_bounds["width"] / 2,
+            planned_bounds["y"] + planned_bounds["height"] / 2,
+        )
+        screen = (screen_model.get("capture") or {}).get("screen") or {}
+        screen_width, screen_height = screen.get("width", 0), screen.get("height", 0)
+        max_distance = max(20.0, min(screen_width, screen_height) * 0.015)
+        revalidated = []
+        for item in elements:
+            if item.get("role") != expected_role or not label_matches(item):
+                continue
+            if operation == "click_text":
+                direct_evidence = any(
+                    entry.get("source") == "ocr"
+                    and " ".join(str(entry.get("text") or "").split()).casefold()
+                        == proposed_label.casefold()
+                    for entry in item.get("evidence") or []
+                )
+                if not direct_evidence:
+                    continue
+            elif not item.get("actionable"):
+                continue
+            bounds = item.get("bounds") or {}
+            if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+                continue
+            center = (
+                bounds["x"] + bounds["width"] / 2,
+                bounds["y"] + bounds["height"] / 2,
+            )
+            distance = (
+                (center[0] - planned_center[0]) ** 2
+                + (center[1] - planned_center[1]) ** 2
+            ) ** 0.5
+            if distance <= max_distance:
+                revalidated.append((distance, item))
+        revalidated.sort(key=lambda pair: pair[0])
+        if not revalidated:
+            raise ActionExecutionError(
+                "The planned control could not be re-identified by its exact label and original position. "
+                "No click was sent; scan again and review the target."
+            )
+        if len(revalidated) > 1 and revalidated[1][0] - revalidated[0][0] < 4.0:
+            raise ActionExecutionError(
+                "More than one control matches the planned label and position. No click was sent."
+            )
+        target = revalidated[0][1]
+
     if target.get("role") != expected_role:
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
 
@@ -90,7 +150,6 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         raise ActionExecutionError("The target label is inferred. WAVE will not execute inferred targets.")
 
     actual_label = " ".join(str(target.get("text") or "").split())
-    proposed_label = " ".join(str(step.get("target_label") or "").split())
     if not actual_label or actual_label.casefold() != proposed_label.casefold():
         raise ActionExecutionError("The target label changed or is no longer directly observed.")
 
@@ -101,7 +160,18 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     }
     proposed_evidence = {str(value) for value in step.get("evidence_ids") or []}
     if not proposed_evidence or not proposed_evidence.issubset(evidence_ids):
-        raise ActionExecutionError("The proposed evidence no longer matches the target.")
+        # UIA may assign new evidence IDs when traversal order changes. In the
+        # semantic + positional fallback path, require new direct evidence of
+        # the exact label instead of comparing volatile generated IDs.
+        direct_sources = {"ocr"} if operation == "click_text" else {"uia"}
+        direct_match = any(
+            item.get("source") in direct_sources
+            and " ".join(str(item.get("text") or "").split()).casefold()
+                == proposed_label.casefold()
+            for item in target.get("evidence") or []
+        )
+        if not direct_match:
+            raise ActionExecutionError("The proposed evidence no longer matches the target.")
 
     bounds = target.get("bounds") or {}
     if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
