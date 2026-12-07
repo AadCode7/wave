@@ -81,7 +81,7 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(len(mouse.clicks), 1)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_low_confidence_ocr_text_click_is_rejected(self, _platform):
+    def test_low_confidence_ocr_text_can_be_clicked_after_explicit_approval(self, _platform):
         model = {**self.model, "elements": [{
             "id": "screen_text_0001", "role": "text", "text": "Privacy policy",
             "actionable": False, "sources": ["ocr"], "confidence": 0.50,
@@ -97,12 +97,37 @@ class ActionExecutorTests(unittest.TestCase):
             "target_label": "Privacy policy", "evidence_ids": ["ocr_001"],
         }
         mouse = FakeMouse()
-        with self.assertRaises(ActionExecutionError):
-            execute_approved_step(
-                step, model, approved=True, now=self.now,
-                foreground_title="Example App", mouse_controller=mouse,
-            )
-        self.assertEqual(mouse.clicks, [])
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (460, 662))
+        self.assertEqual(len(mouse.clicks), 1)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_ui_automation_text_node_can_be_clicked(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "screen_ui_text_0001", "role": "ui_control", "text": "Sign In",
+            "actionable": False, "sources": ["uia"], "confidence": 1.0,
+            "bounds": {"x": 300, "y": 220, "width": 90, "height": 28},
+            "relationships": [],
+            "evidence": [{
+                "id": "uia_text_001", "source": "uia", "text": "Sign In",
+                "confidence": 1.0,
+            }],
+        }]}
+        step = {
+            "operation": "click_text", "target_element_id": "screen_ui_text_0001",
+            "target_label": "Sign In", "evidence_ids": ["uia_text_001"],
+        }
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (345, 234))
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_unapproved_action_is_rejected(self, _platform):
