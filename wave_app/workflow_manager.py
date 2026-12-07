@@ -115,6 +115,10 @@ class ScreenTransitionManager:
         target = action["target_phrase"]
         if verb == "inspect":
             return target
+        if action.get("operation") == "double_click" and verb != "open folder":
+            verb = "double click"
+        if verb == "open folder":
+            return f"open folder {target}".strip()
         return f"{verb} {target}".strip()
 
     def _plan_current(self, screen_model: dict[str, Any]) -> None:
