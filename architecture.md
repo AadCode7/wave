@@ -20,7 +20,8 @@ run.py
               └── ScreenSnapshot / ScreenElement
                          └── overlay update
 
-User question -> normalized Screen Model + screenshot -> GroqInterpreter -> Groq vision API (optional)
+User question -> GroqInterpreter -> Groq vision API (optional)
+User goal -> TaskDecomposer (background thread) -> semantic action outline -> grounded next-step planner -> approved ActionExecutor -> fresh capture
 ```
 
 ## Responsibilities
@@ -29,7 +30,8 @@ User question -> normalized Screen Model + screenshot -> GroqInterpreter -> Groq
 - `perception.py`: capture, local change detection, OCR and Windows UI inspection.
 - `screen_graph.py`: raw, typed and serializable OCR/UIA observations.\n- `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, actionable control classification, concise screen interpretation and explicitly marked spatial inferences.
 - `overlay.py`: visual-only rendering, tray controls and question dialog.
-- `groq_client.py`: explicit, opt-in cloud interpretation.
+- `groq_client.py`: explicit, opt-in screen Q&A.
+- `task_interpreter.py`: optional Groq vision goal decomposition into validated semantic actions; no model-supplied coordinates or element IDs.
 - `hotkeys.py`: global hotkey listener and Qt signal bridge.
 - `logging_setup.py`: console and rotating-file logs.
 
@@ -39,7 +41,7 @@ Screen capture/OCR/UI Automation run in a QThread, separate from the Qt renderin
 
 ## Safety boundary
 
-Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click or double-click action at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not type, press keys, scroll, submit forms or batch actions. Double-click is limited to actionable UI Automation controls. Each successful click requires a fresh capture before the workflow can continue.
+Screen contents are untrusted input. Groq is opt-in and only invoked after a user question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click, double-click, verified-field text entry, allowlisted key chord, or bounded scroll at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not execute arbitrary keyboard combinations, shell commands, scripts, form submissions or unattended batches. Typing is limited to a directly observed input, keyboard shortcuts are allowlisted, and scrolling is bounded. Each successful click requires a fresh capture before the workflow can continue.
 
 ## Known constraints
 
@@ -88,3 +90,18 @@ The perception worker runs two bounded Tesseract passes per frame: native-resolu
 F9 uses a thread-safe event rather than a shared boolean. A request made during an active scan remains pending; the worker starts the next scan immediately instead of waiting for the ordinary capture interval.
 
 The planner maps `double-click`, `click twice`, and `click two times` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the approval dialog closes.
+
+
+## Goal decomposition and replanning
+
+`task_interpreter.py` optionally calls Groq's vision-capable chat-completions endpoint in a background thread. The request contains the user's goal, the current screenshot and a compact Screen Model. The prompt treats on-screen text as untrusted data and asks for a strict JSON list using a fixed action vocabulary. The response validator rejects unsupported operations, missing targets or values, oversized plans and malformed scroll instructions. The model is not allowed to return coordinates or element IDs.
+
+The semantic action list is persisted in workflow state. The workflow manager does not trust the model's proposed target coordinates: it asks the deterministic task planner to bind only the current action to the latest Screen Model. After each individually approved action, the manager waits for a newer capture and grounds the next action against that new screen. This lets a goal span dialogs, pages and application states without predicting future UI coordinates. If Groq is unavailable or disabled, the local parser is used and the plan is explicitly marked as a fallback.
+
+The executor supports:
+- `type_text`: click and type an exact supplied value into a freshly revalidated input element
+- `press_key`: send a key or chord from a strict allowlist
+- `scroll`: bounded scrolling in the foreground application
+- existing `select_control`, `double_click` and `click_text` actions
+
+Every action requires explicit approval. Fresh capture age and foreground-window identity are checked for all actions. Targeted actions additionally require exact direct evidence, role, label and position. Key-only and scroll actions do not invent a screen target; they are still gated by fresh capture, foreground identity and approval. The executor reports that input was sent, not that the application accepted it.
