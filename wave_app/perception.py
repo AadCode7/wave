@@ -5,6 +5,7 @@ import ctypes
 import logging
 import platform
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -271,8 +272,10 @@ class PerceptionEngine:
 
     def scan_once(self) -> tuple[ScreenSnapshot, np.ndarray]:
         started = time.perf_counter()
+        capture_started_at = datetime.now(timezone.utc).isoformat()
         frame, width, height = self.capture()
         snapshot = ScreenSnapshot.create(width, height)
+        snapshot.captured_at = capture_started_at
         snapshot.changed_percent = self._change_percent(frame)
         self._windows_ui(snapshot)
         self._ocr(frame, snapshot)
