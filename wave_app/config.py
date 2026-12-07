@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +11,20 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _normalize_tesseract_path(value: str | None) -> str:
+    """Normalize common Windows .env path escaping mistakes.
+
+    python-dotenv interprets \\t inside double-quoted values as a tab. Recover
+    the common accidental tab before 'esseract.exe'; single quotes or forward
+    slashes in .env are still the recommended configuration.
+    """
+    path = (value or "").strip()
+    if len(path) >= 2 and path[0] == path[-1] and path[0] in {"'", '"'}:
+        path = path[1:-1]
+    path = re.sub(r"\t(?=esseract\.exe$)", r"\\t", path, flags=re.IGNORECASE)
+    return os.path.expandvars(os.path.expanduser(path))
 
 
 @dataclass(frozen=True)
@@ -33,7 +48,7 @@ class AppConfig:
     def from_environment(cls) -> "AppConfig":
         try:
             from dotenv import load_dotenv
-            load_dotenv()
+            load_dotenv(override=False)
         except ImportError:
             pass
 
@@ -47,7 +62,7 @@ class AppConfig:
             groq_model=os.getenv("GROQ_MODEL", "").strip(),
             groq_timeout_seconds=max(5, int(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))),
             ocr_language=os.getenv("WAVE_OCR_LANGUAGE", "eng").strip() or "eng",
-            tesseract_cmd=os.getenv("TESSERACT_CMD", "").strip(),
+            tesseract_cmd=_normalize_tesseract_path(os.getenv("TESSERACT_CMD")),
             log_level=os.getenv("WAVE_LOG_LEVEL", "INFO").upper(),
             log_file=os.getenv("WAVE_LOG_FILE", "logs/wave.log"),
             max_ocr_items=max(10, int(os.getenv("WAVE_MAX_OCR_ITEMS", "80"))),
@@ -61,7 +76,6 @@ class AppConfig:
     def safe_summary(self) -> dict[str, object]:
         return {
             "capture_interval_ms": self.capture_interval_ms,
-            "overlay_fps": self.overlay_fps,
             "ocr": self.enable_ocr,
             "windows_ui": self.enable_windows_ui,
             "groq_enabled": self.enable_groq,

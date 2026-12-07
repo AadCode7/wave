@@ -1,4 +1,4 @@
-"""Console and rotating-file logging."""
+"""Console logging with a bounded, self-overwriting log file."""
 from __future__ import annotations
 
 import logging
@@ -23,7 +23,11 @@ def configure_logging(level: str = "INFO", log_file: str = "logs/wave.log") -> N
     try:
         path = Path(log_file)
         path.parent.mkdir(parents=True, exist_ok=True)
-        file_handler = RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        # Once the active log reaches 2 MB, truncate and start a fresh log.
+        # backupCount=0 deliberately prevents an ever-growing archive.
+        file_handler = RotatingFileHandler(
+            path, maxBytes=2_000_000, backupCount=0, encoding="utf-8"
+        )
         file_handler.setFormatter(formatter)
         root.addHandler(file_handler)
     except OSError:

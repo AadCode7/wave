@@ -1,38 +1,31 @@
 # Development Progress
 
-## 2026-12-07 - Phase 1 implementation
+## 2026-12-07 - Phase 1 and perception refinements
 
 ### Implemented
-- Established a modular Python application structure.
-- Added a transparent, borderless, click-through PySide6 overlay with an animated wave.
-- Added MSS desktop capture and OpenCV frame-change measurement.
-- Added optional Tesseract OCR and Windows UI Automation.
-- Added a serializable Screen Graph with element IDs, bounding boxes, text, confidence and source.
-- Added optional Groq vision Q&A, explicitly disabled by default and invoked only on user request.
-- Added startup diagnostics, console logging, rotating log files and runtime scan metrics.
-- Added global hotkeys and a system-tray menu.
-- Added platform-independent Screen Graph unit tests and setup documentation.
+- Transparent click-through desktop overlay, MSS capture, OpenCV change measurement, Tesseract OCR and Windows UI Automation.
+- Structured Screen Graph with labels, coordinates, confidence and detection source.
+- Optional Groq screen Q&A, disabled unless explicitly configured.
+- Startup diagnostics, console/file logging, global hotkeys and unit tests.
+- Replaced invalid pywinauto active-window lookup with the Windows foreground HWND API.
 
-### Follow-up fix - Windows UI Automation
-
-- Replaced the invalid `Desktop.get_active()` call. The active application is now resolved using the Windows `GetForegroundWindow()` API and wrapped by pywinauto using its HWND.
-- Inspect the foreground window first, followed by other top-level windows, so active-app controls are prioritized.
-- Handle a missing foreground HWND or an unwrappable window without aborting the scan.
-- Rate-limit persistent UI Automation warnings to one per 15 seconds.
-- Added unit tests for foreground-window wrapping, no active HWND, and wrapper failures.
-- Clarified the local `TESSERACT_CMD` setup instructions. The configured executable is checked during startup.
+### Refinements from desktop testing
+- Log file now truncates itself at approximately 2 MB; no backup files accumulate.
+- Tesseract configuration normalizes the common double-quoted Windows `\\t` escape issue and validates the configured executable path during startup. Single quotes or forward slashes are recommended in `.env`.
+- Replaced the horizontal left-to-right line with a roaming whirlpool visualization. The focal point visits clickable UI Automation elements first, then other UIA controls and OCR text. Fine spiral filaments and rays link the focus to nearby detected elements.
+- Added F10 on-demand capture audit. It saves the latest screenshot and matching Screen Graph to `diagnostics/latest_capture.png` and `diagnostics/latest_screen_graph.json`. These files can contain sensitive screen data and are local-only.
+- Added regression tests for Tesseract path normalization.
 
 ### Verification status
-- Previous Windows GitHub Actions run passed dependency installation, Python compilation and unit tests.
-- The follow-up changes are covered by additional unit tests and the Windows CI workflow. The new workflow result must be checked before claiming those tests passed.
-- Local Windows desktop behaviour still requires validation on the user's machine.
+- Changes committed to main; new Windows CI run must complete before marking the updated tests passed.
+- User desktop test confirms screen capture returns 1920x1080 frames and UI Automation can enumerate 100 controls in File Explorer.
+- OCR was still blocked by a malformed Tesseract path in the user's .env; this update addresses the likely dotenv backslash-tab issue.
+- Capture accuracy must be validated using F10 image/graph pair and comparison with visible UI labels and coordinates.
 - No mouse/keyboard action capability is included in Phase 1.
 
-### Next validation on the Windows machine
-1. Install dependencies and configure `TESSERACT_CMD` in the local `.env` file.
-2. Run `python -m compileall -q run.py wave_app tests`.
-3. Run `python -m unittest discover -s tests -v`.
-4. Launch `python run.py` and confirm startup reports Tesseract as available.
-5. Confirm `OCR complete: N text regions detected` and `Windows UI Automation: N controls detected; active window=...` appear in the log.
-6. Test with Notepad, File Explorer, Windows Settings and a browser.
-7. Verify F8, F9, Ctrl+Shift+Space and Ctrl+Shift+Q.
+### Next validation
+1. Pull main and replace the Tesseract .env entry with the single-quoted path shown in README.
+2. Restart Wave; confirm startup reports Tesseract available and `OCR complete: N text regions detected`.
+3. Press F10 and inspect both diagnostic files locally.
+4. Test File Explorer, Notepad, a browser and Settings; compare graph labels/coordinates with the visible interface.
+5. Send the Tesseract startup check, OCR counts, UIA counts and any misidentified elements before proceeding.

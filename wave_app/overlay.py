@@ -1,11 +1,15 @@
-"""Transparent desktop overlay and lightweight screen-question dialog."""
+"""Transparent desktop overlay with a roaming whirlpool scan visualization."""
 from __future__ import annotations
 
 import ctypes
+import json
 import logging
-import platform
 import math
+import platform
+from datetime import datetime
+from pathlib import Path
 
+import cv2
 from PySide6.QtCore import Qt, QTimer, QPointF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPainterPath
 from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, QSystemTrayIcon, QMenu
@@ -16,6 +20,14 @@ from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 
 logger = logging.getLogger(__name__)
+
+
+def _element_priority(element) -> tuple[int, int, int]:
+    """Higher-value interactive and labelled elements are visited first."""
+    clickable_rank = 0 if element.clickable else 1
+    source_rank = 0 if element.source == "uia" else 1
+    text_rank = 0 if element.text.strip() else 1
+    return clickable_rank, source_rank, text_rank
 
 
 class WaveOverlay(QWidget):
@@ -31,7 +43,7 @@ class WaveOverlay(QWidget):
         self.scan_phase = 0.0
         self.paused = False
         self.status = "Starting"
-        self.element_points: list[tuple[int, int, str]] = []
+        self.element_points: list[tuple[int, int, str, bool]] = []
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -71,6 +83,7 @@ class WaveOverlay(QWidget):
         self.tray.setToolTip("Wave Screen Crawler")
         menu = QMenu()
         menu.addAction("Scan now", self.worker.request_scan)
+        menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
         menu.addAction("Ask about screen", self.ask_about_screen)
         menu.addAction("Pause / Resume", self.toggle_pause)
         menu.addSeparator()
@@ -97,28 +110,65 @@ class WaveOverlay(QWidget):
         self.hotkeys.pause_toggle.connect(self.toggle_pause)
         self.hotkeys.scan_now.connect(self.worker.request_scan)
         self.hotkeys.ask.connect(self.ask_about_screen)
+        self.hotkeys.save_diagnostics.connect(self.save_capture_diagnostics)
         self.hotkeys.quit_requested.connect(QApplication.quit)
         self._answer_ready.connect(self._show_answer)
 
     def show_overlay(self) -> None:
         self.show()
         self.raise_()
-        logger.info("Transparent wave overlay shown")
+        logger.info("Transparent whirlpool overlay shown")
 
     def _advance_animation(self) -> None:
         if not self.paused:
-            self.scan_phase = (self.scan_phase + 0.0045) % 1.0
+            self.scan_phase = (self.scan_phase + 0.0028) % 1.0
             self.update()
 
     def _on_snapshot(self, snapshot: ScreenSnapshot, frame) -> None:
         self.snapshot = snapshot
+        ordered = sorted(snapshot.elements, key=_element_priority)
         self.element_points = [
-            (x + width // 2, y + height // 2, element.text[:34])
-            for element in snapshot.elements
+            (x + width // 2, y + height // 2, element.text[:34], element.clickable)
+            for element in ordered
             for x, y, width, height in [element.bounds]
+            if width > 0 and height > 0
         ]
-        logger.info("Overlay updated with %d detected screen elements", len(self.element_points))
+        logger.info(
+            "Overlay updated: %d elements | %d interactive | active=%s",
+            len(self.element_points),
+            sum(1 for item in self.element_points if item[3]),
+            snapshot.active_window,
+        )
         self.update()
+
+    def save_capture_diagnostics(self) -> None:
+        """Save the latest captured frame and matching semantic graph on explicit request."""
+        if self.snapshot is None:
+            QMessageBox.information(None, "Wave diagnostics", "No completed screen scan is available yet.")
+            return
+        try:
+            folder = Path("diagnostics")
+            folder.mkdir(parents=True, exist_ok=True)
+            frame_path = folder / "latest_capture.png"
+            graph_path = folder / "latest_screen_graph.json"
+            # The frame is supplied with the most recent snapshot through _last_frame.
+            if not hasattr(self, "_last_frame") or self._last_frame is None:
+                raise RuntimeError("The latest captured image is not available.")
+            if not cv2.imwrite(str(frame_path), self._last_frame):
+                raise OSError("OpenCV could not write the diagnostic screenshot.")
+            graph_path.write_text(
+                json.dumps(self.snapshot.to_dict(), indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            logger.info("Capture diagnostics saved: %s and %s", frame_path, graph_path)
+            QMessageBox.information(
+                None, "Wave diagnostics saved",
+                "Saved the latest screen image and matching detected-element map to the diagnostics folder. "
+                "These files may contain private on-screen information; review them before sharing.",
+            )
+        except Exception as exc:
+            logger.exception("Could not save capture diagnostics")
+            QMessageBox.warning(None, "Wave diagnostics", f"Could not save diagnostics: {exc}")
 
     def _on_status(self, status: str) -> None:
         self.status = status
@@ -158,7 +208,6 @@ class WaveOverlay(QWidget):
             return
         try:
             import mss
-            import cv2
             import numpy as np
             with mss.mss() as grabber:
                 shot = np.asarray(grabber.grab(grabber.monitors[0]))
@@ -184,30 +233,56 @@ class WaveOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         width, height = self.width(), self.height()
         painter.fillRect(self.rect(), Qt.GlobalColor.transparent)
-        x = self.scan_phase * width
-        path = QPainterPath()
-        for step in range(121):
-            y = step / 120 * height
-            wave_x = x + math.sin(y / max(1, height) * math.tau * 1.5 + self.scan_phase * 8) * 34
-            wave_x += math.sin(y / max(1, height) * math.tau * 4 - self.scan_phase * 5) * 8
-            if step == 0:
-                path.moveTo(wave_x, y)
-            else:
-                path.lineTo(wave_x, y)
-        painter.setPen(QPen(QColor(30, 210, 235, 32), 13))
-        painter.drawPath(path)
-        painter.setPen(QPen(QColor(105, 235, 255, 115), 1.2))
-        painter.drawPath(path)
-        for px, py, label in self.element_points:
-            distance = abs(px - x)
-            if distance < 210:
-                alpha = int(105 * (1 - distance / 210))
-                painter.setPen(QPen(QColor(95, 225, 255, alpha), 0.8))
-                painter.drawLine(QPointF(x, py), QPointF(px, py))
-                painter.setBrush(QColor(100, 230, 255, min(150, alpha + 20)))
+
+        # The focal point visits important controls first, then labelled text and
+        # remaining controls. With no elements, it follows a slow expanding spiral.
+        if self.element_points:
+            index = min(len(self.element_points) - 1, int(self.scan_phase * len(self.element_points)))
+            fx, fy, _, _ = self.element_points[index]
+            next_index = (index + 1) % len(self.element_points)
+            nx, ny, _, _ = self.element_points[next_index]
+            blend = (self.scan_phase * len(self.element_points)) % 1.0
+            fx = fx + (nx - fx) * blend
+            fy = fy + (ny - fy) * blend
+        else:
+            angle = self.scan_phase * math.tau * 3
+            radius = min(width, height) * (0.08 + 0.38 * self.scan_phase)
+            fx = width / 2 + math.cos(angle) * radius
+            fy = height / 2 + math.sin(angle) * radius
+
+        # Fine spiral filaments around a moving focal point create the whirlpool.
+        for arm in range(3):
+            spiral = QPainterPath()
+            for step in range(150):
+                t = step / 149
+                theta = t * math.tau * 2.6 + self.scan_phase * math.tau * 2 + arm * math.tau / 3
+                radius = 5 + t * 112
+                px = fx + math.cos(theta) * radius
+                py = fy + math.sin(theta) * radius * 0.72
+                if step == 0:
+                    spiral.moveTo(px, py)
+                else:
+                    spiral.lineTo(px, py)
+            painter.setPen(QPen(QColor(45, 220, 245, 22), 5))
+            painter.drawPath(spiral)
+            painter.setPen(QPen(QColor(105, 235, 255, 105), 0.75))
+            painter.drawPath(spiral)
+
+        # Thin rays connect the whirlpool centre to nearby recognized objects.
+        for px, py, label, clickable in self.element_points:
+            distance = math.hypot(px - fx, py - fy)
+            if distance < 520:
+                alpha = int(95 * (1 - distance / 520))
+                painter.setPen(QPen(QColor(90, 225, 255, alpha), 0.65 if not clickable else 1.15))
+                painter.drawLine(QPointF(fx, fy), QPointF(px, py))
+                painter.setBrush(QColor(105, 235, 255, min(170, alpha + 25)))
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(QPointF(px, py), 2.2, 2.2)
-        painter.setPen(QColor(160, 225, 235, 155))
+                painter.drawEllipse(QPointF(px, py), 2.5 if clickable else 1.6, 2.5 if clickable else 1.6)
+
+        painter.setBrush(QColor(130, 245, 255, 175))
+        painter.setPen(QPen(QColor(130, 245, 255, 190), 1))
+        painter.drawEllipse(QPointF(fx, fy), 4.0, 4.0)
+        painter.setPen(QColor(160, 225, 235, 190))
         painter.setFont(QFont("Segoe UI", 9))
         painter.drawText(18, 28, f"WAVE  |  {self.status.upper()}  |  ELEMENTS {len(self.element_points)}")
         painter.end()

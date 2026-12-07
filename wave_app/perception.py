@@ -5,6 +5,7 @@ import ctypes
 import logging
 import platform
 import time
+from pathlib import Path
 from typing import Any
 
 import cv2
@@ -64,6 +65,11 @@ def run_startup_diagnostics(config: AppConfig) -> list[Any]:
         try:
             import pytesseract
             if config.tesseract_cmd:
+                if not Path(config.tesseract_cmd).is_file():
+                    raise FileNotFoundError(
+                        f"TESSERACT_CMD points to a file that does not exist: {config.tesseract_cmd!r}. "
+                        "Use single quotes or forward slashes in .env."
+                    )
                 pytesseract.pytesseract.tesseract_cmd = config.tesseract_cmd
             version = str(pytesseract.get_tesseract_version())
             checks.append(Check("Tesseract OCR", f"available ({version.splitlines()[0]})"))
