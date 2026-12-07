@@ -5,7 +5,7 @@ from wave_app.task_interpreter import _normalise_actions, _fallback_actions
 
 class TaskInterpreterTests(unittest.TestCase):
     def test_normalises_grounded_semantic_action_sequence(self):
-        actions, summary = _normalise_actions({
+        actions, summary, goal_complete = _normalise_actions({
             "goal_summary": "Create a folder in Documents",
             "actions": [
                 {
@@ -28,6 +28,7 @@ class TaskInterpreterTests(unittest.TestCase):
             ],
         })
         self.assertEqual(summary, "Create a folder in Documents")
+        self.assertFalse(goal_complete)
         self.assertEqual([item["operation"] for item in actions], [
             "double_click", "press_key", "type_text", "press_key"
         ])
@@ -64,6 +65,19 @@ class TaskInterpreterTests(unittest.TestCase):
             _normalise_actions({
                 "actions": [{"operation": "press_key", "key": "CTRL+ALT+DELETE"}]
             })
+
+    def test_accepts_empty_action_list_only_when_goal_is_complete(self):
+        actions, summary, goal_complete = _normalise_actions({
+            "goal_summary": "The folder is created",
+            "goal_complete": True,
+            "actions": [],
+        })
+        self.assertEqual(actions, [])
+        self.assertTrue(goal_complete)
+
+    def test_rejects_empty_action_list_when_goal_is_not_complete(self):
+        with self.assertRaises(ValueError):
+            _normalise_actions({"goal_complete": False, "actions": []})
 
 
 if __name__ == "__main__":
