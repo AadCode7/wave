@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 SCHEMA_NAME = "wave.task_plan"
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 _DEFAULT_MAX_AGE_SECONDS = 30
 _STOP_WORDS = {
     "a", "an", "the", "to", "on", "in", "at", "for", "from", "with",
@@ -440,6 +440,7 @@ def build_task_plan(
                 "target_label": selected["label"],
                 "target_bounds": selected["bounds"],
                 "evidence_ids": selected["evidence_ids"],
+                "text_value": action.get("text_value", ""),
                 "depends_on": [previous_step] if previous_step is not None else [],
                 "requires_user_approval": True,
             })
