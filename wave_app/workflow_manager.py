@@ -94,7 +94,7 @@ class ScreenTransitionManager:
             self.blockers = ["A task instruction is required."]
             return self.to_dict()
 
-        self.actions = list(actions) if actions else _parse_actions(self.instruction)
+        self.actions = list(actions) if actions is not None else _parse_actions(self.instruction)
         self.goal_summary = goal_summary or self.instruction
         self.plan_source = plan_source
         self.plan_warning = plan_warning
