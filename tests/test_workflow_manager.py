@@ -239,6 +239,9 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["operation"], "press_key")
         self.assertEqual(step["key"], "CTRL+L")
         self.assertEqual(step["target_element_id"], "")
+        self.assertIn("created_at", state["current_plan"])
+        self.assertIn("screen_capture", state["current_plan"])
+        self.assertFalse(state["current_plan"]["policy"]["targets_must_exist_in_screen_model"])
 
     def test_semantic_scroll_action_is_bounded_and_requires_approval(self):
         manager = ScreenTransitionManager()
