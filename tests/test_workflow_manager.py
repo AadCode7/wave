@@ -97,21 +97,39 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["current_action_index"], 0)
         self.assertTrue(state["blockers"])
 
-    def test_missing_next_target_blocks_then_retry_can_replan(self):
+    def test_missing_next_target_is_retried_automatically(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
         manager.start("type into Email then click Continue", first)
         manager.confirm_step_completed()
         later = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat(), include_continue=False)
         state = manager.on_fresh_screen(later)
-        self.assertEqual(state["status"], "blocked")
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
         self.assertEqual(state["current_action_index"], 1)
+        self.assertEqual(state["automatic_target_retries"], 1)
 
-        manager.request_retry_scan()
         retry = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat())
         state = manager.on_fresh_screen(retry)
         self.assertEqual(state["status"], "awaiting_user_action")
         self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Continue")
+
+    def test_initial_missing_target_gets_two_automatic_retries_then_blocks(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model(include_continue=False)
+        state = manager.start("click Sign Out", first)
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+        self.assertEqual(state["automatic_target_retries"], 1)
+
+        second = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat(), include_continue=False)
+        state = manager.on_fresh_screen(second)
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+        self.assertEqual(state["automatic_target_retries"], 2)
+
+        third = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat(), include_continue=False)
+        state = manager.on_fresh_screen(third)
+        self.assertEqual(state["status"], "blocked")
+        self.assertEqual(state["automatic_target_retries"], 2)
+        self.assertTrue(any("not found" in item for item in state["blockers"]))
 
     def test_workflow_finishes_after_last_confirmed_step_and_fresh_scan(self):
         manager = ScreenTransitionManager()
