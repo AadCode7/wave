@@ -21,6 +21,10 @@ class HotkeyBridge(QObject):
         super().__init__()
         self.listener = None
 
+    def _request_scan(self) -> None:
+        logger.info("Global hotkey F9 received; requesting an immediate screen scan")
+        self.scan_now.emit()
+
     def start(self) -> None:
         if platform.system() != "Windows":
             logger.warning("Global hotkeys are only enabled on Windows in this release")
@@ -29,7 +33,7 @@ class HotkeyBridge(QObject):
             from pynput import keyboard
             hotkeys = {
                 "<f8>": self.pause_toggle.emit,
-                "<f9>": self.scan_now.emit,
+                "<f9>": self._request_scan,
                 "<f10>": self.save_diagnostics.emit,
                 "<ctrl>+<shift>+<space>": self.ask.emit,
                 "<ctrl>+i": self.plan_task.emit,
