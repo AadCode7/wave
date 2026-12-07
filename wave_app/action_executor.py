@@ -59,7 +59,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     if expected_roles is None:
         raise ActionExecutionError(
             "This executor supports focusing an input, selecting a UI control, "
-            "or clicking explicitly named OCR-detected text."
+            "or clicking explicitly named visible text."
         )
     proposed_label = " ".join(str(step.get("target_label") or "").split())
     planned_bounds = step.get("target_bounds") or {}
@@ -141,6 +141,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     if target.get("role") not in expected_roles:
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
 
+    actual_label = " ".join(str(target.get("text") or "").split())
     if operation == "click_text":
         direct_text_evidence = [
             item for item in target.get("evidence") or []
@@ -162,7 +163,6 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     ) and not str(target.get("text") or "").strip():
         raise ActionExecutionError("The target label is inferred. WAVE will not execute inferred targets.")
 
-    actual_label = " ".join(str(target.get("text") or "").split())
     if not actual_label or actual_label.casefold() != proposed_label.casefold():
         raise ActionExecutionError("The target label changed or is no longer directly observed.")
 
