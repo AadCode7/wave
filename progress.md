@@ -254,3 +254,31 @@
 
 ### Verification
 - GitHub Actions Run #85 passed: Python compilation succeeded and all 61 unit tests passed.
+
+
+## 2026-12-07 - OCR coverage and controlled double-click actions
+
+### Problems addressed
+- A single Tesseract sparse-text pass could miss small or low-contrast labels. F9 requests could also be delayed if a scan was already running.
+- The planner treated double-click language as an ordinary click and interpreted `open folder DSP` as a single selection.
+- The workflow manager rebuilt each action instruction, so gesture intent needed to survive that reconstruction.
+- Approval text and completion diagnostics described only single clicks.
+
+### Changes
+- Added a native-resolution OCR pass and a second 1.5x enlarged CLAHE contrast-enhanced pass. Both are grouped into line regions, mapped back to desktop coordinates, deduplicated by text and geometry, and ranked by confidence.
+- Lowered the OCR word-confidence floor from 0.30 to 0.20 and raised the default retained text-region limit from 80 to 160.
+- Replaced the worker's shared scan-request boolean with a thread-safe Event. F9/tray scan requests made during an active capture remain queued and bypass the normal polling delay after that capture. F9 is now logged explicitly.
+- Added explicit `double_click` intent for `double-click NAME`, `click NAME twice`, `click two times on NAME`, and `open folder NAME`.
+- Folder-open requests can only target directly observed actionable UI Automation controls. OCR-only text cannot be used to infer a folder.
+- The executor sends two mouse clicks for an approved double-click, retaining the existing fresh-capture, foreground-window, exact-label, position, evidence and bounds validation.
+- The workflow manager preserves the gesture while replanning. The approval dialog names the exact operation, and completion reporting counts physical mouse clicks accurately.
+- Updated task-plan schema, README, architecture and environment example. Default `WAVE_MAX_OCR_ITEMS` is now 160.
+- Added tests for enhanced OCR deduplication/coordinate scaling, thread-safe scan requests, double-click phrase parsing, folder-open planning, workflow intent retention and two-click execution.
+
+### Current capability boundary
+- Supported WAVE actions now include single click, double-click, and input focus. It still does not type text, press keyboard shortcuts, scroll, drag, or submit forms.
+- Two-pass OCR costs more CPU time. On the user's i3 laptop, capture intervals may stretch while OCR is processing; the worker does not run scans concurrently.
+- OCR and UI Automation still cannot guarantee access to every custom-rendered, protected, or inaccessible interface. F10 diagnostics remain the best way to identify whether a miss is in capture, OCR, UIA, matching, or execution.
+
+### Verification
+- New GitHub Actions run is pending. Do not treat the changes as validated until compilation and the full unit suite pass.
