@@ -61,26 +61,50 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     proposed_label = " ".join(str(step.get("target_label") or "").split())
     planned_bounds = step.get("target_bounds") or {}
     target = matches[0] if len(matches) == 1 else None
+    has_planned_bounds = all(
+        type(planned_bounds.get(key)) is int
+        for key in ("x", "y", "width", "height")
+    )
+    planned_center = (
+        planned_bounds["x"] + planned_bounds["width"] / 2,
+        planned_bounds["y"] + planned_bounds["height"] / 2,
+    ) if has_planned_bounds else None
+    screen = (screen_model.get("capture") or {}).get("screen") or {}
+    screen_width, screen_height = screen.get("width", 0), screen.get("height", 0)
+    max_distance = max(20.0, min(screen_width, screen_height) * 0.015)
 
     def label_matches(item: dict[str, Any]) -> bool:
         observed = " ".join(str(item.get("text") or "").split())
         return bool(observed) and observed.casefold() == proposed_label.casefold()
 
-    # UIA traversal order can change between scans. If the old generated ID
-    # disappeared or now points at another control, resolve by exact observed
-    # label + role + proximity to the originally proposed bounding box.
-    if target is None or target.get("role") != expected_role or not label_matches(target):
-        if not all(type(planned_bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+    def position_distance(item: dict[str, Any]) -> float:
+        bounds = item.get("bounds") or {}
+        if planned_center is None or not all(
+            type(bounds.get(key)) is int for key in ("x", "y", "width", "height")
+        ):
+            return float("inf")
+        center = (
+            bounds["x"] + bounds["width"] / 2,
+            bounds["y"] + bounds["height"] / 2,
+        )
+        return (
+            (center[0] - planned_center[0]) ** 2
+            + (center[1] - planned_center[1]) ** 2
+        ) ** 0.5
+
+    # UIA traversal order can change between scans. Re-identify by exact
+    # observed label + role + original position if the ID moved or changed.
+    target_needs_revalidation = (
+        target is None
+        or target.get("role") != expected_role
+        or not label_matches(target)
+        or (has_planned_bounds and position_distance(target) > max_distance)
+    )
+    if target_needs_revalidation:
+        if not has_planned_bounds:
             raise ActionExecutionError(
                 "The target ID changed and the plan has no valid original position for revalidation."
             )
-        planned_center = (
-            planned_bounds["x"] + planned_bounds["width"] / 2,
-            planned_bounds["y"] + planned_bounds["height"] / 2,
-        )
-        screen = (screen_model.get("capture") or {}).get("screen") or {}
-        screen_width, screen_height = screen.get("width", 0), screen.get("height", 0)
-        max_distance = max(20.0, min(screen_width, screen_height) * 0.015)
         revalidated = []
         for item in elements:
             if item.get("role") != expected_role or not label_matches(item):
@@ -96,17 +120,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
                     continue
             elif not item.get("actionable"):
                 continue
-            bounds = item.get("bounds") or {}
-            if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
-                continue
-            center = (
-                bounds["x"] + bounds["width"] / 2,
-                bounds["y"] + bounds["height"] / 2,
-            )
-            distance = (
-                (center[0] - planned_center[0]) ** 2
-                + (center[1] - planned_center[1]) ** 2
-            ) ** 0.5
+            distance = position_distance(item)
             if distance <= max_distance:
                 revalidated.append((distance, item))
         revalidated.sort(key=lambda pair: pair[0])
