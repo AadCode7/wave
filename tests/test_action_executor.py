@@ -38,6 +38,7 @@ class ActionExecutorTests(unittest.TestCase):
             "operation": "select_control",
             "target_element_id": "screen_0001",
             "target_label": "Continue",
+            "target_bounds": {"x": 100, "y": 180, "width": 120, "height": 36},
             "evidence_ids": ["uia_001"],
         }
 
@@ -132,6 +133,50 @@ class ActionExecutorTests(unittest.TestCase):
             execute_approved_step(
                 self.step, self.model, approved=True, now=self.now,
                 foreground_title="Different App", mouse_controller=mouse,
+            )
+        self.assertEqual(mouse.clicks, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_revalidates_same_control_when_uia_element_ids_are_reordered(self, _platform):
+        reordered = {**self.model, "elements": [
+            {
+                "id": "screen_0001", "role": "interactive_control", "text": "Delete",
+                "actionable": True,
+                "bounds": {"x": 500, "y": 500, "width": 100, "height": 36},
+                "relationships": [],
+                "evidence": [{"id": "uia_009", "source": "uia", "text": "Delete"}],
+            },
+            {
+                "id": "screen_0002", "role": "interactive_control", "text": "Continue",
+                "actionable": True,
+                "bounds": {"x": 102, "y": 181, "width": 118, "height": 35},
+                "relationships": [],
+                "evidence": [{"id": "uia_010", "source": "uia", "text": "Continue"}],
+            },
+        ]}
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            self.step, reordered, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (161, 198))
+        self.assertEqual(result["target_element_id"], "screen_0001")
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_revalidation_does_not_choose_same_label_far_away(self, _platform):
+        moved = {**self.model, "elements": [{
+            "id": "screen_0002", "role": "interactive_control", "text": "Continue",
+            "actionable": True,
+            "bounds": {"x": 600, "y": 600, "width": 120, "height": 36},
+            "relationships": [],
+            "evidence": [{"id": "uia_010", "source": "uia", "text": "Continue"}],
+        }]}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, moved, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
             )
         self.assertEqual(mouse.clicks, [])
 
