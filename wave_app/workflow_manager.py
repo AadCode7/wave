@@ -15,6 +15,7 @@ from wave_app.task_planner import _parse_actions, build_task_plan
 
 SCHEMA_NAME = "wave.workflow_session"
 SCHEMA_VERSION = "1.1"
+MAX_AUTOMATIC_TARGET_RETRIES = 2
 
 
 def _timestamp(value: Any) -> datetime | None:
@@ -66,6 +67,7 @@ class ScreenTransitionManager:
         self.screen_change_detected: bool | None = None
         self.expected_capture_at: str | None = None
         self._step_confirmed = False
+        self._automatic_target_retries = 0
         self.blockers: list[str] = []
 
     @property
@@ -83,7 +85,30 @@ class ScreenTransitionManager:
         self.actions = _parse_actions(self.instruction)
         self.current_index = 0
         self._plan_current(screen_model)
+        self._arm_missing_target_retry(screen_model)
         return self.to_dict()
+
+    def _arm_missing_target_retry(self, screen_model: dict[str, Any]) -> None:
+        """Retry transient target misses on later captures, with a strict limit."""
+        if self.status != "blocked" or self._automatic_target_retries >= MAX_AUTOMATIC_TARGET_RETRIES:
+            return
+        target_was_missing = any(
+            "was not found as visible text or a control" in item
+            for item in self.blockers
+        )
+        if not target_was_missing:
+            return
+
+        captured_at = (screen_model.get("capture") or {}).get("captured_at")
+        if not _timestamp(captured_at):
+            return
+        self._automatic_target_retries += 1
+        self.expected_capture_at = captured_at
+        self.status = "awaiting_fresh_scan"
+        self.blockers = [
+            f"The target was not detected on this capture. Automatically rescanning "
+            f"({self._automatic_target_retries}/{MAX_AUTOMATIC_TARGET_RETRIES})."
+        ]
 
     def _action_instruction(self, action: dict[str, str]) -> str:
         verb = action["verb"]
@@ -253,9 +278,11 @@ class ScreenTransitionManager:
         if self._step_confirmed:
             self.current_index += 1
             self._step_confirmed = False
+            self._automatic_target_retries = 0
 
         self.expected_capture_at = None
         self._plan_current(screen_model)
+        self._arm_missing_target_retry(screen_model)
         return self.to_dict()
 
     def cancel(self) -> dict[str, Any]:
@@ -287,6 +314,7 @@ class ScreenTransitionManager:
             "last_capture_at": self.last_capture_at,
             "screen_change_detected": self.screen_change_detected,
             "awaiting_fresh_scan": self.awaiting_fresh_scan,
+            "automatic_target_retries": self._automatic_target_retries,
             "blockers": list(self.blockers),
             "execution_policy": {
                 "user_approval_required_for_each_action": True,
