@@ -53,8 +53,14 @@ def observe_node(state: WaveAgentState) -> dict[str, Any]:
     """Validate that the graph received a real, structured screen observation."""
     model = state.get("screen_model") or {}
     capture = model.get("capture") or {}
-    if not isinstance(model.get("elements"), list) or not capture.get("captured_at"):
-        error = "The agent graph requires a Screen Model with elements and a capture timestamp."
+    schema = model.get("schema") or {}
+    if (
+        schema.get("name") != "wave.screen_model"
+        or schema.get("version") != "1.1"
+        or not isinstance(model.get("elements"), list)
+        or not capture.get("captured_at")
+    ):
+        error = "The agent graph requires a valid Screen Model v1.1 with elements and a capture timestamp."
         return {"fatal_error": error, "trace": _trace(state, "observe", "rejected", error)}
     return {
         "trace": _trace(
@@ -212,7 +218,7 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
         "framework": "langgraph",
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
-        "grounded": not bool(state.get("grounding_feedback")),
+        "grounded": not bool(state.get("grounding_feedback")) and not bool(state.get("fatal_error")),
     }
     if state.get("fatal_error"):
         result.update({
