@@ -303,6 +303,33 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(result["input_character_count"], 17)
         self.assertNotIn("text_value", result)
 
+    @patch("wave_app.action_executor.time.sleep")
+    @patch("wave_app.action_executor._send_unicode_text")
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_production_typing_uses_native_unicode_when_no_test_keyboard_is_injected(
+        self, _platform, send_unicode, _sleep
+    ):
+        model = {**self.model, "elements": [{
+            "id": "email_input", "role": "input", "text": "Email",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+            "relationships": [],
+            "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "email_input",
+            "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
+            "evidence_ids": ["email_evidence"], "text_value": "Power & sleep – 30 минут",
+        }
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertEqual(mouse.clicks[0][1], 1)
+        send_unicode.assert_called_once_with("Power & sleep – 30 минут")
+        self.assertTrue(result["input_text_sent"])
+
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_type_text_rejects_empty_value_before_moving_or_clicking(self, _platform):
         model = {**self.model, "elements": [{
