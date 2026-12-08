@@ -15,7 +15,7 @@ from typing import Any
 
 from wave_app.config import AppConfig
 from wave_app.groq_http import GroqRateLimitError, build_groq_request, open_groq_url
-from wave_app.task_planner import _match_tokens, _parse_actions
+from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
 
