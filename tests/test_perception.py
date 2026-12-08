@@ -121,10 +121,12 @@ class EmptyEditableSurfaceTests(unittest.TestCase):
         fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True))
         snapshot = ScreenSnapshot.create(1920, 1080)
-        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
-             patch("wave_app.perception._get_active_window", return_value=foreground), \\
-             patch("wave_app.perception._enumerate_application_windows", return_value=[{"title": "Untitled - Notepad"}]), \\
-             patch.dict("sys.modules", {"pywinauto": fake_pywinauto}):
+        with (
+            patch("wave_app.perception.platform.system", return_value="Windows"),
+            patch("wave_app.perception._get_active_window", return_value=foreground),
+            patch("wave_app.perception._enumerate_application_windows", return_value=[{"title": "Untitled - Notepad"}]),
+            patch.dict("sys.modules", {"pywinauto": fake_pywinauto}),
+        ):
             engine._windows_ui(snapshot)
         self.assertEqual(len(snapshot.elements), 1)
         self.assertEqual(snapshot.elements[0].element_type, "edit")
