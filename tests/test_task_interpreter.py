@@ -1,6 +1,13 @@
+import io
+import json
 import unittest
+import urllib.error
+from unittest.mock import MagicMock, patch
 
+
+from wave_app.config import AppConfig
 from wave_app.task_interpreter import (
+    GroqTaskDecomposer,
     _normalise_actions,
     _fallback_actions,
     visible_target_inventory,
@@ -176,6 +183,54 @@ class TaskInterpreterTests(unittest.TestCase):
         })
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["target"], "Continue")
+
+
+    def test_groq_413_retries_once_without_screenshot(self):
+        config = AppConfig(
+            enable_groq=True,
+            groq_api_key="test-key",
+            groq_model="test-vision-model",
+        )
+        response_payload = {
+            "choices": [{
+                "message": {
+                    "content": json.dumps({
+                        "goal_summary": "Continue",
+                        "goal_complete": False,
+                        "actions": [{"operation": "click", "target": "Continue"}],
+                    })
+                }
+            }]
+        }
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            response_payload
+        ).encode("utf-8")
+        response.__exit__.return_value = False
+        too_large = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            413,
+            "Payload Too Large",
+            {},
+            io.BytesIO(b"request too large"),
+        )
+        with (
+            patch("wave_app.task_interpreter._encode_supervisor_image", return_value="encoded-image"),
+            patch("wave_app.task_interpreter.build_groq_request") as build_request,
+            patch("wave_app.task_interpreter.open_groq_url", side_effect=[too_large, response]),
+        ):
+            build_request.side_effect = lambda payload, key: payload
+            result = GroqTaskDecomposer(config).decompose(
+                "Click Continue",
+                self.make_screen_model(),
+                frame_bgr=object(),
+            )
+
+        self.assertEqual(result["source"], "groq_vision")
+        self.assertEqual(result["actions"][0]["target"], "Continue")
+        self.assertEqual(build_request.call_count, 2)
+        retry_content = build_request.call_args.args[0]["messages"][1]["content"]
+        self.assertEqual([item["type"] for item in retry_content], ["text"])
 
     def test_rejects_goal_complete_response_with_remaining_actions(self):
         with self.assertRaises(ValueError):
