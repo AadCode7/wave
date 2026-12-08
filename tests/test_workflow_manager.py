@@ -299,6 +299,69 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["goal_summary"], "Revised goal summary")
         self.assertEqual(state["plan_source"], "groq_vision")
 
+    def test_blocked_target_can_be_replaced_with_a_new_current_screen_action(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        state = manager.start(
+            "Open the requested settings",
+            first,
+            actions=[{
+                "verb": "click", "target_phrase": "Missing settings label",
+                "operation": "click", "required_role": "any",
+                "description": "Open the settings section",
+            }],
+        )
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+
+        second = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat())
+        state = manager.on_fresh_screen(second)
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+
+        third = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat())
+        state = manager.on_fresh_screen(third)
+        self.assertEqual(state["status"], "blocked")
+
+        state = manager.replace_current_action(
+            [{
+                "verb": "click", "target_phrase": "Continue",
+                "operation": "click", "required_role": "any",
+                "description": "Use the currently visible Continue control",
+            }],
+            third,
+            goal_summary="Continue using the control visible now",
+            plan_source="groq_vision",
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_action_index"], 0)
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Continue")
+        self.assertEqual(state["plan_source"], "groq_vision")
+
+    def test_blocked_current_action_can_be_marked_complete_without_execution(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        state = manager.start(
+            "Open the requested settings",
+            first,
+            actions=[{
+                "verb": "click", "target_phrase": "Missing settings label",
+                "operation": "click", "required_role": "any",
+                "description": "Open the settings section",
+            }],
+        )
+        second = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat())
+        manager.on_fresh_screen(second)
+        third = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat())
+        state = manager.on_fresh_screen(third)
+        self.assertEqual(state["status"], "blocked")
+
+        state = manager.replace_current_action(
+            [], third, goal_summary="The requested change is already visible",
+            plan_source="groq_vision", goal_complete=True,
+        )
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["action_count"], 0)
+        self.assertEqual(state["current_plan"], None)
+
     def test_adaptive_replan_can_mark_goal_complete(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
