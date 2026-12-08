@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import platform
+import time
 from threading import Thread
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,6 +98,8 @@ class WaveOverlay(QWidget):
         self._pending_approved_after: datetime | None = None
         self._planning_request_id = 0
         self._task_planning_active = False
+        self._groq_retry_not_before = 0.0
+        self._semantic_replan_attempted_action_index: int | None = None
         self.hotkeys = HotkeyBridge()
         self._setup_window()
         self._setup_tray()
@@ -258,6 +261,8 @@ class WaveOverlay(QWidget):
             instruction = self._pending_instruction
             self._pending_instruction = None
             self._pending_instruction_after = None
+            self._groq_retry_not_before = 0.0
+            self._semantic_replan_attempted_action_index = None
             model = build_screen_model(snapshot)
             frame_copy = frame.copy()
             self._planning_request_id += 1
@@ -295,61 +300,17 @@ class WaveOverlay(QWidget):
             )
             return
 
-        # A configured vision planner re-evaluates the remaining goal after every
-        # confirmed step. Missing-target retries still use the bounded local retry path.
+        # The supervisor is called only at workflow decision points, never on every
+        # background scan. It chooses one next action from the latest screen.
         if self._task_planning_active:
             return
 
         if self.workflow_manager.should_replan_after_fresh_capture and self.config.groq_ready:
-            state = self.workflow_manager.to_dict()
-            model = build_screen_model(snapshot)
-            frame_copy = frame.copy()
-            self._planning_request_id += 1
-            request_id = self._planning_request_id
-            self._task_planning_active = True
-            self.status = "Reassessing remaining goal from the new screen"
-            self.update()
-            fallback_remaining = state["planned_actions"][state["current_action_index"] + 1:]
-
-            def replan_in_background() -> None:
-                try:
-                    result = decompose_task(
-                        self.config,
-                        state["instruction"],
-                        model,
-                        frame_copy,
-                        completed_steps=state["completed_steps"],
-                        remaining_actions=fallback_remaining,
-                        fallback_actions=fallback_remaining,
-                        is_replan=True,
-                    )
-                except Exception as exc:
-                    logger.exception("Adaptive task replanning failed")
-                    result = {
-                        "source": "local_fallback",
-                        "goal_summary": state.get("goal_summary") or state["instruction"],
-                        "actions": fallback_remaining,
-                        "warning": str(exc),
-                        "goal_complete": False,
-                    }
-                self._task_plan_ready.emit({
-                    "mode": "replan",
-                    "request_id": request_id,
-                    "instruction": state["instruction"],
-                    "screen_model": model,
-                    "fallback_actions": fallback_remaining,
-                    "result": result,
-                })
-
-            Thread(
-                target=replan_in_background,
-                name="WaveTaskReplanner",
-                daemon=True,
-            ).start()
-            logger.info(
-                "Adaptive replan started: completed=%d remaining=%d",
-                len(state["completed_steps"]), len(fallback_remaining),
-            )
+            if time.monotonic() < self._groq_retry_not_before:
+                self.status = "Waiting for Groq's rate-limit window before replanning"
+                self.update()
+                return
+            self._start_goal_replan(snapshot, frame, mode="replan")
             return
 
         # Continue the same user instruction only after a newer scan arrives.
@@ -363,7 +324,21 @@ class WaveOverlay(QWidget):
                     self.status = "Target not detected yet; automatically rescanning"
                     self.worker.request_scan()
                 elif state["status"] == "blocked":
-                    QTimer.singleShot(0, self._show_workflow_blocker)
+                    blockers = state.get("blockers") or []
+                    missing_target = any(
+                        "was not found as visible text or a control" in item
+                        for item in blockers
+                    )
+                    action_index = state.get("current_action_index", 0)
+                    if (
+                        self.config.groq_ready
+                        and missing_target
+                        and self._semantic_replan_attempted_action_index != action_index
+                    ):
+                        self._semantic_replan_attempted_action_index = action_index
+                        self._start_goal_replan(snapshot, frame, mode="replan_current")
+                    else:
+                        QTimer.singleShot(0, self._show_workflow_blocker)
                 elif state["status"] == "completed":
                     QTimer.singleShot(0, self._show_workflow_completed)
                 logger.info(
@@ -374,6 +349,65 @@ class WaveOverlay(QWidget):
             except Exception:
                 logger.exception("Could not continue workflow from fresh screen")
 
+    def _start_goal_replan(self, snapshot: ScreenSnapshot, frame, *, mode: str) -> None:
+        """Ask the supervisor for one next action using this exact fresh capture."""
+        state = self.workflow_manager.to_dict()
+        model = build_screen_model(snapshot)
+        frame_copy = frame.copy()
+        self._planning_request_id += 1
+        request_id = self._planning_request_id
+        self._task_planning_active = True
+        self.status = (
+            "Finding a new action for the current screen"
+            if mode == "replan_current"
+            else "Reassessing the goal from the new screen"
+        )
+        self.update()
+
+        previous_action = state.get("current_action")
+        previous_context = [previous_action] if previous_action else []
+
+        def replan_in_background() -> None:
+            try:
+                result = decompose_task(
+                    self.config,
+                    state["instruction"],
+                    model,
+                    frame_copy,
+                    completed_steps=state["completed_steps"],
+                    remaining_actions=previous_context,
+                    fallback_actions=[],
+                    is_replan=True,
+                )
+            except Exception as exc:
+                logger.exception("Screen-aware task replanning failed")
+                result = {
+                    "source": "unavailable",
+                    "goal_summary": state.get("goal_summary") or state["instruction"],
+                    "actions": [],
+                    "warning": str(exc),
+                    "goal_complete": False,
+                    "deferred": True,
+                    "retry_after_seconds": 10,
+                }
+            self._task_plan_ready.emit({
+                "mode": mode,
+                "request_id": request_id,
+                "instruction": state["instruction"],
+                "screen_model": model,
+                "result": result,
+            })
+
+        Thread(
+            target=replan_in_background,
+            name="WaveScreenSupervisor",
+            daemon=True,
+        ).start()
+        logger.info(
+            "Screen supervisor request started: mode=%s completed=%d window=%s capture=%s",
+            mode, len(state["completed_steps"]), snapshot.active_window, snapshot.captured_at,
+        )
+
     def _on_task_plan_ready(self, payload: dict) -> None:
         """Accept a background semantic plan and begin fresh-screen-grounded execution."""
         if payload.get("request_id") != self._planning_request_id:
@@ -381,13 +415,50 @@ class WaveOverlay(QWidget):
             return
         self._task_planning_active = False
         result = payload.get("result") or {}
-        if payload.get("mode") == "replan":
+        mode = payload.get("mode", "initial")
+
+        if result.get("deferred") is True:
             try:
-                actions = result.get("actions") or []
-                if result.get("goal_complete") is not True and not actions:
-                    actions = payload.get("fallback_actions") or []
+                delay = max(1.0, min(3600.0, float(result.get("retry_after_seconds") or 10.0)))
+            except (TypeError, ValueError):
+                delay = 10.0
+            self._groq_retry_not_before = time.monotonic() + delay
+            self.status = f"Groq rate limited or unavailable; retrying in about {delay:.0f}s"
+            logger.warning(
+                "Supervisor request deferred: mode=%s delay_seconds=%.1f warning=%s",
+                mode, delay, result.get("warning", ""),
+            )
+            self.update()
+            if mode == "initial":
+                QMessageBox.warning(
+                    None, "WAVE task planning deferred",
+                    f"{result.get('warning') or 'Groq is temporarily unavailable.'}\n\n"
+                    "No desktop action was proposed. Press Ctrl+I to retry after the rate-limit window.",
+                )
+            elif mode == "replan_current":
+                QMessageBox.warning(
+                    None, "WAVE needs another screen-aware proposal",
+                    f"{result.get('warning') or 'Groq is temporarily unavailable.'}\n\n"
+                    "The current step was not executed. You can scan again and retry after the rate-limit window.",
+                )
+                QTimer.singleShot(0, self._show_workflow_blocker)
+            return
+
+        if mode == "replan":
+            actions = result.get("actions") or []
+            if result.get("goal_complete") is not True and not actions:
+                delay = 12.0
+                self._groq_retry_not_before = time.monotonic() + delay
+                self.status = "Supervisor did not produce a next action; retrying after a short pause"
+                logger.warning(
+                    "Supervisor returned no next action after a completed step: %s",
+                    result.get("warning", ""),
+                )
+                self.update()
+                return
+            try:
                 self.workflow_manager.replace_remaining_actions(
-                    actions,
+                    actions[:1],
                     goal_summary=result.get("goal_summary", payload["instruction"]),
                     plan_source=result.get("source", "local_fallback"),
                     plan_warning=result.get("warning", ""),
@@ -404,14 +475,50 @@ class WaveOverlay(QWidget):
                 elif state["status"] == "completed":
                     QTimer.singleShot(0, self._show_workflow_completed)
                 logger.info(
-                    "Adaptive replan applied: source=%s remaining=%d complete=%s status=%s",
-                    result.get("source"), len(actions), result.get("goal_complete"), state["status"],
+                    "Supervisor next action applied: source=%s action=%s complete=%s status=%s",
+                    result.get("source"),
+                    (actions[0].get("operation") if actions else "none"),
+                    result.get("goal_complete"),
+                    state["status"],
                 )
             except Exception:
                 logger.exception("Could not apply adaptive task replan")
                 QMessageBox.warning(
                     None, "WAVE replanning",
-                    "Could not update the remaining task plan. Check logs/wave.log.",
+                    "Could not update the next action. Check logs/wave.log.",
+                )
+            return
+
+        if mode == "replan_current":
+            actions = result.get("actions") or []
+            try:
+                state = self.workflow_manager.replace_current_action(
+                    actions[:1],
+                    payload["screen_model"],
+                    goal_summary=result.get("goal_summary", payload["instruction"]),
+                    plan_source=result.get("source", "local_fallback"),
+                    plan_warning=result.get("warning", ""),
+                    goal_complete=result.get("goal_complete") is True,
+                )
+                self._persist_workflow_state()
+                if state["status"] == "awaiting_user_action":
+                    QTimer.singleShot(0, self._show_workflow_step)
+                elif state["status"] == "awaiting_fresh_scan":
+                    self.status = "Checking the newly proposed target"
+                    self.worker.request_scan()
+                elif state["status"] == "blocked":
+                    QTimer.singleShot(0, self._show_workflow_blocker)
+                elif state["status"] == "completed":
+                    QTimer.singleShot(0, self._show_workflow_completed)
+                logger.info(
+                    "Blocked action replanned from current screen: source=%s actions=%d status=%s",
+                    result.get("source"), len(actions), state["status"],
+                )
+            except Exception:
+                logger.exception("Could not replace blocked action")
+                QMessageBox.warning(
+                    None, "WAVE replanning",
+                    "Could not replace the blocked action. Check logs/wave.log.",
                 )
             return
 
@@ -442,19 +549,17 @@ class WaveOverlay(QWidget):
                 plan_warning=result.get("warning", ""),
             )
             self._persist_workflow_state()
-            lines = [
-                f"{index}. {item.get('description') or item.get('verb') or item.get('operation')}"
-                for index, item in enumerate(actions, start=1)
-            ]
+            next_action = actions[0]
             summary = (
                 f"Goal: {result.get('goal_summary') or payload['instruction']}\n\n"
-                f"Proposed {len(actions)} action(s):\n" + "\n".join(lines)
+                "Next action only:\n"
+                f"{next_action.get('description') or next_action.get('verb') or next_action.get('operation')}"
             )
             if result.get("warning"):
                 summary += f"\n\nPlanning note: {result['warning']}"
             summary += (
-                "\n\nWAVE will re-detect the next target after every step. "
-                "Each action requires separate approval."
+                "\n\nWAVE will capture the screen again after this action, reassess the original goal, "
+                "and propose only the next action. Each action requires separate approval."
             )
             QMessageBox.information(None, "WAVE task plan", summary)
             if state["status"] == "awaiting_user_action":
@@ -581,7 +686,7 @@ class WaveOverlay(QWidget):
             execution_note = f"WAVE will send one left-click to '{step['target_label']}'."
             approval_label = "Approve click"
         message = (
-            f"Workflow action {step['step']} of {state['action_count']}\n\n"
+            f"Next workflow action: step {step['step']}\n\n"
             f"Goal: {state.get('goal_summary') or state['instruction']}\n"
             f"Action: {step.get('description') or step['action_verb']}\n"
             f"Operation: {operation}\n"
@@ -721,8 +826,8 @@ class WaveOverlay(QWidget):
         )
         QMessageBox.information(
             None, "WAVE workflow completed",
-            f"All {state['action_count']} requested actions were planned across fresh screens.\n"
-            f"Completed steps: {state['completed_action_count']}.\n"
+            "The screen-aware supervisor believes the requested goal is complete.\n"
+            f"Recorded completed steps: {state['completed_action_count']}.\n"
             f"{execution_summary}\n\n"
             "Session details: diagnostics/latest_workflow.json",
         )
