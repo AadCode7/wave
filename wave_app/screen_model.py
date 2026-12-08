@@ -256,6 +256,7 @@ def build_screen_model(snapshot) -> dict[str, Any]:
         "captured_at": snapshot.captured_at,
         "screen": {"width": snapshot.screen_width, "height": snapshot.screen_height},
         "active_window": snapshot.active_window,
+        "application_windows": list(getattr(snapshot, "application_windows", []) or []),
         "changed_percent": round(float(snapshot.changed_percent), 2),
     }
     warnings = list(snapshot.notes)
