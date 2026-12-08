@@ -1,0 +1,264 @@
+"""LangGraph orchestration for WAVE's screen-grounded desktop agent.
+
+The graph coordinates reasoning only. It never performs desktop I/O. The existing
+ScreenTransitionManager owns workflow progression, and ActionExecutor remains the
+only component allowed to send input to Windows.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any, TypedDict
+
+from langgraph.graph import END, StateGraph
+
+from wave_app.task_interpreter import decompose_task
+from wave_app.task_planner import build_task_plan
+
+logger = logging.getLogger(__name__)
+
+_GROUNDABLE_OPERATIONS = {"click", "double_click", "type_text"}
+_MAX_GROUNDING_REPAIRS = 1
+
+
+class WaveAgentState(TypedDict, total=False):
+    config: Any
+    instruction: str
+    screen_model: dict[str, Any]
+    frame_bgr: Any
+    completed_steps: list[dict[str, Any]]
+    remaining_actions: list[dict[str, Any]]
+    fallback_actions: list[dict[str, Any]]
+    is_replan: bool
+    mode: str
+    result: dict[str, Any]
+    screen_summary: str
+    grounding_feedback: str
+    grounding_attempts: int
+    trace: list[dict[str, Any]]
+    fatal_error: str
+
+
+def _trace(state: WaveAgentState, node: str, status: str, detail: str = "") -> list[dict[str, Any]]:
+    entries = list(state.get("trace") or [])
+    entries.append({"node": node, "status": status, "detail": str(detail)[:300]})
+    return entries[-20:]
+
+
+def observe_node(state: WaveAgentState) -> dict[str, Any]:
+    """Validate that the graph received a real, structured screen observation."""
+    model = state.get("screen_model") or {}
+    capture = model.get("capture") or {}
+    if not isinstance(model.get("elements"), list) or not capture.get("captured_at"):
+        error = "The agent graph requires a Screen Model with elements and a capture timestamp."
+        return {"fatal_error": error, "trace": _trace(state, "observe", "rejected", error)}
+    return {
+        "trace": _trace(
+            state, "observe", "ok",
+            f"window={capture.get('active_window', 'Unknown')}; elements={len(model['elements'])}",
+        )
+    }
+
+
+def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
+    """Ask the existing Groq/local supervisor for one next semantic action."""
+    try:
+        result = decompose_task(
+            state["config"],
+            state["instruction"],
+            state["screen_model"],
+            state.get("frame_bgr"),
+            completed_steps=state.get("completed_steps"),
+            remaining_actions=state.get("remaining_actions"),
+            fallback_actions=state.get("fallback_actions"),
+            is_replan=bool(state.get("is_replan")),
+            grounding_feedback=state.get("grounding_feedback", ""),
+        )
+    except Exception as exc:
+        logger.exception("LangGraph supervisor node failed")
+        result = {
+            "source": "unavailable",
+            "goal_summary": state["instruction"],
+            "actions": [],
+            "warning": f"Supervisor failed: {exc}",
+            "goal_complete": False,
+        }
+    actions = result.get("actions") or []
+    detail = "goal_complete" if result.get("goal_complete") else (
+        actions[0].get("operation", "unknown") if actions else result.get("warning", "no action")
+    )
+    return {
+        "result": result,
+        "trace": _trace(state, "supervisor", result.get("source", "unknown"), detail),
+    }
+
+
+def ground_node(state: WaveAgentState) -> dict[str, Any]:
+    """Preflight the proposed target against the exact current Screen Model."""
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if not actions or result.get("goal_complete") or result.get("deferred"):
+        return {
+            "grounding_feedback": "",
+            "trace": _trace(state, "ground", "skipped", "No executable action to ground."),
+        }
+
+    action = actions[0]
+    operation = action.get("operation")
+    if operation not in _GROUNDABLE_OPERATIONS:
+        return {
+            "grounding_feedback": "",
+            "trace": _trace(state, "ground", "not_required", str(operation)),
+        }
+
+    target = str(action.get("target_phrase") or action.get("target") or "").strip()
+    if not target:
+        feedback = f"The proposed {operation} action has no target label."
+        return {
+            "grounding_feedback": feedback,
+            "trace": _trace(state, "ground", "rejected", feedback),
+        }
+
+    if operation == "double_click":
+        instruction = f"double click {target}"
+    elif operation == "type_text":
+        instruction = f"type into {target}"
+    else:
+        instruction = f"click {target}"
+
+    try:
+        plan = build_task_plan(instruction, state["screen_model"])
+    except Exception as exc:
+        plan = {"status": "blocked", "blockers": [str(exc)]}
+
+    if plan.get("status") == "ready_for_approval" and plan.get("steps"):
+        return {
+            "grounding_feedback": "",
+            "trace": _trace(
+                state, "ground", "ok",
+                f"{operation} target resolved as {plan['steps'][0].get('target_label', target)}",
+            ),
+        }
+
+    blockers = plan.get("blockers") or ["The target could not be resolved in the current Screen Model."]
+    feedback = (
+        f"The proposed target '{target}' for {operation} is not grounded in the current "
+        f"Screen Model. Grounding details: {'; '.join(str(item) for item in blockers)[:500]}. "
+        "Do not repeat this target unless new screen evidence supports it. Choose a different "
+        "safe next action, request a fresh observation, or explain what is missing."
+    )
+    return {
+        "grounding_feedback": feedback,
+        "trace": _trace(state, "ground", "rejected", feedback),
+    }
+
+
+def recovery_supervisor_node(state: WaveAgentState) -> dict[str, Any]:
+    """Give the supervisor one evidence-based opportunity to recover from bad grounding."""
+    repaired = supervisor_node({
+        **state,
+        "grounding_attempts": int(state.get("grounding_attempts") or 0) + 1,
+        "remaining_actions": state.get("remaining_actions") or (
+            (state.get("result") or {}).get("actions") or []
+        ),
+    })
+    return {
+        **repaired,
+        "grounding_attempts": int(state.get("grounding_attempts") or 0) + 1,
+        "trace": _trace(
+            {**state, **repaired}, "recovery", "attempted",
+            "Requested a replacement action after local target-grounding failure.",
+        ),
+    }
+
+
+def finalize_node(state: WaveAgentState) -> dict[str, Any]:
+    """Attach an auditable orchestration trace to the supervisor result."""
+    result = dict(state.get("result") or {})
+    result["agent_graph"] = {
+        "framework": "langgraph",
+        "trace": list(state.get("trace") or []),
+        "grounding_attempts": int(state.get("grounding_attempts") or 0),
+        "grounded": not bool(state.get("grounding_feedback")),
+    }
+    if state.get("fatal_error"):
+        result.update({
+            "source": "unavailable",
+            "actions": [],
+            "goal_complete": False,
+            "warning": state["fatal_error"],
+        })
+    return {"result": result}
+
+
+def _after_observe(state: WaveAgentState) -> str:
+    return "finalize" if state.get("fatal_error") else "supervisor"
+
+
+def _after_ground(state: WaveAgentState) -> str:
+    result = state.get("result") or {}
+    if state.get("grounding_feedback") and not result.get("deferred"):
+        if int(state.get("grounding_attempts") or 0) < _MAX_GROUNDING_REPAIRS:
+            return "recovery_supervisor"
+    return "finalize"
+
+
+def _build_graph():
+    graph = StateGraph(WaveAgentState)
+    graph.add_node("observe", observe_node)
+    graph.add_node("supervisor", supervisor_node)
+    graph.add_node("ground", ground_node)
+    graph.add_node("recovery_supervisor", recovery_supervisor_node)
+    graph.add_node("finalize", finalize_node)
+
+    graph.set_entry_point("observe")
+    graph.add_conditional_edges("observe", _after_observe, {
+        "supervisor": "supervisor",
+        "finalize": "finalize",
+    })
+    graph.add_edge("supervisor", "ground")
+    graph.add_conditional_edges("ground", _after_ground, {
+        "recovery_supervisor": "recovery_supervisor",
+        "finalize": "finalize",
+    })
+    graph.add_edge("recovery_supervisor", "ground")
+    graph.add_edge("finalize", END)
+    return graph.compile()
+
+
+_AGENT_GRAPH = _build_graph()
+
+
+def run_agent_graph(
+    config: Any,
+    instruction: str,
+    screen_model: dict[str, Any],
+    frame_bgr: Any = None,
+    *,
+    completed_steps: list[dict[str, Any]] | None = None,
+    remaining_actions: list[dict[str, Any]] | None = None,
+    fallback_actions: list[dict[str, Any]] | None = None,
+    is_replan: bool = False,
+    mode: str = "initial",
+) -> dict[str, Any]:
+    """Run one complete observe-supervise-ground-recover graph invocation."""
+    state: WaveAgentState = {
+        "config": config,
+        "instruction": instruction,
+        "screen_model": screen_model,
+        "frame_bgr": frame_bgr,
+        "completed_steps": completed_steps or [],
+        "remaining_actions": remaining_actions or [],
+        "fallback_actions": fallback_actions or [],
+        "is_replan": is_replan,
+        "mode": mode,
+        "grounding_attempts": 0,
+        "trace": [],
+    }
+    final_state = _AGENT_GRAPH.invoke(state)
+    return dict(final_state.get("result") or {
+        "source": "unavailable",
+        "goal_summary": instruction,
+        "actions": [],
+        "warning": "LangGraph completed without a supervisor result.",
+        "goal_complete": False,
+    })
