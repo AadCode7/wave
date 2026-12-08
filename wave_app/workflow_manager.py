@@ -226,7 +226,7 @@ class ScreenTransitionManager:
 
         action = self.actions[self.current_index]
         operation = action.get("operation", "select_control")
-        if operation in {"press_key", "scroll"}:
+        if operation in {"press_key", "scroll", "activate_window"}:
             capture = screen_model.get("capture") or {}
             captured_at = capture.get("captured_at")
             active_window = str(capture.get("active_window") or "Unknown")
@@ -255,7 +255,7 @@ class ScreenTransitionManager:
                     "operation": operation,
                     "description": action.get("description", operation),
                     "target_element_id": "",
-                    "target_label": "Current foreground application",
+                    "target_label": action.get("target_phrase", action.get("target", "Current foreground application")) if operation == "activate_window" else "Current foreground application",
                     "target_bounds": {"x": 0, "y": 0, "width": 0, "height": 0},
                     "evidence_ids": [],
                     "depends_on": [self.current_index] if self.current_index else [],
@@ -268,6 +268,9 @@ class ScreenTransitionManager:
                 }],
                 "blockers": [],
                 "continuation_policy": (
+                    "Application activation changes the foreground context. Capture a fresh Screen Model "
+                    "and verify the requested application is foreground before planning any interaction."
+                    if operation == "activate_window" else
                     "This keyboard or scroll action applies to the current foreground application. "
                     "Capture a fresh Screen Model before planning the next action."
                 ),
@@ -304,6 +307,8 @@ class ScreenTransitionManager:
             step["amount"] = action.get("amount", 0)
             if operation == "type_text":
                 step["operation"] = "type_text"
+            elif operation == "activate_window":
+                step["operation"] = "activate_window"
             self.current_plan["instruction"] = self.instruction
             self.current_plan["goal"] = self.goal_summary
             self.current_plan["plan_source"] = self.plan_source
