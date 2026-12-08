@@ -124,3 +124,20 @@ Perception retains empty UI Automation Edit controls and keyboard-focusable Docu
 Application activation is a separate approved operation. The supervisor can propose activate_window only for an exact title in the observed application inventory. The executor resolves a unique visible top-level window, restores it if minimized, requests foreground focus and verifies the actual foreground title. It sends no text or click. The workflow then requires a fresh capture before any control is selected. If Windows refuses foreground activation or duplicate titles make the target ambiguous, the operation fails closed.
 
 A blank UIA Edit control is represented as an Editable text area target based on its directly observed control type, not OCR text or a guessed spatial label. The executor accepts this semantic target only for an actionable Edit-role element with UIA evidence and valid bounds.
+
+
+## LangGraph supervisor and worker orchestration
+
+Task reasoning is coordinated by `wave_app/agent_graph.py`, a LangGraph StateGraph. Each invocation receives the original user goal, the latest Screen Model, the current screenshot, completed-step history and any prior proposal. The graph runs these nodes:
+
+1. `observe`: reject missing or malformed screen observations before asking a model to reason.
+2. `supervisor`: call the existing Groq vision supervisor or deterministic local fallback for exactly one next semantic action.
+3. `ground`: preflight click, double-click and typing targets against the same Screen Model using the deterministic task planner.
+4. `recovery_supervisor`: when a Groq proposal cannot be grounded, send the exact local grounding failure back to the supervisor once and request a replacement.
+5. `finalize`: attach a bounded node trace and grounding status to the result.
+
+Conditional edges prevent invalid observations from reaching the supervisor and prevent a failed grounding check from being treated as an executable action. Rate-limited and deferred results are preserved; they are not interpreted as task completion. The graph is invoked only at task start and workflow decision points, not on every background screen scan.
+
+LangGraph coordinates reasoning but does not own desktop I/O. `ScreenTransitionManager` remains the authoritative workflow state machine for approval handoffs, completed steps, fresh-capture timestamps, retries and cancellation. The overlay invokes the graph in a background thread and passes the result into that state machine. `ActionExecutor` remains the only Windows input boundary. Every action still requires explicit approval and fresh local validation.
+
+The graph's latest trace is attached to workflow diagnostics as `agent_graph`. It records node names, outcomes, grounding attempts and whether the proposed action passed preflight. It does not store screenshots or typed values. LangGraph state is currently per invocation; durable workflow progress continues to be maintained by the existing workflow manager and diagnostic persistence rather than a separate graph checkpointer.
