@@ -91,6 +91,19 @@ class TaskInterpreterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "application window title"):
             _normalise_actions({"actions": [{"operation": "click", "target": "Untitled - Notepad"}]}, model)
 
+    def test_accepts_activation_for_an_exact_observed_background_window(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{"title": "Untitled - Notepad", "foreground": False}]
+        actions, _, _ = _normalise_actions({
+            "actions": [{"operation": "activate_window", "target": "Untitled - Notepad"}]
+        }, model)
+        self.assertEqual(actions[0]["operation"], "activate_window")
+        self.assertEqual(actions[0]["target_phrase"], "Untitled - Notepad")
+
+    def test_rejects_activation_for_an_unobserved_window(self):
+        with self.assertRaisesRegex(ValueError, "exact observed title"):
+            _normalise_actions({"actions": [{"operation": "activate_window", "target": "Notepad"}]}, self.make_screen_model())
+
     def test_rejects_type_action_without_explicit_value(self):
         with self.assertRaises(ValueError):
             _normalise_actions({
