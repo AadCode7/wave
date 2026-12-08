@@ -60,6 +60,25 @@ class TaskInterpreterTests(unittest.TestCase):
         }, self.make_screen_model())
         self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
 
+    def test_label_reconciliation_prefers_complete_screen_label_over_short_word_match(self):
+        model = self.make_screen_model()
+        model["elements"].append({
+            "id": "screen_3",
+            "role": "interactive_control",
+            "text": "Sleep",
+            "bounds": {"x": 800, "y": 400, "width": 180, "height": 36},
+            "actionable": True,
+            "evidence": [{"id": "uia_3", "source": "uia", "text": "Sleep"}],
+        })
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "click",
+                "target": "Screen & Sleep",
+                "description": "Open display and sleep settings",
+            }],
+        }, model)
+        self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
+
     def test_visible_inventory_prioritises_observed_targets(self):
         inventory = visible_target_inventory(self.make_screen_model())
         self.assertEqual(inventory[0]["label"], "Screen, sleep, & hibernate")
@@ -90,10 +109,10 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["target"], "Email")
         self.assertEqual(actions[0]["value"], "aadit@example.com")
 
-    def test_local_fallback_returns_only_the_next_action(self):
+    def test_local_fallback_preserves_explicit_multi_action_sequences(self):
         actions = _fallback_actions("click Continue then click Finish")
-        self.assertEqual(len(actions), 1)
-        self.assertEqual(actions[0]["target"], "Continue")
+        self.assertEqual(len(actions), 2)
+        self.assertEqual([item["target"] for item in actions], ["Continue", "Finish"])
 
     def test_rejects_key_chords_outside_executor_allowlist(self):
         with self.assertRaises(ValueError):
