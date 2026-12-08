@@ -182,3 +182,16 @@ After you approve an action, WAVE closes the approval dialog and waits for a new
 When the requested label exactly matches a visible target, exact matches take precedence over longer labels such as Sign In using Google. OCR and UI Automation records for the same exact-labelled, overlapping physical target are consolidated, with the semantic actionable control preferred. Separate controls at different positions remain ambiguous and require your selection.
 
 The completion dialog reports how many approved mouse clicks WAVE actually sent and how many steps you completed manually. A sent click is not proof that the application accepted it or completed the intended operation.
+
+
+### LangGraph task orchestration
+
+WAVE uses LangGraph to coordinate each task-reasoning cycle. Its graph observes the current Screen Model, asks the Groq supervisor (or local fallback) for one next action, grounds that proposal against the current screen, and gives the supervisor one recovery opportunity if the proposed target is not present. The graph emits a node trace that is retained in workflow diagnostics.
+
+LangGraph does not click or type. The existing workflow manager still controls action sequencing, fresh-screen handoffs and cancellation. Every proposed action passes through local target validation and explicit approval before the sole ActionExecutor can send input. Install the updated dependencies with:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+See [architecture.md](architecture.md) for the graph nodes, routing and safety boundaries.
