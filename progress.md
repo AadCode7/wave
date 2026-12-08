@@ -385,3 +385,16 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Limitations
 - The existing scroll operation is already available to the supervisor and executor. It currently sends a bounded wheel event at the centre of the screen; selecting a specific scrollable pane is a separate enhancement.
 - Automated tests use fake desktop controllers. A live Windows application test is still required to establish that a particular control accepts text.
+
+ 
+## 2026-12-08 - Separate application context from screen controls
+
+### Changes
+- Screen capture now records a bounded inventory of visible top-level Windows application windows, including title, process ID, minimized state and foreground status. This inventory is contextual metadata, not a set of clickable controls.
+- Windows UI Automation retains blank Edit controls and keyboard-focusable Document controls. These are important observations for empty editors such as a new Notepad document, where OCR has no text to detect.
+- The Screen Model exposes application-window context separately from visible screen elements, and its concise summary distinguishes foreground and background applications.
+- The Groq supervisor prompt explicitly distinguishes application titles from interactive controls. It must not propose clicking or typing into a window title. The local normalizer also rejects a window title used as an action target.
+- Added regression tests for blank editable surfaces, application context preservation and rejecting window titles as control targets.
+
+### Current boundary
+- This change improves application awareness and prevents the specific invalid Untitled - Notepad target. It does not yet activate a background application automatically. The next step is an explicitly approved activate_window operation, followed by a fresh capture and screen-based target selection. WAVE must not type until that foreground transition is verified.
