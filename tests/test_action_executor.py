@@ -58,6 +58,21 @@ class ActionExecutorTests(unittest.TestCase):
             "evidence_ids": ["uia_001"],
         }
 
+    @patch("wave_app.action_executor._activate_application_window", return_value="Untitled - Notepad")
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_activation_uses_observed_window_title_and_requires_fresh_capture(self, _platform, activate):
+        model = {**self.model, "capture": {**self.model["capture"], "application_windows": [
+            {"title": "Untitled - Notepad", "foreground": False, "minimized": False}
+        ]}}
+        step = {"operation": "activate_window", "target_label": "Untitled - Notepad"}
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now, foreground_title="Example App"
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(result["operation"], "activate_window")
+        self.assertTrue(result["requires_fresh_capture"])
+        activate.assert_called_once_with("Untitled - Notepad")
+
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_approved_click_uses_center_of_grounded_bounds(self, _platform):
         mouse = FakeMouse()
