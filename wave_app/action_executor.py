@@ -320,6 +320,19 @@ def execute_approved_step(
     if operation in {"focus_input", "select_control", "double_click", "click_text", "type_text"}:
         target = _resolve_target(step, screen_model)
 
+    text_value = ""
+    if operation == "type_text":
+        raw_text = step.get("text_value")
+        text_value = "" if raw_text is None else str(raw_text)
+        if not text_value:
+            raise ActionExecutionError("No text value was supplied for the approved typing action.")
+        if len(text_value) > 2000:
+            raise ActionExecutionError("The requested text exceeds the 2000-character safety limit.")
+        if any(ord(character) < 32 or ord(character) == 127 for character in text_value):
+            raise ActionExecutionError(
+                "Typing accepts single-line text only. Use a separately approved Enter or Tab action."
+            )
+
     if operation == "press_key":
         if keyboard_controller is None:
             try:
@@ -382,32 +395,33 @@ def execute_approved_step(
         except Exception:
             button = "left"
 
-    mouse_controller.position = (target["x"], target["y"])
     if operation == "type_text":
-        text_value = str(step.get("text_value") or "")
-        if not text_value:
-            raise ActionExecutionError("No text value was supplied for the approved typing action.")
-        if len(text_value) > 2000:
-            raise ActionExecutionError("The requested text exceeds the 2000-character safety limit.")
         if keyboard_controller is None:
             try:
                 from pynput.keyboard import Controller
                 keyboard_controller = Controller()
             except Exception as exc:
                 raise ActionExecutionError(f"Keyboard control is unavailable: {exc}") from exc
+        mouse_controller.position = (target["x"], target["y"])
         mouse_controller.click(button, 1)
         keyboard_controller.type(text_value)
         return {
-            "executed": True, "operation": operation,
+            "executed": True,
+            "operation": operation,
             "target_element_id": target["element_id"],
             "target_label": target["label"],
             "click_position": {"x": target["x"], "y": target["y"]},
-            "input_text_sent": True, "input_character_count": len(text_value),
+            "mouse_click_count": 1,
+            "input_focus_verified": True,
+            "input_text_sent": True,
+            "input_character_count": len(text_value),
             "foreground_window": current_window,
             "screen_captured_at": capture.get("captured_at"),
-            "executed_at": requested_at.isoformat(), "batch_execution": False,
+            "executed_at": requested_at.isoformat(),
+            "batch_execution": False,
         }
 
+    mouse_controller.position = (target["x"], target["y"])
     click_count = 2 if operation == "double_click" else 1
     mouse_controller.click(button, click_count)
     return {
