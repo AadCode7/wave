@@ -37,7 +37,7 @@ _CANONICAL_IGNORED_WORDS = {
 
 
 def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
-    """Convert only the first explicit local-parser action to the semantic contract."""
+    """Convert explicit local-parser actions to the semantic action contract."""
     actions = []
     for item in _parse_actions(instruction):
         operation = item.get("operation", "select_control")
@@ -67,8 +67,7 @@ def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
             "position_hint": item.get("position_hint", ""),
             "target_kind": item.get("target_kind", ""),
         })
-        break
-    return actions
+    return actions[:_MAX_ACTIONS]
 
 
 def _normalise_label(value: str) -> str:
