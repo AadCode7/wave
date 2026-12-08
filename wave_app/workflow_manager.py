@@ -72,6 +72,11 @@ class ScreenTransitionManager:
         self._step_confirmed = False
         self._automatic_target_retries = 0
         self.blockers: list[str] = []
+        self.agent_graph_trace: dict[str, Any] = {}
+
+    def set_agent_graph_trace(self, trace: dict[str, Any] | None) -> None:
+        """Attach the latest LangGraph reasoning trace to persisted workflow state."""
+        self.agent_graph_trace = dict(trace) if isinstance(trace, dict) else {}
 
     @property
     def awaiting_fresh_scan(self) -> bool:
@@ -485,6 +490,7 @@ class ScreenTransitionManager:
             "planned_actions": list(self.actions),
             "plan_source": self.plan_source,
             "plan_warning": self.plan_warning,
+            "agent_graph": dict(self.agent_graph_trace),
             "status": self.status,
             "action_count": len(self.actions),
             "current_action_index": self.current_index,
