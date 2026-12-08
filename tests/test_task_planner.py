@@ -49,6 +49,20 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["operation"], "focus_input")
         self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0000")
 
+    def test_blank_uia_edit_is_a_grounded_editable_text_area(self):
+        model = self.make_model()
+        model["elements"] = [{
+            "id": "screen_blank_edit", "role": "input", "element_type": "edit", "text": "",
+            "bounds": {"x": 120, "y": 100, "width": 700, "height": 500},
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_blank", "source": "uia", "text": "", "confidence": 1.0}],
+        }]
+        plan = build_task_plan("type into Editable text area with hello typing test", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_blank_edit")
+        self.assertEqual(plan["steps"][0]["target_label"], "Editable text area")
+        self.assertEqual(plan["steps"][0]["text_value"], "hello typing test")
+
     def test_multi_action_instruction_creates_ordered_dependent_steps(self):
         model = self.make_model()
         plan = build_task_plan("type into Email and then click Continue", model)
