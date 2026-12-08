@@ -141,3 +141,10 @@ Conditional edges prevent invalid observations from reaching the supervisor and 
 LangGraph coordinates reasoning but does not own desktop I/O. `ScreenTransitionManager` remains the authoritative workflow state machine for approval handoffs, completed steps, fresh-capture timestamps, retries and cancellation. The overlay invokes the graph in a background thread and passes the result into that state machine. `ActionExecutor` remains the only Windows input boundary. Every action still requires explicit approval and fresh local validation.
 
 The graph's latest trace is attached to workflow diagnostics as `agent_graph`. It records node names, outcomes, grounding attempts and whether the proposed action passed preflight. It does not store screenshots or typed values. LangGraph state is currently per invocation; durable workflow progress continues to be maintained by the existing workflow manager and diagnostic persistence rather than a separate graph checkpointer.
+
+
+## Groq supervisor request-size controls
+
+The supervisor request is bounded before it reaches Groq. Screen context is de-duplicated: the concise summary contains a capped exact-label inventory, while the Screen Analyst report contributes only a small number of semantic examples, application-window names and uncertainties. Completed-step history and other prompt sections have explicit character limits.
+
+Screenshots are resized to at most 1024 pixels wide and encoded under a fixed JPEG byte budget. If Groq still returns HTTP 413, WAVE retries once with the screenshot omitted while retaining the structured screen summary and target inventory. If the text-only retry also fails, the existing local fallback is used. This recovery never bypasses target grounding, approval or the ActionExecutor.
