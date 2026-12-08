@@ -706,8 +706,9 @@ class WaveOverlay(QWidget):
             value = str(step.get("text_value") or "")
             preview = value if len(value) <= 160 else value[:157] + "..."
             execution_note = (
-                f"WAVE will click the verified input '{step['target_label']}' and type: "
-                f"{preview!r}"
+                f"WAVE will click the verified input '{step['target_label']}' and type at the current caret: "
+                f"{preview!r}\n"
+                "Existing field contents will not be cleared. Text entry is single-line and limited to 2,000 characters."
             )
             approval_label = "Approve typing"
         elif operation == "press_key":
