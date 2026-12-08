@@ -354,6 +354,41 @@ def _normalise_actions(
     return actions, summary, goal_complete
 
 
+def _encode_supervisor_image(frame_bgr: Any, cv2_module: Any, max_bytes: int = 420_000) -> str:
+    """Encode a small JPEG so screenshots cannot dominate the supervisor request."""
+    try:
+        height, width = frame_bgr.shape[:2]
+        scale = min(1.0, 1024 / max(1, width))
+        image = frame_bgr
+        if scale < 1.0:
+            image = cv2_module.resize(
+                frame_bgr,
+                (max(1, int(width * scale)), max(1, int(height * scale))),
+                interpolation=cv2_module.INTER_AREA,
+            )
+        for quality in (45, 35, 25):
+            success, encoded = cv2_module.imencode(
+                ".jpg", image, [cv2_module.IMWRITE_JPEG_QUALITY, quality]
+            )
+            if success and len(encoded) <= max_bytes:
+                return base64.b64encode(encoded.tobytes()).decode("ascii")
+        # One smaller pass for unusually detailed desktop captures.
+        height, width = image.shape[:2]
+        smaller = cv2_module.resize(
+            image,
+            (max(1, int(width * 0.75)), max(1, int(height * 0.75))),
+            interpolation=cv2_module.INTER_AREA,
+        )
+        success, encoded = cv2_module.imencode(
+            ".jpg", smaller, [cv2_module.IMWRITE_JPEG_QUALITY, 25]
+        )
+        if success and len(encoded) <= max_bytes:
+            return base64.b64encode(encoded.tobytes()).decode("ascii")
+    except Exception:
+        logger.exception("Could not prepare a bounded screenshot for Groq supervision")
+    return ""
+
+
 class GroqTaskDecomposer:
     """Act as a task supervisor that selects one next action from current-screen evidence."""
 
@@ -419,42 +454,35 @@ class GroqTaskDecomposer:
                 "Set goal_complete=true only when the current screen provides evidence that the "
                 "overall user goal has already been achieved."
             )
-            completed_context = json.dumps(completed_steps or [], ensure_ascii=False)[:2500]
+            # Keep the request bounded. The Screen Analyst report is deliberately
+            # compact because the screen summary already carries the exact target labels.
+            completed_context = json.dumps(
+                (completed_steps or [])[-8:], ensure_ascii=False, separators=(",", ":")
+            )[:1600]
             previous_action_context = json.dumps(
-                (remaining_actions or [])[:1], ensure_ascii=False
-            )[:1000]
+                (remaining_actions or [])[:1], ensure_ascii=False, separators=(",", ":")
+            )[:600]
+            screen_summary = screen_summary[:6000]
+            screen_context = str(screen_context or "")[:2200]
+            grounding_feedback = str(grounding_feedback or "")[:700]
             user_prompt = (
-                f"ORIGINAL USER GOAL:\n{instruction}\n\n"
+                f"ORIGINAL USER GOAL:\n{str(instruction)[:1200]}\n\n"
                 f"REPLAN MODE: {is_replan}\n"
                 f"LOCAL GROUNDING FEEDBACK (highest priority; do not repeat rejected targets):\n"
                 f"{grounding_feedback or 'None'}\n\n"
                 f"COMPLETED ACTIONS (do not repeat):\n{completed_context}\n\n"
                 f"PREVIOUS PROPOSAL (context only; it may be wrong):\n{previous_action_context}\n\n"
                 f"CURRENT SCREEN SUMMARY AND EXACT LABEL INVENTORY:\n{screen_summary}\n\n"
-                f"SCREEN ANALYST WORKER REPORT:\n{screen_context or 'No separate screen analysis supplied.'}\n\n"
-                "Choose only the next action that is possible on this current screen. "
-                "Prefer an exact label from the visible-target inventory. If the previous "
-                "proposal no longer fits, discard it and choose a different action based on "
-                "the original goal and this screen. If the screen shows an error, unexpected "
-                "page, or a step was skipped, adapt rather than repeating the old outline. "
-                "If no safe next action can be grounded, return one action only if a visible "
-                "target exists; otherwise return a concise goal_summary explaining what is "
-                "missing and do not claim completion."
+                f"SCREEN ANALYST WORKER REPORT (additional interpretation only):\n"
+                f"{screen_context or 'No additional screen analysis.'}\n\n"
+                "Choose only the next action possible on this current screen. Prefer an exact "
+                "visible label. Adapt to unexpected screens. If no safe action can be grounded, "
+                "explain what is missing and do not claim completion."
             )
             content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
             if frame_bgr is not None:
-                height, width = frame_bgr.shape[:2]
-                image_frame = frame_bgr
-                if width > 1280:
-                    target_height = max(1, int(height * 1280 / width))
-                    image_frame = cv2.resize(
-                        frame_bgr, (1280, target_height), interpolation=cv2.INTER_AREA
-                    )
-                success, encoded = cv2.imencode(
-                    ".jpg", image_frame, [cv2.IMWRITE_JPEG_QUALITY, 60]
-                )
-                if success:
-                    image_data = base64.b64encode(encoded.tobytes()).decode("ascii")
+                image_data = _encode_supervisor_image(frame_bgr, cv2)
+                if image_data:
                     content.append({
                         "type": "image_url",
                         "image_url": {"url": f"data:image/jpeg;base64,{image_data}"},
@@ -470,8 +498,27 @@ class GroqTaskDecomposer:
                 ],
             }
             request = build_groq_request(payload, self.config.groq_api_key)
-            with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
-                result = json.loads(response.read().decode("utf-8"))
+            try:
+                with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
+                    response_body = response.read().decode("utf-8")
+            except urllib.error.HTTPError as exc:
+                if exc.code != 413 or len(content) < 2:
+                    raise
+                # A 413 is a hard request-body limit. Retry once without the image;
+                # the model still receives the structured screen evidence and labels.
+                details = exc.read().decode("utf-8", errors="replace")[:180]
+                logger.warning(
+                    "Groq rejected the vision payload with HTTP 413; retrying text-only "
+                    "supervision (image omitted). Provider detail: %s",
+                    details,
+                )
+                payload["messages"][1]["content"] = [
+                    item for item in content if item.get("type") != "image_url"
+                ]
+                request = build_groq_request(payload, self.config.groq_api_key)
+                with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
+                    response_body = response.read().decode("utf-8")
+            result = json.loads(response_body)
             parsed = json.loads(result["choices"][0]["message"]["content"])
             actions, summary, goal_complete = _normalise_actions(parsed, screen_model)
             logger.info(
@@ -519,7 +566,7 @@ def concise_screen_summary(screen_model: dict[str, Any]) -> str:
     """Build compact context while prioritising exact labels that can be targeted."""
     capture = screen_model.get("capture") or {}
     interpretation = screen_model.get("interpretation") or {}
-    inventory = visible_target_inventory(screen_model)
+    inventory = visible_target_inventory(screen_model)[:60]
     lines = [
         f"Screen kind: {interpretation.get('screen_kind', 'unknown')}",
         f"Foreground window: {capture.get('active_window', 'Unknown')}",
