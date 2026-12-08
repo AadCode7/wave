@@ -397,4 +397,10 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Added regression tests for blank editable surfaces, application context preservation and rejecting window titles as control targets.
 
 ### Current boundary
-- This change improves application awareness and prevents the specific invalid Untitled - Notepad target. It does not yet activate a background application automatically. The next step is an explicitly approved activate_window operation, followed by a fresh capture and screen-based target selection. WAVE must not type until that foreground transition is verified.
+- Added an explicitly approved activate_window operation. It can only target an exact title in the latest application-window inventory; the executor resolves that title to one unique visible top-level window, restores it if minimized, requests foreground activation and verifies the resulting foreground title. It sends no text or click as part of activation.
+- The workflow requires a fresh capture after activation. The supervisor must then select a control from the newly observed foreground screen.
+- Blank UIA Edit controls are represented to the planner as an Editable text area semantic target. The executor accepts this label only when the target is an actionable Edit-role element with direct UIA evidence and verified bounds.
+
+ 
+### Activation and blank-editor regression coverage
+- Added tests for exact observed application-title activation, rejection of unobserved window titles, fresh-capture requirement, blank-edit planning and approved typing into a blank UIA Edit control.
