@@ -30,6 +30,7 @@ class ScreenSnapshot:
     screen_height: int
     elements: list[ScreenElement] = field(default_factory=list)
     active_window: str = "Unknown"
+    application_windows: list[dict[str, Any]] = field(default_factory=list)
     changed_percent: float = 0.0
     notes: list[str] = field(default_factory=list)
 
@@ -50,6 +51,7 @@ class ScreenSnapshot:
             "screen_width": self.screen_width,
             "screen_height": self.screen_height,
             "active_window": self.active_window,
+            "application_windows": list(self.application_windows),
             "changed_percent": round(self.changed_percent, 2),
             "notes": self.notes,
             "elements": [element.to_dict() for element in self.elements],
