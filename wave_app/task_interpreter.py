@@ -371,6 +371,7 @@ class GroqTaskDecomposer:
         fallback_actions: list[dict[str, Any]] | None = None,
         is_replan: bool = False,
         grounding_feedback: str = "",
+        screen_context: str = "",
     ) -> dict[str, Any]:
         fallback = (
             list(fallback_actions[:1])
@@ -430,6 +431,7 @@ class GroqTaskDecomposer:
                 f"COMPLETED ACTIONS (do not repeat):\n{completed_context}\n\n"
                 f"PREVIOUS PROPOSAL (context only; it may be wrong):\n{previous_action_context}\n\n"
                 f"CURRENT SCREEN SUMMARY AND EXACT LABEL INVENTORY:\n{screen_summary}\n\n"
+                f"SCREEN ANALYST WORKER REPORT:\n{screen_context or 'No separate screen analysis supplied.'}\n\n"
                 "Choose only the next action that is possible on this current screen. "
                 "Prefer an exact label from the visible-target inventory. If the previous "
                 "proposal no longer fits, discard it and choose a different action based on "
@@ -548,6 +550,7 @@ def decompose_task(
     fallback_actions: list[dict[str, Any]] | None = None,
     is_replan: bool = False,
     grounding_feedback: str = "",
+    screen_context: str = "",
 ) -> dict[str, Any]:
     return GroqTaskDecomposer(config).decompose(
         instruction,
@@ -558,4 +561,5 @@ def decompose_task(
         fallback_actions=fallback_actions,
         is_replan=is_replan,
         grounding_feedback=grounding_feedback,
+        screen_context=screen_context,
     )
