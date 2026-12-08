@@ -27,6 +27,54 @@ def get_foreground_window_title() -> str:
     return buffer.value.strip()
 
 
+
+def _activate_application_window(title: str) -> str:
+    """Restore and foreground one uniquely titled, visible top-level window."""
+    if platform.system() != "Windows":
+        raise ActionExecutionError("Application activation is supported only on Windows.")
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    matches: list[int] = []
+    wanted = " ".join(str(title or "").split()).casefold()
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def visit(hwnd, _lparam):
+        handle = int(hwnd)
+        if not user32.IsWindowVisible(handle):
+            return True
+        length = int(user32.GetWindowTextLengthW(handle))
+        if length <= 0:
+            return True
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(handle, buffer, length + 1)
+        if " ".join(buffer.value.split()).casefold() == wanted:
+            matches.append(handle)
+        return True
+
+    callback = callback_type(visit)
+    user32.EnumWindows(callback, 0)
+    if not matches:
+        raise ActionExecutionError("The requested application window is no longer available.")
+    if len(matches) != 1:
+        raise ActionExecutionError(
+            "More than one open window has that exact title. WAVE cannot safely choose between them."
+        )
+    handle = matches[0]
+    if user32.IsIconic(handle):
+        user32.ShowWindow(handle, 9)  # SW_RESTORE
+    user32.BringWindowToTop(handle)
+    user32.SetForegroundWindow(handle)
+    time.sleep(0.15)
+    actual = get_foreground_window_title()
+    if actual.casefold() != wanted:
+        raise ActionExecutionError(
+            "Windows did not grant foreground focus to the requested application. "
+            "No typing or clicking was attempted."
+        )
+    return actual
+
+
 def _parse_capture_time(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -342,7 +390,7 @@ def execute_approved_step(
     operation = str(step.get("operation") or "")
     supported = {
         "focus_input", "select_control", "double_click", "click_text",
-        "type_text", "press_key", "scroll",
+        "type_text", "press_key", "scroll", "activate_window",
     }
     if operation not in supported:
         raise ActionExecutionError(f"Unsupported desktop operation: {operation}")
@@ -369,6 +417,30 @@ def execute_approved_step(
         raise ActionExecutionError(
             "The foreground application changed after capture. No input was sent; scan the intended app again."
         )
+
+    if operation == "activate_window":
+        target_title = " ".join(str(step.get("target_label") or "").split())
+        known_titles = {
+            " ".join(str(item.get("title") or "").split()).casefold()
+            for item in capture.get("application_windows") or []
+            if item.get("title")
+        }
+        if not target_title or target_title.casefold() not in known_titles:
+            raise ActionExecutionError(
+                "The requested application is not present in the latest application-window inventory."
+            )
+        activated_title = _activate_application_window(target_title)
+        return {
+            "executed": True,
+            "operation": operation,
+            "target_window": target_title,
+            "foreground_window": activated_title,
+            "screen_captured_at": capture.get("captured_at"),
+            "executed_at": requested_at.isoformat(),
+            "input_text_sent": False,
+            "batch_execution": False,
+            "requires_fresh_capture": True,
+        }
 
     target = None
     if operation in {"focus_input", "select_control", "double_click", "click_text", "type_text"}:
