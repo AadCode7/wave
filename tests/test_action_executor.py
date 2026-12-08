@@ -58,6 +58,28 @@ class ActionExecutorTests(unittest.TestCase):
             "evidence_ids": ["uia_001"],
         }
 
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_types_into_blank_uia_edit_surface(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "screen_blank", "role": "input", "element_type": "edit", "text": "",
+            "actionable": True, "bounds": {"x": 100, "y": 100, "width": 700, "height": 500},
+            "relationships": [], "evidence": [{"id": "uia_edit", "source": "uia", "text": ""}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "screen_blank",
+            "target_label": "Editable text area",
+            "target_bounds": {"x": 100, "y": 100, "width": 700, "height": 500},
+            "evidence_ids": ["uia_edit"], "text_value": "hello typing test",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now, foreground_title="Example App",
+            mouse_controller=mouse, keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (450, 350))
+        self.assertEqual(keyboard.typed, ["hello typing test"])
+
     @patch("wave_app.action_executor._activate_application_window", return_value="Untitled - Notepad")
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_approved_activation_uses_observed_window_title_and_requires_fresh_capture(self, _platform, activate):
