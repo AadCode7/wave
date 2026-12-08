@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, 
 from wave_app.config import AppConfig
 from wave_app.diagnostics import redact_typed_values
 from wave_app.groq_client import GroqInterpreter
-from wave_app.task_interpreter import decompose_task
+from wave_app.agent_graph import run_agent_graph
 from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
@@ -311,7 +311,7 @@ class WaveOverlay(QWidget):
 
             def plan_in_background() -> None:
                 try:
-                    result = decompose_task(self.config, instruction, model, frame_copy)
+                    result = run_agent_graph(self.config, instruction, model, frame_copy, mode="initial")
                 except Exception as exc:
                     logger.exception("Task decomposition worker failed")
                     result = {
@@ -416,7 +416,7 @@ class WaveOverlay(QWidget):
 
         def replan_in_background() -> None:
             try:
-                result = decompose_task(
+                result = run_agent_graph(
                     self.config,
                     state["instruction"],
                     model,
@@ -425,6 +425,7 @@ class WaveOverlay(QWidget):
                     remaining_actions=previous_context,
                     fallback_actions=[],
                     is_replan=True,
+                    mode=mode,
                 )
             except Exception as exc:
                 logger.exception("Screen-aware task replanning failed")
