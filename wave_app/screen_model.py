@@ -91,6 +91,8 @@ def _screen_interpretation(capture: dict[str, Any], summary: dict[str, Any],
                     display_label = target["text"].strip()
                     label_is_inferred = True
                     break
+        if not display_label and element["role"] == "input" and str(element.get("element_type") or "").casefold() == "edit":
+            display_label = "Editable text area"
         if not display_label:
             display_label = "(unlabelled)"
         if label_is_inferred:
