@@ -21,7 +21,7 @@ run.py
                          └── overlay update
 
 User question -> GroqInterpreter -> Groq vision API (optional)
-User goal -> TaskDecomposer (background thread) -> semantic action outline -> grounded next-step planner -> approved ActionExecutor -> fresh capture
+User goal -> local screen summary + exact-label inventory -> one-step Goal Supervisor -> local target grounding -> per-action approval -> ActionExecutor -> fresh screen -> Goal Supervisor
 ```
 
 ## Responsibilities
@@ -31,7 +31,8 @@ User goal -> TaskDecomposer (background thread) -> semantic action outline -> gr
 - `screen_graph.py`: raw, typed and serializable OCR/UIA observations.\n- `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, actionable control classification, concise screen interpretation and explicitly marked spatial inferences.
 - `overlay.py`: visual-only rendering, tray controls and question dialog.
 - `groq_client.py`: explicit, opt-in screen Q&A.
-- `task_interpreter.py`: optional Groq vision goal decomposition into validated semantic actions; no model-supplied coordinates or element IDs.
+- `task_interpreter.py`: optional Groq vision supervisor that proposes one semantic next action from the current screen and exact visible-label inventory; no model-supplied coordinates or element IDs.
+- `groq_http.py`: shared Groq request construction, explicit User-Agent and bounded 429 retry/defer handling.
 - `hotkeys.py`: global hotkey listener and Qt signal bridge.
 - `logging_setup.py`: console and rotating-file logs.
 
@@ -92,11 +93,17 @@ F9 uses a thread-safe event rather than a shared boolean. A request made during 
 The planner maps `double-click`, `click twice`, and `click two times` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the approval dialog closes.
 
 
-## Goal decomposition and replanning
+## Screen-aware one-step supervision
 
-`task_interpreter.py` optionally calls Groq's vision-capable chat-completions endpoint in a background thread. The request contains the user's goal, the current screenshot and a compact Screen Model. The prompt treats on-screen text as untrusted data and asks for a strict JSON list using a fixed action vocabulary. The response validator rejects unsupported operations, missing targets or values, oversized plans and malformed scroll instructions. The model is not allowed to return coordinates or element IDs.
+`task_interpreter.py` optionally calls Groq's vision-capable chat-completions endpoint in a background thread. Each request includes the original goal, completed-step history, a compact Screen Model summary, a bounded inventory of directly observed labels and a downscaled screenshot. The system prompt treats screen content as untrusted data and requests exactly one next action using a fixed vocabulary. A model paraphrase such as `Screen & Sleep` is locally reconciled to a close, unambiguous label such as `Screen, sleep, & hibernate`; the deterministic planner still verifies that the resulting label is present in the current Screen Model. The model cannot provide coordinates or element IDs.
 
-The semantic action list is persisted in workflow state. The workflow manager does not trust the model's proposed target coordinates: it asks the deterministic task planner to bind only the current action to the latest Screen Model. After each individually approved action, the manager waits for a newer capture. With Groq enabled, the task interpreter receives the original goal, completed steps, previous remaining outline and new screen, then returns a revised remaining plan or an explicit goal-complete result. The manager replaces only unfinished actions and grounds the next action against the new Screen Model. This lets a goal span dialogs, pages and application states without predicting future UI coordinates. If Groq is unavailable or disabled, the original local action outline continues and is explicitly marked as a fallback.
+The workflow is now a repeated observe-decide-ground-approve-act-observe loop. It does not depend on a precomputed future action list. After every manually confirmed or successfully executed action, WAVE waits for a fresh capture and asks the supervisor to reassess the original goal against the current screen. If a target is missing after bounded rescans, WAVE can ask for one replacement action against that screen. If the model says the goal is complete, the UI reports this as a screen-based assessment for the user to verify. The executor remains separate from the supervisor and cannot act without per-action approval.
+
+The local deterministic parser remains an offline fallback for explicit action phrases and proposes only its first action. It is not equivalent to broad natural-language understanding. `groq_http.py` respects Groq's Retry-After and token/request reset headers, retries short 429 windows at most twice and defers longer windows rather than blocking the desktop worker.
+
+## LangGraph direction
+
+A LangGraph migration is a sensible next architectural step if WAVE's state transitions, retry paths and outcome verification continue to grow. The intended graph should keep observation and target grounding local, use one supervisor node to choose the next action, and delegate narrowly scoped skills (navigation, form interaction, file operations) as worker nodes or tools. Every worker should return a proposal; only the existing validated executor should send input after user approval. The graph should run on meaningful workflow events, not every 1.2-second background scan, to avoid unnecessary model calls and 429s. The current explicit state manager keeps the dependency footprint small while this one-step contract is validated.
 
 The executor supports:
 - `type_text`: click and type an exact supplied value into a freshly revalidated input element
