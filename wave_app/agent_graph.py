@@ -225,7 +225,7 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
 
 
 def _after_observe(state: WaveAgentState) -> str:
-    return "finalize" if state.get("fatal_error") else "supervisor"
+    return "finalize" if state.get("fatal_error") else "screen_analyst"
 
 
 def _after_ground(state: WaveAgentState) -> str:
@@ -251,7 +251,7 @@ def _build_graph():
 
     graph.set_entry_point("observe")
     graph.add_conditional_edges("observe", _after_observe, {
-        "supervisor": "screen_analyst",
+        "screen_analyst": "screen_analyst",
         "finalize": "finalize",
     })
     graph.add_edge("screen_analyst", "supervisor")
