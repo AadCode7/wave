@@ -43,6 +43,48 @@ def _get_active_window(desktop, user32=None):
         return None
 
 
+
+def _enumerate_application_windows(user32=None) -> list[dict[str, Any]]:
+    """Return visible top-level windows as context, never as click targets."""
+    if platform.system() != "Windows":
+        return []
+    if user32 is None:
+        user32 = ctypes.windll.user32
+    windows: list[dict[str, Any]] = []
+    foreground = int(user32.GetForegroundWindow() or 0)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def visit(hwnd, _lparam):
+        try:
+            handle = int(hwnd)
+            if not user32.IsWindowVisible(handle):
+                return True
+            length = int(user32.GetWindowTextLengthW(handle))
+            if length <= 0:
+                return True
+            title_buffer = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(handle, title_buffer, length + 1)
+            title = title_buffer.value.strip()
+            if not title:
+                return True
+            process_id = ctypes.c_ulong()
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(process_id))
+            windows.append({
+                "title": title[:200],
+                "process_id": int(process_id.value),
+                "visible": True,
+                "minimized": bool(user32.IsIconic(handle)),
+                "foreground": handle == foreground,
+            })
+        except Exception:
+            logger.debug("Could not inspect a top-level application window", exc_info=True)
+        return True
+
+    callback = callback_type(visit)
+    user32.EnumWindows(callback, 0)
+    return windows[:40]
+
+
 def run_startup_diagnostics(config: AppConfig) -> list[Any]:
     from dataclasses import dataclass
 
@@ -268,6 +310,7 @@ class PerceptionEngine:
             from pywinauto import Desktop
 
             desktop = Desktop(backend="uia")
+            snapshot.application_windows = _enumerate_application_windows()
             active = _get_active_window(desktop)
             if active is not None:
                 try:
@@ -301,9 +344,16 @@ class PerceptionEngine:
                         text = (control.window_text() or "").strip()
                         rect = control.rectangle()
                         width, height = rect.right - rect.left, rect.bottom - rect.top
-                        if not text or width <= 0 or height <= 0:
-                            continue
                         control_type = control.element_info.control_type or "control"
+                        # Empty Edit/Document controls identify blank editable surfaces.
+                        if (not text and control_type not in {"Edit", "Document"}) or width <= 0 or height <= 0:
+                            continue
+                        if not text and control_type == "Document":
+                            try:
+                                if not control.is_keyboard_focusable():
+                                    continue
+                            except Exception:
+                                continue
                         clickable = control_type in {
                             "Button", "Hyperlink", "TabItem", "MenuItem",
                             "CheckBox", "RadioButton", "ToggleButton", "SplitButton",
@@ -311,7 +361,7 @@ class PerceptionEngine:
                         }
                         snapshot.add_element(ScreenElement(
                             element_id=f"uia_{added:03d}",
-                            element_type=control_type.lower(),
+                            element_type=("edit" if control_type == "Document" else control_type.lower()),
                             text=text[:300],
                             bounds=(rect.left, rect.top, width, height),
                             confidence=1.0,
