@@ -372,3 +372,16 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Verification
 - GitHub Actions Run #48022279131 passed: Python compilation succeeded and all 114 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/48022279131
+
+## 2026-12-08 - Automatic foreground refresh and Unicode typing
+
+### Changes
+- When the foreground application changes during the approval-to-execution handoff, WAVE now treats it as a transient context change: it requests a fresh scan, revalidates the pending step against the new screen, and does not interrupt the user with the generic execution-error dialog.
+- The pending action is not marked complete and is never automatically sent to a different foreground application. The refreshed step still requires approval.
+- Production text entry now uses the Windows SendInput Unicode path, which is independent of the active keyboard layout and supports non-ASCII characters. A short focus-settle delay follows the input click.
+- Renamed the result field from input_focus_verified to input_focus_requested. WAVE cannot infer that a field truly accepted focus merely because a click was sent.
+- Added regression coverage for the production Unicode dispatch path.
+
+### Limitations
+- The existing scroll operation is already available to the supervisor and executor. It currently sends a bounded wheel event at the centre of the screen; selecting a specific scrollable pane is a separate enhancement.
+- Automated tests use fake desktop controllers. A live Windows application test is still required to establish that a particular control accepts text.
