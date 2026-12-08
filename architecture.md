@@ -28,7 +28,8 @@ User goal -> local screen summary + exact-label inventory -> one-step Goal Super
 
 - `config.py`: environment parsing and safe configuration summary. API keys are never logged.
 - `perception.py`: capture, local change detection, OCR and Windows UI inspection.
-- `screen_graph.py`: raw, typed and serializable OCR/UIA observations.\n- `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, actionable control classification, concise screen interpretation and explicitly marked spatial inferences.
+- `screen_graph.py`: raw, typed and serializable OCR/UIA observations.
+- `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, actionable control classification, concise screen interpretation and explicitly marked spatial inferences.
 - `overlay.py`: visual-only rendering, tray controls and question dialog.
 - `groq_client.py`: explicit, opt-in screen Q&A.
 - `task_interpreter.py`: optional Groq vision supervisor that proposes one semantic next action from the current screen and exact visible-label inventory; no model-supplied coordinates or element IDs.
@@ -99,7 +100,7 @@ The planner maps `double-click`, `click twice`, and `click two times` to a `doub
 
 The workflow is now a repeated observe-decide-ground-approve-act-observe loop. It does not depend on a precomputed future action list. After every manually confirmed or successfully executed action, WAVE waits for a fresh capture and asks the supervisor to reassess the original goal against the current screen. If a target is missing after bounded rescans, WAVE can ask for one replacement action against that screen. If the model says the goal is complete, the UI reports this as a screen-based assessment for the user to verify. The executor remains separate from the supervisor and cannot act without per-action approval.
 
-The local deterministic parser remains an offline fallback for explicit action phrases and proposes only its first action. It is not equivalent to broad natural-language understanding. `groq_http.py` respects Groq's Retry-After and token/request reset headers, retries short 429 windows at most twice and defers longer windows rather than blocking the desktop worker.
+The local deterministic parser remains an offline fallback for explicit action phrases and preserves their parsed sequence. It is not equivalent to broad natural-language understanding. `groq_http.py` respects Groq's Retry-After and token/request reset headers, retries short 429 windows at most twice and defers longer windows rather than blocking the desktop worker.
 
 ## LangGraph direction
 
