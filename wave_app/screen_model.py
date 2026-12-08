@@ -285,6 +285,10 @@ def concise_model_summary(model: dict[str, Any], max_primary: int = 8) -> str:
     lines = [
         interpretation["description"] + ".",
         f"Window: {capture['active_window']} | Screen: {capture['screen']['width']}x{capture['screen']['height']}",
+        "Open application windows: " + ", ".join(
+            f"{item.get('title', 'Untitled')}" + (" (foreground)" if item.get("foreground") else " (background)")
+            for item in (capture.get("application_windows") or [])[:12]
+        ),
         (
             f"Detected: {summary['canonical_element_count']} elements "
             f"({summary['interactive_count']} actionable, {summary['input_count']} inputs, "
