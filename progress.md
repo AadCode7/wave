@@ -404,3 +404,27 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
  
 ### Activation and blank-editor regression coverage
 - Added tests for exact observed application-title activation, rejection of unobserved window titles, fresh-capture requirement, blank-edit planning and approved typing into a blank UIA Edit control.
+
+
+## 2026-12-08 - LangGraph supervisor and grounding recovery
+
+### Implemented
+- Added LangGraph as the orchestration framework and introduced `wave_app/agent_graph.py`.
+- The graph has explicit Observe, Supervisor, Ground, Recovery Supervisor and Finalize nodes with conditional routing.
+- Observe rejects missing or malformed Screen Models before reasoning.
+- Supervisor reuses the existing Groq vision model and local fallback, retaining the one-next-action contract.
+- Ground preflights click, double-click and type-text proposals against the exact current Screen Model through the deterministic task planner.
+- If a Groq proposal cannot be grounded, the graph sends the concrete local validation failure back to the supervisor once and requests a replacement. A second failed proposal is returned as ungrounded and is not silently accepted by the executor.
+- Rate-limit/deferred responses remain deferred and are never interpreted as task completion.
+- The overlay now invokes the graph for initial task understanding and every screen-aware replan, in its existing background worker thread.
+- The graph trace is logged and persisted in workflow diagnostics under `agent_graph`.
+- The ScreenTransitionManager remains authoritative for action sequencing, approval, fresh captures, retry limits and cancellation. The ActionExecutor remains the only desktop input boundary.
+- Added regression tests for successful grounding, recovery after a rejected target, invalid screen observations, deferred supervisor results and trace persistence.
+
+### Architecture boundary
+- LangGraph currently coordinates each reasoning decision. It does not replace the deterministic workflow manager or perform desktop I/O.
+- Graph state is per invocation. Workflow progress continues to be persisted by the existing manager/diagnostics; a separate durable LangGraph checkpointer is intentionally not introduced yet.
+- Workers propose semantic actions only. The executor still requires explicit approval and repeats local target, foreground, freshness and bounds validation before sending input.
+
+### Verification
+- Pending Windows GitHub Actions validation.
