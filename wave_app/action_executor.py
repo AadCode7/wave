@@ -129,6 +129,15 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
 
     def label_matches(item: dict[str, Any]) -> bool:
         observed = " ".join(str(item.get("text") or "").split())
+        if (
+            not observed
+            and operation in {"focus_input", "type_text"}
+            and proposed_label.casefold() == "editable text area"
+            and item.get("role") == "input"
+            and str(item.get("element_type") or "").casefold() == "edit"
+            and any(entry.get("source") == "uia" for entry in item.get("evidence") or [])
+        ):
+            return True
         return bool(observed) and observed.casefold() == proposed_label.casefold()
 
     def position_distance(item: dict[str, Any]) -> float:
@@ -193,6 +202,16 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         raise ActionExecutionError("The target role no longer matches the proposed operation.")
 
     actual_label = " ".join(str(target.get("text") or "").split())
+    semantic_edit_target = (
+        not actual_label
+        and operation in {"focus_input", "type_text"}
+        and proposed_label.casefold() == "editable text area"
+        and target.get("role") == "input"
+        and str(target.get("element_type") or "").casefold() == "edit"
+        and any(entry.get("source") == "uia" for entry in target.get("evidence") or [])
+    )
+    if semantic_edit_target:
+        actual_label = "Editable text area"
     if operation == "click_text":
         direct_text_evidence = [
             item for item in target.get("evidence") or []
@@ -228,7 +247,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
         direct_sources = {"ocr", "uia"} if operation == "click_text" else {"uia"}
-        direct_match = any(
+        direct_match = semantic_edit_target or any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
                 == proposed_label.casefold()
