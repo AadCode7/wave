@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 _ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "press_key", "scroll"}
 _MAX_ACTIONS = 1
+_MAX_FALLBACK_ACTIONS = 15
 _MAX_VISIBLE_TARGETS = 120
 _ALLOWED_KEYS = {
     "ENTER", "TAB", "SHIFT+TAB", "ESC", "SPACE", "BACKSPACE", "DELETE",
@@ -67,7 +68,7 @@ def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
             "position_hint": item.get("position_hint", ""),
             "target_kind": item.get("target_kind", ""),
         })
-    return actions[:_MAX_ACTIONS]
+    return actions[:_MAX_FALLBACK_ACTIONS]
 
 
 def _normalise_label(value: str) -> str:
