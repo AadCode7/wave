@@ -82,12 +82,18 @@ def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
         "screen_kind": interpretation.get("screen_kind", "unknown"),
         "visible_target_count": len(inventory),
         "actionable_target_count": sum(1 for item in inventory if item.get("actionable")),
-        "application_windows": capture.get("application_windows") or [],
-        "targets": inventory[:80],
-        "uncertainties": interpretation.get("uncertainties") or [],
+        "application_windows": [
+            {"title": str(item.get("title") or "")[:100], "foreground": bool(item.get("foreground"))}
+            for item in (capture.get("application_windows") or [])[:8]
+        ],
+        "target_examples": [
+            {"label": item["label"][:100], "role": item["role"], "actionable": item["actionable"]}
+            for item in inventory[:18]
+        ],
+        "uncertainties": [str(item)[:180] for item in (interpretation.get("uncertainties") or [])[:6]],
     }
     import json
-    context = json.dumps(report, ensure_ascii=False, separators=(",", ":"))[:9000]
+    context = json.dumps(report, ensure_ascii=False, separators=(",", ":"))[:2200]
     return {
         "screen_summary": summary,
         "screen_context": context,
