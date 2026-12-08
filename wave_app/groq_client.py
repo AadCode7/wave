@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import urllib.error
-import urllib.request
 
 from wave_app.config import AppConfig
-from wave_app.groq_http import build_groq_request
+from wave_app.groq_http import GroqRateLimitError, build_groq_request, open_groq_url
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model, concise_model_summary
 
@@ -15,8 +15,6 @@ logger = logging.getLogger(__name__)
 
 
 class GroqInterpreter:
-    ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
-
     def __init__(self, config: AppConfig) -> None:
         self.config = config
 
@@ -26,7 +24,7 @@ class GroqInterpreter:
 
         try:
             import cv2
-            success, encoded = cv2.imencode(".jpg", frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            success, encoded = cv2.imencode(".jpg", frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 65])
             if not success:
                 raise RuntimeError("Could not encode screenshot")
             image_data = base64.b64encode(encoded.tobytes()).decode("ascii")
@@ -49,11 +47,17 @@ class GroqInterpreter:
                 }],
             }
             request = build_groq_request(payload, self.config.groq_api_key)
-            with urllib.request.urlopen(request, timeout=self.config.groq_timeout_seconds) as response:
+            with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
                 result = json.loads(response.read().decode("utf-8"))
             answer = result["choices"][0]["message"]["content"]
             logger.info("Groq interpretation completed successfully")
             return str(answer).strip()
+        except GroqRateLimitError as exc:
+            logger.warning("Groq screen question rate limited: %s", exc)
+            return (
+                f"Groq rate limit reached. Retry in approximately "
+                f"{exc.retry_after_seconds:.1f} seconds. {exc}"
+            )
         except urllib.error.HTTPError as exc:
             details = exc.read().decode("utf-8", errors="replace")[:500]
             logger.error("Groq API returned HTTP %s: %s", exc.code, details)
