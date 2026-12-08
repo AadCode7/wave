@@ -12,6 +12,7 @@ class ScreenModelTests(unittest.TestCase):
     def make_snapshot(self):
         snapshot = ScreenSnapshot.create(1000, 800)
         snapshot.active_window = "Example"
+        snapshot.application_windows = [{"title": "Untitled - Notepad", "minimized": False, "foreground": False}]
         snapshot.add_element(ScreenElement(
             element_id="uia_000", element_type="Edit", text="",
             bounds=(300, 200, 250, 32), confidence=1.0, source="uia",
@@ -35,6 +36,7 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(model["schema"]["name"], "wave.screen_model")
         self.assertEqual(model["schema"]["version"], "1.1")
         self.assertEqual(model["capture"]["screen"], {"width": 1000, "height": 800})
+        self.assertEqual(model["capture"]["application_windows"][0]["title"], "Untitled - Notepad")
 
     def test_duplicate_ocr_is_retained_as_evidence_not_duplicate_element(self):
         snapshot = self.make_snapshot()
@@ -76,6 +78,7 @@ class ScreenModelTests(unittest.TestCase):
         self.assertTrue(inferred_input["label_is_inferred"])
         compact = concise_model_summary(model)
         self.assertIn("Window: Example", compact)
+        self.assertIn("Untitled - Notepad (background)", compact)
         self.assertIn("Continue", compact)
         self.assertIn("Unverified spatial associations", compact)
         self.assertLess(len(compact.splitlines()), 15)
