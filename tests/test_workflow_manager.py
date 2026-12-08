@@ -168,6 +168,18 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["status"], "completed")
         self.assertEqual(state["completed_action_count"], 1)
 
+    def test_langgraph_trace_is_retained_in_workflow_state(self):
+        manager = ScreenTransitionManager()
+        manager.set_agent_graph_trace({
+            "framework": "langgraph",
+            "trace": [{"node": "observe", "status": "ok"}],
+            "grounded": True,
+        })
+        state = manager.to_dict()
+        self.assertEqual(state["agent_graph"]["framework"], "langgraph")
+        self.assertTrue(state["agent_graph"]["grounded"])
+        self.assertEqual(state["agent_graph"]["trace"][0]["node"], "observe")
+
     def test_cancel_stops_the_workflow(self):
         manager = ScreenTransitionManager()
         manager.start("type into Email then click Continue", self.make_model())
