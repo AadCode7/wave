@@ -157,7 +157,9 @@ def _canonical_visible_target(
             if item["role"] == "interactive_control" and item["actionable"]
         ]
     elif operation == "type_text":
-        inventory = [item for item in inventory if item["role"] in {"input", "interactive_control"}]
+        # The execution boundary accepts text only for Screen Model input roles.
+        # A button or other interactive control must never be selected as a typing target.
+        inventory = [item for item in inventory if item["role"] == "input" and item["actionable"]]
     if not inventory:
         return target
 
