@@ -340,7 +340,7 @@ class ActionExecutorTests(unittest.TestCase):
         step = {
             "operation": "type_text", "target_element_id": "email_input",
             "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
-            "evidence_ids": ["email_evidence"], "text_value": "first line\\nsecond line",
+            "evidence_ids": ["email_evidence"], "text_value": "first line\nsecond line",
         }
         mouse, keyboard = FakeMouse(), FakeKeyboard()
         with self.assertRaises(ActionExecutionError):
