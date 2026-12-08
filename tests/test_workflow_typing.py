@@ -54,6 +54,40 @@ class WorkflowTypingIntegrationTests(unittest.TestCase):
             }],
         }
 
+    def test_typing_never_grounds_to_a_button_with_the_same_label(self):
+        button_screen = {
+            **self.screen,
+            "elements": [{
+                "id": "email_button",
+                "role": "interactive_control",
+                "element_type": "Button",
+                "text": "Email",
+                "bounds": {"x": 100, "y": 150, "width": 120, "height": 36},
+                "actionable": True,
+                "clickable": True,
+                "sources": ["uia"],
+                "evidence": [{
+                    "id": "email_button_uia",
+                    "source": "uia",
+                    "text": "Email",
+                    "confidence": 1.0,
+                }],
+                "relationships": [],
+            }],
+        }
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "type_text",
+                "target": "Email",
+                "value": "not a click",
+            }],
+        }, button_screen)
+
+        manager = ScreenTransitionManager()
+        state = manager.start("Enter the email address", button_screen, actions=actions)
+        self.assertEqual(state["status"], "awaiting_fresh_scan")
+        self.assertFalse(state["current_plan"]["steps"])
+
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_supervisor_text_value_is_grounded_approved_typed_and_recorded(self, _platform):
         typed_value = "aadit@example.com"
