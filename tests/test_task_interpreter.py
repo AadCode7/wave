@@ -85,6 +85,12 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertTrue(inventory[0]["actionable"])
         self.assertIn("position", inventory[0])
 
+    def test_rejects_application_window_title_as_click_target(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{"title": "Untitled - Notepad"}]
+        with self.assertRaisesRegex(ValueError, "application window title"):
+            _normalise_actions({"actions": [{"operation": "click", "target": "Untitled - Notepad"}]}, model)
+
     def test_rejects_type_action_without_explicit_value(self):
         with self.assertRaises(ValueError):
             _normalise_actions({
