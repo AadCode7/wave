@@ -102,6 +102,53 @@ class ScreenTransitionManager:
         self.plan_source = plan_source
         self.plan_warning = plan_warning
 
+    def replace_current_action(
+        self,
+        actions: list[dict[str, Any]],
+        screen_model: dict[str, Any],
+        *,
+        goal_summary: str = "",
+        plan_source: str = "groq_vision",
+        plan_warning: str = "",
+        goal_complete: bool = False,
+    ) -> dict[str, Any]:
+        """Replace a blocked, unexecuted action using a new screen-aware proposal."""
+        if self.status != "blocked" or self._step_confirmed:
+            raise RuntimeError("A current action can only be replaced while it is blocked and unexecuted.")
+
+        completed_prefix = self.actions[:self.current_index]
+        if len(completed_prefix) != self.current_index:
+            raise RuntimeError("Workflow action index is inconsistent.")
+
+        if goal_summary:
+            self.goal_summary = goal_summary
+        self.plan_source = plan_source
+        self.plan_warning = plan_warning
+        self._automatic_target_retries = 0
+        self.expected_capture_at = None
+        self._step_confirmed = False
+
+        if goal_complete:
+            self.actions = completed_prefix
+            self.current_index = len(self.actions)
+            self.current_plan = None
+            self.status = "completed"
+            self.blockers = []
+            return self.to_dict()
+
+        if not actions:
+            self.blockers = [
+                plan_warning or "The supervisor could not propose a safe next action from this screen."
+            ]
+            return self.to_dict()
+
+        # The supervisor contract is one next action, even if a provider returns more.
+        self.actions = completed_prefix + [dict(actions[0])]
+        self.current_index = len(completed_prefix)
+        self._plan_current(screen_model)
+        self._arm_missing_target_retry(screen_model)
+        return self.to_dict()
+
     def start(
         self,
         instruction: str,
