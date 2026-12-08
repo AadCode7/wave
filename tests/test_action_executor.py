@@ -68,6 +68,9 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (160, 198))
         self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(mouse.clicks[0][1], 1)
+        self.assertEqual(result["mouse_click_count"], 1)
+        self.assertEqual(result["target_label"], "Continue")
         self.assertFalse(result["input_text_sent"])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
@@ -291,10 +294,134 @@ class ActionExecutorTests(unittest.TestCase):
             keyboard_controller=keyboard,
         )
         self.assertEqual(mouse.position, (250, 136))
+        self.assertEqual(len(mouse.clicks), 1)
         self.assertEqual(mouse.clicks[0][1], 1)
         self.assertEqual(keyboard.typed, ["aadit@example.com"])
+        self.assertTrue(result["input_focus_verified"])
+        self.assertEqual(result["mouse_click_count"], 1)
         self.assertTrue(result["input_text_sent"])
         self.assertEqual(result["input_character_count"], 17)
+        self.assertNotIn("text_value", result)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_type_text_rejects_empty_value_before_moving_or_clicking(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "email_input", "role": "input", "text": "Email",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+            "relationships": [],
+            "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "email_input",
+            "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
+            "evidence_ids": ["email_evidence"], "text_value": "",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+                keyboard_controller=keyboard,
+            )
+        self.assertIsNone(mouse.position)
+        self.assertEqual(mouse.clicks, [])
+        self.assertEqual(keyboard.typed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_type_text_rejects_multiline_before_any_mouse_input(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "email_input", "role": "input", "text": "Email",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+            "relationships": [],
+            "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "email_input",
+            "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
+            "evidence_ids": ["email_evidence"], "text_value": "first line\\nsecond line",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+                keyboard_controller=keyboard,
+            )
+        self.assertIsNone(mouse.position)
+        self.assertEqual(mouse.clicks, [])
+        self.assertEqual(keyboard.typed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_type_text_rejects_non_input_targets_without_clicking(self, _platform):
+        step = {
+            **self.step,
+            "operation": "type_text",
+            "text_value": "Aadit",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, self.model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+                keyboard_controller=keyboard,
+            )
+        self.assertIsNone(mouse.position)
+        self.assertEqual(mouse.clicks, [])
+        self.assertEqual(keyboard.typed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_type_text_rejects_values_over_2000_characters_before_clicking(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "email_input", "role": "input", "text": "Email",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
+            "relationships": [],
+            "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
+        }]}
+        step = {
+            "operation": "type_text", "target_element_id": "email_input",
+            "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
+            "evidence_ids": ["email_evidence"], "text_value": "x" * 2001,
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                step, model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+                keyboard_controller=keyboard,
+            )
+        self.assertIsNone(mouse.position)
+        self.assertEqual(mouse.clicks, [])
+        self.assertEqual(keyboard.typed, [])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_revalidation_refuses_two_nearby_same_label_controls(self, _platform):
+        model = {**self.model, "elements": [
+            {
+                "id": "screen_0002", "role": "interactive_control", "text": "Continue",
+                "actionable": True,
+                "bounds": {"x": 100, "y": 180, "width": 120, "height": 36},
+                "relationships": [],
+                "evidence": [{"id": "uia_002", "source": "uia", "text": "Continue"}],
+            },
+            {
+                "id": "screen_0003", "role": "interactive_control", "text": "Continue",
+                "actionable": True,
+                "bounds": {"x": 101, "y": 181, "width": 120, "height": 36},
+                "relationships": [],
+                "evidence": [{"id": "uia_003", "source": "uia", "text": "Continue"}],
+            },
+        ]}
+        mouse = FakeMouse()
+        with self.assertRaises(ActionExecutionError):
+            execute_approved_step(
+                self.step, model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertIsNone(mouse.position)
+        self.assertEqual(mouse.clicks, [])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_approved_press_key_sends_only_allowlisted_shortcut(self, _platform):
