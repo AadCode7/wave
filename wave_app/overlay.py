@@ -39,6 +39,22 @@ def _capture_is_newer_than(snapshot: ScreenSnapshot, threshold: datetime) -> boo
         return False
 
 
+def _capture_is_newer_than_value(snapshot: ScreenSnapshot, threshold_value: str | datetime | None) -> bool:
+    """Compare a capture timestamp with an ISO timestamp held in workflow state."""
+    try:
+        if isinstance(threshold_value, datetime):
+            threshold = threshold_value
+        else:
+            if not threshold_value:
+                return False
+            threshold = datetime.fromisoformat(str(threshold_value).replace("Z", "+00:00"))
+        if threshold.tzinfo is None:
+            threshold = threshold.replace(tzinfo=timezone.utc)
+        return _capture_is_newer_than(snapshot, threshold)
+    except (TypeError, ValueError):
+        return False
+
+
 def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
     """Summarize recorded mouse sends separately from manually confirmed steps."""
     completed = state.get("completed_steps") or []
@@ -306,6 +322,15 @@ class WaveOverlay(QWidget):
             return
 
         if self.workflow_manager.should_replan_after_fresh_capture and self.config.groq_ready:
+            if not _capture_is_newer_than_value(
+                snapshot, self.workflow_manager.expected_capture_at
+            ):
+                logger.info(
+                    "Ignoring pre-confirmation capture for supervisor replan: capture=%s threshold=%s",
+                    snapshot.captured_at, self.workflow_manager.expected_capture_at,
+                )
+                self.worker.request_scan()
+                return
             if time.monotonic() < self._groq_retry_not_before:
                 self.status = "Waiting for Groq's rate-limit window before replanning"
                 self.update()
