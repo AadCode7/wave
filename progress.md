@@ -325,7 +325,7 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Added shared Groq HTTP request construction with the descriptive `WAVE-Desktop-Agent/1.0` User-Agent.
 - Applied it to both task decomposition and screen-question requests, keeping the existing endpoint, bearer authentication, JSON payload, timeout and response handling unchanged.
 - Added unit tests for the User-Agent, authorization header, JSON body and HTTP method.
-- Verification pending GitHub Actions after this commit.
+- Verified by GitHub Actions Run #47999295946: Python compilation succeeded and all 101 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47999295946
 
 
 ## 2026-12-08 - One-step screen supervisor, exact-label grounding and Groq 429 handling
@@ -334,11 +334,11 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Centralized Groq HTTP calls through groq_http.py, retaining the explicit WAVE User-Agent and adding bounded 429 retries.
 - Reads Retry-After; when absent, checks Groq token/request reset headers. Short waits are retried up to two times. Longer reset windows are surfaced to the workflow instead of sleeping indefinitely.
 - Applied the same 429 handling to task supervision and screen Q&A. Added a clear rate-limit response to screen questions.
-- Reworked the Groq task interpreter to request exactly one next action rather than a multi-step outline.
+- Reworked the Groq task interpreter to request exactly one next action rather than a multi-step outline. The offline local parser still preserves ordered explicit action sequences, so the no-Groq fallback retains its previous multi-step behaviour.
 - Added a compact current-screen summary and a visible-target inventory containing directly observed text, role, actionability and coarse screen position.
 - Reduced screenshot dimensions to a maximum width of 1280, JPEG quality to 60 and response budget to 650 tokens to lower per-step request size.
 - Added conservative local reconciliation for small target-label paraphrases. The example Screen & Sleep is mapped to the observed Screen, sleep, & hibernate label before local target grounding.
-- After each confirmed action and fresh capture, the supervisor receives the original goal and completed-step history, then proposes only the next action.
+- After each confirmed action and fresh capture, the supervisor receives the original goal and completed-step history, then proposes only the next action. Captures that predate the user's confirmation are discarded before they can trigger a supervisor call.
 - After a missing target remains absent across the bounded scan retries, WAVE can ask for one replacement action using the latest screen.
 - If the supervisor is rate-limited or returns no next action, WAVE does not mark the workflow complete or silently continue with an old outline.
 - Added tests for 429 headers/retries/long quota resets, exact-label reconciliation, one-action fallback and blocked-step replacement.
@@ -349,4 +349,4 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Groq calls remain event-driven at task start and after meaningful workflow transitions, not on ordinary background scans.
 
 ### Verification
-- GitHub Actions validation for this change is running; final result will be recorded after checking the workflow.
+- GitHub Actions Run #47999295946 passed: Python compilation succeeded and all 101 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47999295946
