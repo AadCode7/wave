@@ -258,18 +258,29 @@ class WaveOverlay(QWidget):
                 )
             except Exception as exc:
                 logger.exception("Approved action was not executed")
+                foreground_changed = "foreground application changed after capture" in str(exc).casefold()
                 try:
                     self.workflow_manager.request_replan_scan(str(exc))
                     self._persist_workflow_state()
-                    self.status = "Revalidating target; no action recorded"
+                    self.status = (
+                        "Foreground changed; refreshing screen and revalidating"
+                        if foreground_changed else "Revalidating target; no action recorded"
+                    )
                     self.worker.request_scan()
                 except Exception:
                     logger.exception("Could not request a fresh revalidation scan")
-                QMessageBox.warning(
-                    None, "WAVE did not execute the action",
-                    f"{exc}\n\nWAVE could not record this action as completed. "
-                    "Inspect the application before retrying because a partial input may have reached it.",
-                )
+                if foreground_changed:
+                    # A user or Windows may switch applications between the
+                    # post-dialog capture and input dispatch. Treat this as a
+                    # transient context change: silently capture again and
+                    # rebuild the pending step from the new foreground screen.
+                    logger.info("Foreground changed during approval handoff; refreshing without interrupting the user")
+                else:
+                    QMessageBox.warning(
+                        None, "WAVE did not execute the action",
+                        f"{exc}\n\nWAVE could not record this action as completed. "
+                        "Inspect the application before retrying because a partial input may have reached it.",
+                    )
             self.update()
             return
 
