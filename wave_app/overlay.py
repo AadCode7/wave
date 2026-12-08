@@ -801,6 +801,9 @@ class WaveOverlay(QWidget):
         dialog.exec()
         if dialog.clickedButton() is retry_button:
             try:
+                # An explicit user retry permits one new screen-aware proposal
+                # for the currently blocked step.
+                self._semantic_replan_attempted_action_index = None
                 self.workflow_manager.request_retry_scan()
                 self._persist_workflow_state()
                 self.status = "Waiting for fresh screen"
