@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPainterPath
 from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, QSystemTrayIcon, QMenu
 
 from wave_app.config import AppConfig
+from wave_app.diagnostics import redact_typed_values
 from wave_app.groq_client import GroqInterpreter
 from wave_app.task_interpreter import decompose_task
 from wave_app.hotkeys import HotkeyBridge
@@ -665,13 +666,17 @@ class WaveOverlay(QWidget):
     def _persist_workflow_state(self) -> None:
         folder = Path("diagnostics")
         folder.mkdir(parents=True, exist_ok=True)
-        state = self.workflow_manager.to_dict()
+        # The executor keeps exact text values in memory until approval and
+        # execution. Diagnostic files are inspection artifacts, not a resume
+        # store, so never write typed payloads to disk.
+        state = redact_typed_values(self.workflow_manager.to_dict())
         (folder / "latest_workflow.json").write_text(
             json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         if self.workflow_manager.current_plan is not None:
+            plan = redact_typed_values(self.workflow_manager.current_plan)
             (folder / "latest_task_plan.json").write_text(
-                json.dumps(self.workflow_manager.current_plan, indent=2, ensure_ascii=False),
+                json.dumps(plan, indent=2, ensure_ascii=False),
                 encoding="utf-8",
             )
 
