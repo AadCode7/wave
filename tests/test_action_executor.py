@@ -297,7 +297,7 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(len(mouse.clicks), 1)
         self.assertEqual(mouse.clicks[0][1], 1)
         self.assertEqual(keyboard.typed, ["aadit@example.com"])
-        self.assertTrue(result["input_focus_verified"])
+        self.assertTrue(result["input_focus_requested"])
         self.assertEqual(result["mouse_click_count"], 1)
         self.assertTrue(result["input_text_sent"])
         self.assertEqual(result["input_character_count"], 17)
