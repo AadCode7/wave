@@ -13,6 +13,7 @@ import urllib.request
 from typing import Any
 
 from wave_app.config import AppConfig
+from wave_app.groq_http import build_groq_request
 from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
@@ -225,15 +226,7 @@ class GroqTaskDecomposer:
                     {"role": "user", "content": content},
                 ],
             }
-            request = urllib.request.Request(
-                self.ENDPOINT,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {self.config.groq_api_key}",
-                    "Content-Type": "application/json",
-                },
-                method="POST",
-            )
+            request = build_groq_request(payload, self.config.groq_api_key)
             with urllib.request.urlopen(request, timeout=self.config.groq_timeout_seconds) as response:
                 result = json.loads(response.read().decode("utf-8"))
             parsed = json.loads(result["choices"][0]["message"]["content"])
