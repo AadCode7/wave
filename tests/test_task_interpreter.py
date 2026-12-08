@@ -1,40 +1,70 @@
 import unittest
 
-from wave_app.task_interpreter import _normalise_actions, _fallback_actions
+from wave_app.task_interpreter import (
+    _normalise_actions,
+    _fallback_actions,
+    visible_target_inventory,
+)
 
 
 class TaskInterpreterTests(unittest.TestCase):
-    def test_normalises_grounded_semantic_action_sequence(self):
-        actions, summary, goal_complete = _normalise_actions({
-            "goal_summary": "Create a folder in Documents",
-            "actions": [
+    def make_screen_model(self):
+        return {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "active_window": "Settings",
+                "screen": {"width": 1920, "height": 1080},
+            },
+            "interpretation": {"screen_kind": "interactive_application"},
+            "elements": [
                 {
-                    "operation": "double_click", "target": "Documents",
-                    "description": "Open Documents",
+                    "id": "screen_1",
+                    "role": "interactive_control",
+                    "text": "Screen, sleep, & hibernate",
+                    "bounds": {"x": 300, "y": 240, "width": 420, "height": 42},
+                    "actionable": True,
+                    "evidence": [{"id": "uia_1", "source": "uia", "text": "Screen, sleep, & hibernate"}],
                 },
                 {
-                    "operation": "press_key", "key": "CTRL+SHIFT+N",
-                    "description": "Start creating a new folder",
-                },
-                {
-                    "operation": "type_text", "target": "Folder name",
-                    "value": "DSP",
-                    "description": "Enter the requested folder name",
-                },
-                {
-                    "operation": "press_key", "key": "ENTER",
-                    "description": "Confirm the folder name",
+                    "id": "screen_2",
+                    "role": "interactive_control",
+                    "text": "Power & battery",
+                    "bounds": {"x": 300, "y": 300, "width": 420, "height": 42},
+                    "actionable": True,
+                    "evidence": [{"id": "uia_2", "source": "uia", "text": "Power & battery"}],
                 },
             ],
-        })
-        self.assertEqual(summary, "Create a folder in Documents")
+        }
+
+    def test_normalises_one_grounded_semantic_action(self):
+        actions, summary, goal_complete = _normalise_actions({
+            "goal_summary": "Change the sleep settings",
+            "actions": [{
+                "operation": "click",
+                "target": "Screen, sleep, & hibernate",
+                "description": "Open the display and sleep settings",
+            }],
+        }, self.make_screen_model())
+        self.assertEqual(summary, "Change the sleep settings")
         self.assertFalse(goal_complete)
-        self.assertEqual([item["operation"] for item in actions], [
-            "double_click", "press_key", "type_text", "press_key"
-        ])
-        self.assertEqual(actions[2]["target_phrase"], "Folder name")
-        self.assertEqual(actions[2]["text_value"], "DSP")
-        self.assertEqual(actions[1]["key"], "CTRL+SHIFT+N")
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
+
+    def test_model_paraphrase_is_reconciled_to_exact_visible_label(self):
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "click",
+                "target": "Screen & Sleep",
+                "description": "Open display and sleep settings",
+            }],
+        }, self.make_screen_model())
+        self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
+
+    def test_visible_inventory_prioritises_observed_targets(self):
+        inventory = visible_target_inventory(self.make_screen_model())
+        self.assertEqual(inventory[0]["label"], "Screen, sleep, & hibernate")
+        self.assertTrue(inventory[0]["actionable"])
+        self.assertIn("position", inventory[0])
 
     def test_rejects_type_action_without_explicit_value(self):
         with self.assertRaises(ValueError):
@@ -60,6 +90,11 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["target"], "Email")
         self.assertEqual(actions[0]["value"], "aadit@example.com")
 
+    def test_local_fallback_returns_only_the_next_action(self):
+        actions = _fallback_actions("click Continue then click Finish")
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["target"], "Continue")
+
     def test_rejects_key_chords_outside_executor_allowlist(self):
         with self.assertRaises(ValueError):
             _normalise_actions({
@@ -82,6 +117,16 @@ class TaskInterpreterTests(unittest.TestCase):
     def test_local_fallback_does_not_turn_non_action_request_into_a_click(self):
         actions = _fallback_actions("Summarize what is visible on this screen")
         self.assertEqual(actions, [])
+
+    def test_multiple_actions_from_model_are_reduced_to_one(self):
+        actions, _, _ = _normalise_actions({
+            "actions": [
+                {"operation": "click", "target": "Continue"},
+                {"operation": "click", "target": "Finish"},
+            ]
+        })
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["target"], "Continue")
 
     def test_rejects_goal_complete_response_with_remaining_actions(self):
         with self.assertRaises(ValueError):
