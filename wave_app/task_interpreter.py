@@ -96,6 +96,8 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
     for element in screen_model.get("elements") or []:
         label = " ".join(str(element.get("text") or "").split())
         role = str(element.get("role") or "")
+        if not label and role == "input" and str(element.get("element_type") or "").casefold() == "edit":
+            label = "Editable text area"
         bounds = element.get("bounds") or {}
         if not label or role not in role_priority:
             continue
