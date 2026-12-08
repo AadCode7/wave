@@ -463,6 +463,11 @@ class WaveOverlay(QWidget):
             return
         self._task_planning_active = False
         result = payload.get("result") or {}
+        self.workflow_manager.set_agent_graph_trace(result.get("agent_graph") or {})
+        logger.info(
+            "LangGraph orchestration completed: trace=%s",
+            json.dumps(result.get("agent_graph") or {}, ensure_ascii=False)[:1600],
+        )
         mode = payload.get("mode", "initial")
 
         if result.get("deferred") is True:
