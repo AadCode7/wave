@@ -429,3 +429,13 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Verification
 - Pending Windows GitHub Actions validation.
+
+
+## 2026-12-08 - Groq 413 request-size recovery
+
+### Implemented
+- Reduced duplicated screen context sent to Groq. The concise screen summary carries the bounded exact-label inventory; the Screen Analyst report now contributes only a small set of additional semantic examples and uncertainties.
+- Capped the prompt sections and completed-step history so long-running workflows cannot grow the request without bound.
+- Reduced screenshot encoding to a maximum 1024-pixel width and a bounded JPEG byte budget.
+- Added one controlled retry for HTTP 413 responses: resend the same grounded text context without the screenshot. If that request also fails, WAVE returns to its existing local fallback rather than claiming an action was planned.
+- Added a regression test proving that a 413 response triggers exactly one text-only retry and that the successful response is still normalized and grounded normally.
