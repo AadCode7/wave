@@ -317,3 +317,12 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Verification
 - GitHub Actions Run #157 passed on Windows: Python compilation succeeded and all 88 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47836899504
+
+
+## 2026-12-08 - Fix Cloudflare 1010 responses from Groq
+
+- Root cause identified from user diagnostics: Groq requests were sent through Python urllib without an explicit User-Agent, so urllib supplied its default Python-urllib signature. Cloudflare error 1010 identifies a browser/client-signature block.
+- Added shared Groq HTTP request construction with the descriptive `WAVE-Desktop-Agent/1.0` User-Agent.
+- Applied it to both task decomposition and screen-question requests, keeping the existing endpoint, bearer authentication, JSON payload, timeout and response handling unchanged.
+- Added unit tests for the User-Agent, authorization header, JSON body and HTTP method.
+- Verification pending GitHub Actions after this commit.
