@@ -11,7 +11,11 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from wave_app.task_interpreter import decompose_task
+from wave_app.task_interpreter import (
+    concise_screen_summary,
+    decompose_task,
+    visible_target_inventory,
+)
 from wave_app.task_planner import build_task_plan
 
 logger = logging.getLogger(__name__)
@@ -32,6 +36,7 @@ class WaveAgentState(TypedDict, total=False):
     mode: str
     result: dict[str, Any]
     screen_summary: str
+    screen_context: str
     grounding_feedback: str
     grounding_attempts: int
     trace: list[dict[str, Any]]
@@ -59,6 +64,34 @@ def observe_node(state: WaveAgentState) -> dict[str, Any]:
     }
 
 
+def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
+    """Specialist worker: turn raw Screen Model evidence into concise UI context."""
+    model = state["screen_model"]
+    capture = model.get("capture") or {}
+    interpretation = model.get("interpretation") or {}
+    inventory = visible_target_inventory(model)
+    summary = concise_screen_summary(model)
+    report = {
+        "foreground_window": capture.get("active_window", "Unknown"),
+        "screen_kind": interpretation.get("screen_kind", "unknown"),
+        "visible_target_count": len(inventory),
+        "actionable_target_count": sum(1 for item in inventory if item.get("actionable")),
+        "application_windows": capture.get("application_windows") or [],
+        "targets": inventory[:80],
+        "uncertainties": interpretation.get("uncertainties") or [],
+    }
+    import json
+    context = json.dumps(report, ensure_ascii=False, separators=(",", ":"))[:9000]
+    return {
+        "screen_summary": summary,
+        "screen_context": context,
+        "trace": _trace(
+            state, "screen_analyst", "ok",
+            f"targets={len(inventory)}; actionable={report['actionable_target_count']}",
+        ),
+    }
+
+
 def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
     """Ask the existing Groq/local supervisor for one next semantic action."""
     try:
@@ -72,6 +105,7 @@ def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
             fallback_actions=state.get("fallback_actions"),
             is_replan=bool(state.get("is_replan")),
             grounding_feedback=state.get("grounding_feedback", ""),
+            screen_context=state.get("screen_context", ""),
         )
     except Exception as exc:
         logger.exception("LangGraph supervisor node failed")
@@ -209,6 +243,7 @@ def _after_ground(state: WaveAgentState) -> str:
 def _build_graph():
     graph = StateGraph(WaveAgentState)
     graph.add_node("observe", observe_node)
+    graph.add_node("screen_analyst", screen_analyst_node)
     graph.add_node("supervisor", supervisor_node)
     graph.add_node("ground", ground_node)
     graph.add_node("recovery_supervisor", recovery_supervisor_node)
@@ -216,9 +251,10 @@ def _build_graph():
 
     graph.set_entry_point("observe")
     graph.add_conditional_edges("observe", _after_observe, {
-        "supervisor": "supervisor",
+        "supervisor": "screen_analyst",
         "finalize": "finalize",
     })
+    graph.add_edge("screen_analyst", "supervisor")
     graph.add_edge("supervisor", "ground")
     graph.add_conditional_edges("ground", _after_ground, {
         "recovery_supervisor": "recovery_supervisor",
