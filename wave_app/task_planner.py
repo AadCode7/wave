@@ -71,6 +71,9 @@ def _display_label(element: dict[str, Any], by_id: dict[str, dict[str, Any]]) ->
                 label = str(related["text"]).strip()
                 inferred = True
                 break
+    if not label and element.get("role") == "input" and str(element.get("element_type") or "").casefold() == "edit":
+        # UIA directly identifies this as an editable control even when the document is empty.
+        return "Editable text area", False
     return label or "(unlabelled)", inferred
 
 
