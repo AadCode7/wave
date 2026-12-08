@@ -350,3 +350,25 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Verification
 - GitHub Actions Run #47999295946 passed: Python compilation succeeded and all 101 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/47999295946
+
+## 2026-12-08 - Hardened approved text entry and click verification
+
+### Text-entry path
+- The repository already had a basic type_text executor path. This update makes its input contract and reporting explicit and adds end-to-end coverage from Groq action normalization through ScreenTransitionManager to the Windows executor.
+- A type_text action must resolve to a directly observed, actionable Screen Model input role. Interactive controls and buttons are not accepted as typing targets.
+- The executor validates approval, capture age, foreground-window identity, target role, exact label, evidence, bounds and the text value before moving the mouse.
+- Typing clicks the verified input once and types the exact approved single-line text at the current caret. It does not clear or replace existing field contents automatically.
+- Text entry is capped at 2,000 characters. Newline, carriage-return, tab and other control characters are rejected; Enter and Tab remain separate explicitly approved key actions.
+- Execution results record that the field was focused, one mouse click was sent, text was sent and the character count. The typed value itself is never added to the execution result.
+- Workflow and task-plan diagnostic JSON recursively redact type_text value fields. The actual value remains in memory only while the approved action is pending.
+- Approval copy now previews the exact value and explains the caret insertion, single-line limit and non-clearing behavior.
+- Workflow completion reporting now counts the focus click and separately reports text-entry actions.
+
+### Click verification
+- Confirmed single-click execution still uses the centre of the currently revalidated target hitbox and sends exactly one left-click.
+- Double-click still sends one controller call with count=2 and reports two physical clicks.
+- Added regression coverage for click count and coordinates, UIA ID reordering, stale/changed/far-away targets, duplicate nearby matches and no input on validation failures.
+- Added an end-to-end typing workflow test plus tests that typing cannot target a button and that diagnostic output never stores typed values.
+
+### Verification
+- GitHub Actions validation is pending for this change.
