@@ -28,6 +28,12 @@ _ALLOWED_KEYS = {
     "F5", "CTRL+L", "CTRL+A", "CTRL+C", "CTRL+V", "CTRL+X", "CTRL+F",
     "CTRL+SHIFT+N", "ALT+LEFT", "ALT+RIGHT",
 }
+_CANONICAL_IGNORED_WORDS = {
+    "a", "an", "the", "to", "on", "at", "for", "from", "with", "please",
+    "click", "tap", "press", "select", "choose", "open", "launch", "go",
+    "button", "field", "control", "tab", "window", "application", "app",
+    "text", "link", "menu", "item", "option",
+}
 
 
 def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
@@ -67,6 +73,16 @@ def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
 
 def _normalise_label(value: str) -> str:
     return " ".join(str(value or "").casefold().split())
+
+
+def _canonical_tokens(value: str) -> set[str]:
+    """Keep meaningful label words such as 'screen' while dropping action language."""
+    import re
+
+    return {
+        token for token in re.findall(r"[a-z0-9]+", str(value or "").casefold())
+        if token not in _CANONICAL_IGNORED_WORDS
+    }
 
 
 def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any]]:
@@ -152,11 +168,11 @@ def _canonical_visible_target(
     if exact:
         return exact[0]
 
-    target_tokens = _match_tokens(target)
+    target_tokens = _canonical_tokens(target)
     scored: list[tuple[float, str]] = []
     for item in inventory:
         label = item["label"]
-        label_tokens = _match_tokens(label)
+        label_tokens = _canonical_tokens(label)
         if target_tokens and label_tokens:
             jaccard = len(target_tokens & label_tokens) / len(target_tokens | label_tokens)
         else:
@@ -279,7 +295,7 @@ class GroqTaskDecomposer:
             return {
                 "source": "local_fallback",
                 "goal_summary": instruction,
-                "actions": fallback[:1],
+                "actions": fallback,
                 "warning": (
                     "Groq task understanding is not configured. WAVE used its local "
                     "command parser; it can only handle explicit action phrases."
@@ -399,7 +415,7 @@ class GroqTaskDecomposer:
         return {
             "source": "local_fallback" if fallback else "unavailable",
             "goal_summary": instruction,
-            "actions": fallback[:1],
+            "actions": fallback,
             "warning": warning,
             "goal_complete": False,
         }
