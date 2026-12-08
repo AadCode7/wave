@@ -142,12 +142,14 @@ def open_groq_url(
             delay = retry_delay_from_headers(exc.headers, attempt)
             attempts = attempt + 1
             if attempt >= retries or delay > MAX_AUTOMATIC_RETRY_WAIT_SECONDS:
+                detail = f" Provider response: {body}" if body else ""
                 raise GroqRateLimitError(
                     (
                         f"Groq rate limit reached (HTTP 429) after {attempts} request "
                         f"attempt(s). Retry in approximately {delay:.1f} seconds. "
                         "The limit may be requests-per-minute, tokens-per-minute, "
                         "or a daily quota; WAVE has not advanced the workflow."
+                        f"{detail}"
                     ),
                     retry_after_seconds=delay,
                     attempts=attempts,
