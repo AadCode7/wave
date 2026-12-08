@@ -410,9 +410,10 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Implemented
 - Added LangGraph as the orchestration framework and introduced `wave_app/agent_graph.py`.
-- The graph has explicit Observe, Supervisor, Ground, Recovery Supervisor and Finalize nodes with conditional routing.
-- Observe rejects missing or malformed Screen Models before reasoning.
-- Supervisor reuses the existing Groq vision model and local fallback, retaining the one-next-action contract.
+- The graph has explicit Observe, Screen Analyst, Supervisor, Ground, Recovery Supervisor and Finalize nodes with conditional routing.
+- Observe rejects missing, malformed or unsupported Screen Models before reasoning.
+- Screen Analyst acts as a specialist worker that extracts the foreground app, screen kind, visible/actionable target inventory, application-window context and uncertainties into a compact report.
+- Supervisor consumes that report and reuses the existing Groq vision model and local fallback, retaining the one-next-action contract.
 - Ground preflights click, double-click and type-text proposals against the exact current Screen Model through the deterministic task planner.
 - If a Groq proposal cannot be grounded, the graph sends the concrete local validation failure back to the supervisor once and requests a replacement. A second failed proposal is returned as ungrounded and is not silently accepted by the executor.
 - Rate-limit/deferred responses remain deferred and are never interpreted as task completion.
