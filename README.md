@@ -27,10 +27,12 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 ```powershell
 git clone https://github.com/AadCode7/wave.git
 cd wave
+
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+
 Copy-Item .env.example .env
 ```
 
