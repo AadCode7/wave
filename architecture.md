@@ -113,3 +113,12 @@ The executor supports:
 - existing `select_control`, `double_click` and `click_text` actions
 
 Every action requires explicit approval. Fresh capture age and foreground-window identity are checked for all actions. Targeted actions additionally require exact direct evidence, role, label and position. A `type_text` action must resolve to an input role, never merely a button or other interactive control. It clicks that verified input once before typing. Single-click and double-click actions use the centre of the revalidated hitbox and report the actual number of mouse clicks sent. Key-only and scroll actions do not invent a screen target; they are still gated by fresh capture, foreground identity and approval. The executor reports that input was sent, not that the application accepted it.
+
+ 
+## Application context versus screen controls
+
+The Screen Model now carries two separate representations: (1) the foreground window's observed UIA/OCR elements, which may be grounded as interaction targets, and (2) a bounded inventory of visible top-level application windows, which provides context only. Window records contain title, process ID, visibility, minimized state and foreground status. They do not expose HWND values to the supervisor and are never valid click targets.
+
+Perception retains empty UI Automation Edit controls and keyboard-focusable Document controls. This matters for blank documents: a new Notepad editing surface may have no OCR text, but UI Automation can still expose an editable control and its bounds. The supervisor prompt and local action normalizer explicitly reject attempts to use an application title as a control label.
+
+This is application awareness, not yet automatic application activation. A separate approved window-activation operation is required before interacting with a background app. WAVE must verify the foreground transition with a fresh capture before selecting a control or sending text.
