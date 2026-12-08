@@ -104,6 +104,34 @@ class ForegroundOnlyAutomationTests(unittest.TestCase):
         self.assertTrue(snapshot.elements[0].clickable)
         desktop.windows.assert_not_called()
 
+class EmptyEditableSurfaceTests(unittest.TestCase):
+    def test_blank_edit_control_is_retained_for_empty_documents(self):
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        rect = SimpleNamespace(left=200, top=150, right=900, bottom=700)
+        control = Mock()
+        control.window_text.return_value = ""
+        control.rectangle.return_value = rect
+        control.element_info.control_type = "Edit"
+        foreground = Mock()
+        foreground.window_text.return_value = "Untitled - Notepad"
+        foreground.descendants.return_value = [control]
+        desktop = Mock()
+        fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True))
+        snapshot = ScreenSnapshot.create(1920, 1080)
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
+             patch("wave_app.perception._get_active_window", return_value=foreground), \\
+             patch("wave_app.perception._enumerate_application_windows", return_value=[{"title": "Untitled - Notepad"}]), \\
+             patch.dict("sys.modules", {"pywinauto": fake_pywinauto}):
+            engine._windows_ui(snapshot)
+        self.assertEqual(len(snapshot.elements), 1)
+        self.assertEqual(snapshot.elements[0].element_type, "edit")
+        self.assertEqual(snapshot.elements[0].text, "")
+        self.assertEqual(snapshot.application_windows[0]["title"], "Untitled - Notepad")
+
+
 class MultiPassOCRTests(unittest.TestCase):
     def test_enhanced_ocr_pass_is_scaled_back_and_duplicate_lines_are_merged(self):
         import numpy as np
