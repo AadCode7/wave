@@ -57,28 +57,38 @@ def _capture_is_newer_than_value(snapshot: ScreenSnapshot, threshold_value: str 
 
 
 def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
-    """Summarize recorded mouse sends separately from manually confirmed steps."""
+    """Report click, typing and other input separately from manual confirmations."""
     completed = state.get("completed_steps") or []
-    executed = [item for item in completed if item.get("execution_by_wave") is True]
+    executed = [
+        item for item in completed
+        if item.get("execution_by_wave") is True
+        and (item.get("execution_result") or {}).get("executed") is True
+    ]
     manual = [item for item in completed if item.get("execution_by_wave") is False]
     click_count = sum(
         int((item.get("execution_result") or {}).get("mouse_click_count") or 0)
         for item in executed
-        if (item.get("execution_result") or {}).get("executed") is True
     )
-    non_click_actions = [
-        item for item in executed
-        if (item.get("execution_result") or {}).get("executed") is True
-        and not (item.get("execution_result") or {}).get("mouse_click_count")
-    ]
-    summary = (
-        f"WAVE sent {click_count} approved mouse click(s)."
-        if click_count else (
-            f"WAVE executed {len(non_click_actions)} approved typing, key or scroll action(s) "
-            "without sending mouse clicks."
-            if non_click_actions else "WAVE did not send any mouse clicks or other input."
+    typed_count = sum(
+        1 for item in executed
+        if (item.get("execution_result") or {}).get("input_text_sent") is True
+    )
+    other_input_count = sum(
+        1 for item in executed
+        if (item.get("execution_result") or {}).get("operation") in {"press_key", "scroll"}
+    )
+
+    details = []
+    if click_count:
+        details.append(f"WAVE sent {click_count} approved mouse click(s).")
+    if typed_count:
+        details.append(
+            f"WAVE typed text into {typed_count} verified input field(s). "
+            "Typed values are omitted from diagnostic files."
         )
-    )
+    if other_input_count:
+        details.append(f"WAVE executed {other_input_count} approved keyboard or scroll action(s).")
+    summary = " ".join(details) if details else "WAVE did not send any mouse clicks or other input."
     if manual:
         summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
     return click_count, len(manual), summary
