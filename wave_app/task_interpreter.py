@@ -373,7 +373,7 @@ class GroqTaskDecomposer:
     ) -> dict[str, Any]:
         fallback = (
             list(fallback_actions[:1])
-            if fallback_actions is not None
+            if fallback_actions
             else _fallback_actions(instruction, screen_model)
         )
         if not self.config.groq_ready:
