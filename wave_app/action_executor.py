@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import platform
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -240,6 +241,59 @@ _ALLOWED_KEY_CHORDS = {
 }
 
 
+def _send_unicode_text(text_value: str) -> None:
+    """Type Unicode through the Windows keyboard input API.
+
+    pynput's Controller.type is retained for injected test controllers. The
+    native path uses KEYEVENTF_UNICODE so non-ASCII characters do not depend
+    on the active keyboard layout.
+    """
+    if platform.system() != "Windows":
+        raise ActionExecutionError("Unicode desktop typing is currently supported only on Windows.")
+    import ctypes
+    from ctypes import wintypes
+
+    INPUT_KEYBOARD = 1
+    KEYEVENTF_KEYUP = 0x0002
+    KEYEVENTF_UNICODE = 0x0004
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [
+            ("wVk", wintypes.WORD),
+            ("wScan", wintypes.WORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ctypes.POINTER(wintypes.ULONG)),
+        ]
+
+    class INPUT_UNION(ctypes.Union):
+        _fields_ = [("ki", KEYBDINPUT)]
+
+    class INPUT(ctypes.Structure):
+        _anonymous_ = ("union",)
+        _fields_ = [("type", wintypes.DWORD), ("union", INPUT_UNION)]
+
+    user32 = ctypes.windll.user32
+    for character in text_value:
+        codepoint = ord(character)
+        units = (
+            [0xD800 + ((codepoint - 0x10000) >> 10), 0xDC00 + ((codepoint - 0x10000) & 0x3FF)]
+            if codepoint > 0xFFFF else [codepoint]
+        )
+        for unit in units:
+            events = (INPUT * 2)()
+            events[0].type = INPUT_KEYBOARD
+            events[0].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE, 0, None)
+            events[1].type = INPUT_KEYBOARD
+            events[1].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, None)
+            sent = user32.SendInput(2, ctypes.byref(events), ctypes.sizeof(INPUT))
+            if sent != 2:
+                raise ActionExecutionError(
+                    f"Windows accepted only {sent} of 2 keyboard events while typing; "
+                    "the field may contain partial text."
+                )
+
+
 def _send_key_chord(keyboard_controller: Any, chord: str) -> None:
     """Send only a small explicit allowlist of ordinary navigation shortcuts."""
     from pynput.keyboard import Key, KeyCode
@@ -396,15 +450,16 @@ def execute_approved_step(
             button = "left"
 
     if operation == "type_text":
-        if keyboard_controller is None:
-            try:
-                from pynput.keyboard import Controller
-                keyboard_controller = Controller()
-            except Exception as exc:
-                raise ActionExecutionError(f"Keyboard control is unavailable: {exc}") from exc
         mouse_controller.position = (target["x"], target["y"])
         mouse_controller.click(button, 1)
-        keyboard_controller.type(text_value)
+        # Allow the target application to process the focus click before
+        # dispatching Unicode input. Use an injectable pynput controller in
+        # tests; production Windows uses SendInput with Unicode scan codes.
+        time.sleep(0.08)
+        if keyboard_controller is not None:
+            keyboard_controller.type(text_value)
+        else:
+            _send_unicode_text(text_value)
         return {
             "executed": True,
             "operation": operation,
@@ -412,7 +467,7 @@ def execute_approved_step(
             "target_label": target["label"],
             "click_position": {"x": target["x"], "y": target["y"]},
             "mouse_click_count": 1,
-            "input_focus_verified": True,
+            "input_focus_requested": True,
             "input_text_sent": True,
             "input_character_count": len(text_value),
             "foreground_window": current_window,
