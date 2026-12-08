@@ -37,39 +37,105 @@ _CANONICAL_IGNORED_WORDS = {
 }
 
 
-def _fallback_actions(instruction: str) -> list[dict[str, Any]]:
-    """Convert explicit local-parser actions to the semantic action contract."""
-    actions = []
-    for item in _parse_actions(instruction):
-        operation = item.get("operation", "select_control")
-        if operation == "inspect_element":
-            continue
-        if operation == "focus_input":
-            operation = "type_text" if item.get("text_value") else "focus_input"
-        if operation == "select_control":
-            operation = "click"
-        if operation not in {"click", "double_click", "type_text", "focus_input"}:
-            operation = "click"
-        target = item.get("target_phrase", "")
-        value = item.get("text_value", "")
+def _fallback_actions(
+    instruction: str,
+    screen_model: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Convert explicit commands and resolve named apps from observed window context."""
+    import re
+
+    actions: list[dict[str, Any]] = []
+    direct_type = re.fullmatch(
+        r"\s*type\s+(.+?)\s+into\s+(.+?)\s*[.!]?\s*",
+        instruction,
+        re.IGNORECASE,
+    )
+    if direct_type:
+        typed_value, target_phrase = direct_type.groups()
+        typed_value = typed_value.strip().strip("\"'")
+        target_phrase = target_phrase.strip()
         actions.append({
-            "operation": operation,
-            "target": target,
-            "target_phrase": target,
-            "value": value,
-            "text_value": value,
+            "operation": "type_text",
+            "target": target_phrase,
+            "target_phrase": target_phrase,
+            "value": typed_value,
+            "text_value": typed_value,
             "key": "",
             "direction": "",
             "amount": 0,
-            "description": f"{item.get('verb', 'select')} {target}".strip(),
-            "expected_outcome": "The requested visible control or field is acted on",
-            "verb": item.get("verb", "click"),
-            "required_role": item.get("required_role", "any"),
-            "position_hint": item.get("position_hint", ""),
-            "target_kind": item.get("target_kind", ""),
+            "description": "Type the requested text",
+            "expected_outcome": "The requested text appears in the editable area",
+            "verb": "type",
+            "required_role": "input",
+            "position_hint": "",
+            "target_kind": "",
         })
-    return actions[:_MAX_FALLBACK_ACTIONS]
+    else:
+        for item in _parse_actions(instruction):
+            operation = item.get("operation", "select_control")
+            if operation == "inspect_element":
+                continue
+            if operation == "focus_input":
+                operation = "type_text" if item.get("text_value") else "focus_input"
+            if operation == "select_control":
+                operation = "click"
+            if operation not in {"click", "double_click", "type_text", "focus_input"}:
+                operation = "click"
+            target = item.get("target_phrase", "")
+            value = item.get("text_value", "")
+            actions.append({
+                "operation": operation,
+                "target": target,
+                "target_phrase": target,
+                "value": value,
+                "text_value": value,
+                "key": "",
+                "direction": "",
+                "amount": 0,
+                "description": f"{item.get('verb', 'select')} {target}".strip(),
+                "expected_outcome": "The requested visible control or field is acted on",
+                "verb": item.get("verb", "click"),
+                "required_role": item.get("required_role", "any"),
+                "position_hint": item.get("position_hint", ""),
+                "target_kind": item.get("target_kind", ""),
+            })
 
+    capture = (screen_model or {}).get("capture") or {}
+    windows = capture.get("application_windows") or []
+    for action in list(actions):
+        if action.get("operation") != "type_text":
+            continue
+        requested_app = _normalise_label(action.get("target_phrase", ""))
+        app_matches = [
+            item for item in windows
+            if item.get("title") and (
+                requested_app in _normalise_label(item["title"])
+                or _normalise_label(item["title"]) in requested_app
+            )
+        ]
+        if len(app_matches) == 1:
+            app = app_matches[0]
+            action["target"] = "Editable text area"
+            action["target_phrase"] = "Editable text area"
+            if not app.get("foreground"):
+                actions.insert(0, {
+                    "operation": "activate_window",
+                    "target": app["title"],
+                    "target_phrase": app["title"],
+                    "value": "",
+                    "text_value": "",
+                    "key": "",
+                    "direction": "",
+                    "amount": 0,
+                    "description": f"Activate {app['title']} before typing",
+                    "expected_outcome": "The requested application becomes foreground",
+                    "verb": "activate window",
+                    "required_role": "application_window",
+                    "position_hint": "",
+                    "target_kind": "",
+                })
+            break
+    return actions[:_MAX_FALLBACK_ACTIONS]
 
 def _normalise_label(value: str) -> str:
     return " ".join(str(value or "").casefold().split())
@@ -308,7 +374,7 @@ class GroqTaskDecomposer:
         fallback = (
             list(fallback_actions[:1])
             if fallback_actions is not None
-            else _fallback_actions(instruction)
+            else _fallback_actions(instruction, screen_model)
         )
         if not self.config.groq_ready:
             return {
