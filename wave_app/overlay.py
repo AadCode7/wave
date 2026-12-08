@@ -419,7 +419,7 @@ class WaveOverlay(QWidget):
 
         if result.get("deferred") is True:
             try:
-                delay = max(1.0, min(3600.0, float(result.get("retry_after_seconds") or 10.0)))
+                delay = max(1.0, min(604800.0, float(result.get("retry_after_seconds") or 10.0)))
             except (TypeError, ValueError):
                 delay = 10.0
             self._groq_retry_not_before = time.monotonic() + delay
