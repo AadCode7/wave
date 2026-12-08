@@ -121,4 +121,6 @@ The Screen Model now carries two separate representations: (1) the foreground wi
 
 Perception retains empty UI Automation Edit controls and keyboard-focusable Document controls. This matters for blank documents: a new Notepad editing surface may have no OCR text, but UI Automation can still expose an editable control and its bounds. The supervisor prompt and local action normalizer explicitly reject attempts to use an application title as a control label.
 
-This is application awareness, not yet automatic application activation. A separate approved window-activation operation is required before interacting with a background app. WAVE must verify the foreground transition with a fresh capture before selecting a control or sending text.
+Application activation is a separate approved operation. The supervisor can propose activate_window only for an exact title in the observed application inventory. The executor resolves a unique visible top-level window, restores it if minimized, requests foreground focus and verifies the actual foreground title. It sends no text or click. The workflow then requires a fresh capture before any control is selected. If Windows refuses foreground activation or duplicate titles make the target ambiguous, the operation fails closed.
+
+A blank UIA Edit control is represented as an Editable text area target based on its directly observed control type, not OCR text or a guessed spatial label. The executor accepts this semantic target only for an actionable Edit-role element with UIA evidence and valid bounds.
