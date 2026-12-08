@@ -371,4 +371,4 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Added an end-to-end typing workflow test plus tests that typing cannot target a button and that diagnostic output never stores typed values.
 
 ### Verification
-- GitHub Actions validation is pending for this change.
+- GitHub Actions Run #48022279131 passed: Python compilation succeeded and all 114 unit tests passed. Run: https://github.com/AadCode7/wave/actions/runs/48022279131
