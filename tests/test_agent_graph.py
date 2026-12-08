@@ -65,7 +65,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
 
         self.assertEqual(result["actions"][0]["target"], "Continue")
         trace = result["agent_graph"]["trace"]
-        self.assertEqual([item["node"] for item in trace], ["observe", "supervisor", "ground"])
+        self.assertEqual([item["node"] for item in trace], ["observe", "screen_analyst", "supervisor", "ground"])
         self.assertTrue(result["agent_graph"]["grounded"])
         self.assertEqual(trace[-1]["status"], "ok")
 
