@@ -115,8 +115,25 @@ def _fallback_actions(
         ]
         if len(app_matches) == 1:
             app = app_matches[0]
-            action["target"] = "Editable text area"
-            action["target_phrase"] = "Editable text area"
+            observed_inputs = [
+                element for element in (screen_model or {}).get("elements", [])
+                if element.get("role") == "input" and element.get("actionable")
+            ]
+            has_uia_edit = any(
+                str(element.get("element_type") or "").casefold() == "edit"
+                and any(item.get("source") == "uia" for item in element.get("evidence", []))
+                for element in observed_inputs
+            )
+            target_label = (
+                "Editable text area" if has_uia_edit
+                else "Notepad document canvas" if any(
+                    str(element.get("element_type") or "").casefold() == "document_canvas"
+                    for element in observed_inputs
+                )
+                else "Editable text area"
+            )
+            action["target"] = target_label
+            action["target_phrase"] = target_label
             if not app.get("foreground"):
                 actions.insert(0, {
                     "operation": "activate_window",
@@ -164,6 +181,8 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
         role = str(element.get("role") or "")
         if not label and role == "input" and str(element.get("element_type") or "").casefold() == "edit":
             label = "Editable text area"
+        if not label and role == "input" and str(element.get("element_type") or "").casefold() == "document_canvas":
+            label = "Notepad document canvas"
         bounds = element.get("bounds") or {}
         if not label or role not in role_priority:
             continue
