@@ -404,7 +404,7 @@ def _encode_supervisor_image(frame_bgr: Any, cv2_module: Any, max_bytes: int = 4
         if success and len(encoded) <= max_bytes:
             return base64.b64encode(encoded.tobytes()).decode("ascii")
     except Exception:
-        logger.exception("Could not prepare a bounded screenshot for Groq supervision")
+        logger.exception("Could not prepare a bounded screenshot for Gemini supervision")
     return ""
 
 
