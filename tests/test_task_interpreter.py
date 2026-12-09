@@ -140,6 +140,31 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[1]["target_phrase"], "Editable text area")
         self.assertEqual(actions[1]["text_value"], "hello typing test")
 
+    def test_local_fallback_uses_notepad_canvas_when_uia_edit_is_absent(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{
+            "title": "Untitled - Notepad",
+            "foreground": True,
+            "process_name": "notepad.exe",
+        }]
+        model["elements"] = [{
+            "id": "canvas",
+            "role": "input",
+            "element_type": "document_canvas",
+            "text": "Notepad document canvas",
+            "actionable": True,
+            "bounds": {"x": 100, "y": 180, "width": 900, "height": 600},
+            "evidence": [{
+                "id": "profile_notepad_document_canvas",
+                "source": "app_profile",
+                "text": "Notepad document canvas",
+            }],
+        }]
+        actions = _fallback_actions("Type hello typing test into Notepad", model)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "type_text")
+        self.assertEqual(actions[0]["target_phrase"], "Notepad document canvas")
+
     def test_local_fallback_preserves_explicit_typed_value(self):
         actions = _fallback_actions("type into Email with aadit@example.com")
         self.assertEqual(actions[0]["operation"], "type_text")
