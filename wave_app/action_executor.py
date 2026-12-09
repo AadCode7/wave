@@ -210,6 +210,13 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         and str(target.get("element_type") or "").casefold() == "edit"
         and any(entry.get("source") == "uia" for entry in target.get("evidence") or [])
     )
+    semantic_document_target = (
+        operation in {"focus_input", "type_text"}
+        and proposed_label.casefold() == "notepad document canvas"
+        and target.get("role") == "input"
+        and str(target.get("element_type") or "").casefold() == "document_canvas"
+        and any(entry.get("source") == "app_profile" for entry in target.get("evidence") or [])
+    )
     if semantic_edit_target:
         actual_label = "Editable text area"
     if operation == "click_text":
@@ -247,7 +254,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
         direct_sources = {"ocr", "uia"} if operation == "click_text" else {"uia"}
-        direct_match = semantic_edit_target or any(
+        direct_match = semantic_edit_target or semantic_document_target or any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
                 == proposed_label.casefold()
