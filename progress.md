@@ -462,6 +462,26 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - OCR-only text inside the foreground title-bar strip is now retained as non-actionable `chrome_text`. This prevents caption words such as `Untitled` from becoming click/type targets; UIA evidence is unaffected.
 - Added regression coverage for title-bar OCR filtering.
 
+## 2026-12-09 - PharmaRAG support through the existing Chrome window
+
+### Implemented
+- Added a local PharmaRAG application profile. It contributes query, source-review and knowledge-base upload workflow guidance to the Screen Model when the active page is recognized.
+- Added Chrome address-control recognition through the existing Windows UI Automation tree. WAVE reads the address value locally and records only the PharmaRAG URL as non-actionable screen evidence. No extension, dedicated Chrome profile, CDP endpoint or remote browser is required.
+- Added known PharmaRAG frontend control IDs as schema documentation only. They are not treated as desktop selectors; all actions remain grounded in current UIA/OCR observations.
+- Added workflow constraints for URL ingestion versus file/text ingestion, manager-only knowledge-base access, visible/implemented strategy options, explicit publish approval and post-submit verification.
+- Added Gemini supervisor context so it can use the application profile as guidance while always preferring the live visible-target inventory.
+- Added tests for URL recognition, unrelated-site rejection, page classification and PharmaRAG workflow constraints.
+- No changes were made to the PharmaRAG repository.
+
+### Limitations
+- This is local desktop automation. Chrome UIA must expose its address/search control and value for reliable site recognition; otherwise WAVE falls back to visible title and OCR evidence.
+- Page controls are still read through Windows UI Automation and OCR. WAVE does not get direct DOM selectors, HTML IDs, hidden values or browser network state.
+- Browser file-picker dialogs and file selection still follow the existing Windows desktop workflow and require fresh-screen grounding and approval.
+- Automated tests do not replace a live Windows test with the user's Chrome session.
+
+### Verification
+- GitHub Actions validation pending.
+
 ## 2026-12-09 - Switch task supervision from Groq to Gemini
 
 ### Implemented
