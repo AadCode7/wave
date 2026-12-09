@@ -542,10 +542,6 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(result["amount"], 8)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
     def test_app_profile_canvas_is_revalidated_as_an_input_target(self):
         from wave_app.action_executor import _resolve_target
@@ -574,6 +570,10 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
             "target_label": "Notepad document canvas",
             "target_bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
         }, model)
-        self.assertEqual(target["element_type"], "document_canvas")
-        self.assertEqual(target["bounds"]["x"], 126)
+        self.assertEqual(target["label"], "Notepad document canvas")
+        self.assertEqual(target["x"], 720)
+        self.assertEqual(target["y"], 556)
 
+
+if __name__ == "__main__":
+    unittest.main()
