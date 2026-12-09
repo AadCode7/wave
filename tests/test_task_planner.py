@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from wave_app.task_planner import build_task_plan
@@ -305,6 +306,15 @@ class TaskPlannerTests(unittest.TestCase):
         plan = build_task_plan("click Continue", self.make_model(old))
         self.assertEqual(plan["status"], "blocked")
         self.assertIn("stale", plan["blockers"][0])
+
+    def test_stale_model_can_be_used_when_test_override_is_enabled(self):
+        old = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
+        with patch.dict("os.environ", {"WAVE_SKIP_SCREEN_FRESHNESS_CHECKS": "true"}):
+            plan = build_task_plan("click Continue", self.make_model(old))
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_label"], "Continue")
+        self.assertTrue(plan["approval"]["required"])
+        self.assertFalse(plan["approval"]["granted"])
 
     def test_unknown_schema_version_is_rejected(self):
         model = self.make_model()
