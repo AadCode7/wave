@@ -20,7 +20,7 @@ run.py
               └── ScreenSnapshot / ScreenElement
                          └── overlay update
 
-User question -> GroqInterpreter -> Groq vision API (optional)
+User question -> GeminiInterpreter -> Gemini vision API (optional)
 User goal -> local screen summary + exact-label inventory -> one-step Goal Supervisor -> local target grounding -> per-action approval -> ActionExecutor -> fresh screen -> Goal Supervisor
 ```
 
@@ -31,19 +31,19 @@ User goal -> local screen summary + exact-label inventory -> one-step Goal Super
 - `screen_graph.py`: raw, typed and serializable OCR/UIA observations.
 - `screen_model.py`: deterministic normalization, duplicate-evidence consolidation, normalized coordinates, actionable control classification, concise screen interpretation and explicitly marked spatial inferences.
 - `overlay.py`: visual-only rendering, tray controls and question dialog.
-- `groq_client.py`: explicit, opt-in screen Q&A.
-- `task_interpreter.py`: optional Groq vision supervisor that proposes one semantic next action from the current screen and exact visible-label inventory; no model-supplied coordinates or element IDs.
-- `groq_http.py`: shared Groq request construction, explicit User-Agent and bounded 429 retry/defer handling.
+- `gemini_client.py`: explicit, opt-in screen Q&A.
+- `task_interpreter.py`: optional Gemini vision supervisor that proposes one semantic next action from the current screen and exact visible-label inventory; no model-supplied coordinates or element IDs.
+- `gemini_http.py`: shared Gemini request construction, explicit User-Agent and bounded 429 retry/defer handling.
 - `hotkeys.py`: global hotkey listener and Qt signal bridge.
 - `logging_setup.py`: console and rotating-file logs.
 
 ## Threading
 
-Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. UI Automation enumerates only the current foreground window; background windows are excluded from click-target discovery to avoid duplicate labels from other applications or browser windows. Groq requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
+Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. UI Automation enumerates only the current foreground window; background windows are excluded from click-target discovery to avoid duplicate labels from other applications or browser windows. Gemini requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
 
 ## Safety boundary
 
-Screen contents are untrusted input. Groq is opt-in and only invoked after a user starts a task or asks a screen question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click, double-click, verified-field text entry, allowlisted key chord, or bounded scroll at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not execute arbitrary keyboard combinations, shell commands, scripts, form submissions or unattended batches. Typing is limited to a directly observed input, keyboard shortcuts are allowlisted, and scrolling is bounded. Each successful action requires a fresh capture before the workflow can continue.
+Screen contents are untrusted input. Gemini is opt-in and only invoked after a user starts a task or asks a screen question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click, double-click, verified-field text entry, allowlisted key chord, or bounded scroll at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not execute arbitrary keyboard combinations, shell commands, scripts, form submissions or unattended batches. Typing is limited to a directly observed input, keyboard shortcuts are allowlisted, and scrolling is bounded. Each successful action requires a fresh capture before the workflow can continue.
 
 ## Known constraints
 
@@ -96,11 +96,11 @@ The planner maps `double-click`, `click twice`, and `click two times` to a `doub
 
 ## Screen-aware one-step supervision
 
-`task_interpreter.py` optionally calls Groq's vision-capable chat-completions endpoint in a background thread. Each request includes the original goal, completed-step history, a compact Screen Model summary, a bounded inventory of directly observed labels and a downscaled screenshot. The system prompt treats screen content as untrusted data and requests exactly one next action using a fixed vocabulary. A model paraphrase such as `Screen & Sleep` is locally reconciled to a close, unambiguous label such as `Screen, sleep, & hibernate`; the deterministic planner still verifies that the resulting label is present in the current Screen Model. The model cannot provide coordinates or element IDs.
+`task_interpreter.py` optionally calls Gemini's vision-capable chat-completions endpoint in a background thread. Each request includes the original goal, completed-step history, a compact Screen Model summary, a bounded inventory of directly observed labels and a downscaled screenshot. The system prompt treats screen content as untrusted data and requests exactly one next action using a fixed vocabulary. A model paraphrase such as `Screen & Sleep` is locally reconciled to a close, unambiguous label such as `Screen, sleep, & hibernate`; the deterministic planner still verifies that the resulting label is present in the current Screen Model. The model cannot provide coordinates or element IDs.
 
 The workflow is now a repeated observe-decide-ground-approve-act-observe loop. It does not depend on a precomputed future action list. After every manually confirmed or successfully executed action, WAVE waits for a fresh capture and asks the supervisor to reassess the original goal against the current screen. If a target is missing after bounded rescans, WAVE can ask for one replacement action against that screen. If the model says the goal is complete, the UI reports this as a screen-based assessment for the user to verify. The executor remains separate from the supervisor and cannot act without per-action approval.
 
-The local deterministic parser remains an offline fallback for explicit action phrases and preserves their parsed sequence. It is not equivalent to broad natural-language understanding. `groq_http.py` respects Groq's Retry-After and token/request reset headers, retries short 429 windows at most twice and defers longer windows rather than blocking the desktop worker.
+The local deterministic parser remains an offline fallback for explicit action phrases and preserves their parsed sequence. It is not equivalent to broad natural-language understanding. `gemini_http.py` respects Gemini's Retry-After and token/request reset headers, retries short 429 windows at most twice and defers longer windows rather than blocking the desktop worker.
 
 ## LangGraph direction
 
@@ -131,9 +131,9 @@ A blank UIA Edit control is represented as an Editable text area target based on
 Task reasoning is coordinated by `wave_app/agent_graph.py`, a LangGraph StateGraph. Each invocation receives the original user goal, the latest Screen Model, the current screenshot, completed-step history and any prior proposal. The graph runs these nodes:
 
 1. `observe`: reject missing or malformed screen observations before asking a model to reason.
-2. `supervisor`: call the existing Groq vision supervisor or deterministic local fallback for exactly one next semantic action.
+2. `supervisor`: call the existing Gemini vision supervisor or deterministic local fallback for exactly one next semantic action.
 3. `ground`: preflight click, double-click and typing targets against the same Screen Model using the deterministic task planner.
-4. `recovery_supervisor`: when a Groq proposal cannot be grounded, send the exact local grounding failure back to the supervisor once and request a replacement.
+4. `recovery_supervisor`: when a Gemini proposal cannot be grounded, send the exact local grounding failure back to the supervisor once and request a replacement.
 5. `finalize`: attach a bounded node trace and grounding status to the result.
 
 Conditional edges prevent invalid observations from reaching the supervisor and prevent a failed grounding check from being treated as an executable action. Rate-limited and deferred results are preserved; they are not interpreted as task completion. The graph is invoked only at task start and workflow decision points, not on every background screen scan.
@@ -143,11 +143,11 @@ LangGraph coordinates reasoning but does not own desktop I/O. `ScreenTransitionM
 The graph's latest trace is attached to workflow diagnostics as `agent_graph`. It records node names, outcomes, grounding attempts and whether the proposed action passed preflight. It does not store screenshots or typed values. LangGraph state is currently per invocation; durable workflow progress continues to be maintained by the existing workflow manager and diagnostic persistence rather than a separate graph checkpointer.
 
 
-## Groq supervisor request-size controls
+## Gemini supervisor request-size controls
 
-The supervisor request is bounded before it reaches Groq. Screen context is de-duplicated: the concise summary contains a capped exact-label inventory, while the Screen Analyst report contributes only a small number of semantic examples, application-window names and uncertainties. Completed-step history and other prompt sections have explicit character limits.
+The supervisor request is bounded before it reaches Gemini. Screen context is de-duplicated: the concise summary contains a capped exact-label inventory, while the Screen Analyst report contributes only a small number of semantic examples, application-window names and uncertainties. Completed-step history and other prompt sections have explicit character limits.
 
-Screenshots are resized to at most 1024 pixels wide and encoded under a fixed JPEG byte budget. If Groq still returns HTTP 413, WAVE retries once with the screenshot omitted while retaining the structured screen summary and target inventory. If the text-only retry also fails, the existing local fallback is used. This recovery never bypasses target grounding, approval or the ActionExecutor.
+Screenshots are resized to at most 1024 pixels wide and encoded under a fixed JPEG byte budget. If Gemini still returns HTTP 413, WAVE retries once with the screenshot omitted while retaining the structured screen summary and target inventory. If the text-only retry also fails, the existing local fallback is used. This recovery never bypasses target grounding, approval or the ActionExecutor.
 
 ## Semantic application regions and document-canvas targeting
 
@@ -169,7 +169,7 @@ Gemini is the primary model provider for task supervision. `GeminiTaskDecomposer
 
 The HTTP transport is isolated in `wave_app/gemini_http.py`. It uses the stable Gemini Developer API endpoint, sends the API key through the `x-goog-api-key` header, applies bounded retry handling for short HTTP 429 waits, and returns long quota resets as a deferred result. A 413 with an attached screenshot triggers one text-only retry. No cloud call occurs during passive screen monitoring; the model is invoked for task reasoning.
 
-Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_TIMEOUT_SECONDS`. Gemini takes priority when configured. The legacy Groq settings are retained for migration compatibility, but the task interpreter no longer selects Groq as its supervisor. With no Gemini key, the explicit local parser remains available.
+Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_TIMEOUT_SECONDS`. Gemini takes priority when configured. The legacy Gemini settings are retained for migration compatibility, but the task interpreter no longer selects Gemini as its supervisor. With no Gemini key, the explicit local parser remains available.
 
 The provider switch does not change LangGraph, local grounding, user approval, foreground checks or ActionExecutor. Gemini cannot send mouse or keyboard input and cannot bypass local target validation.
 
