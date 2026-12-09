@@ -9,8 +9,8 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Two-pass local OCR using Tesseract: native-resolution sparse-text detection plus a 1.5x contrast-enhanced pass, with duplicate-line merging and up to 160 retained text regions.
 - Optional Windows UI Automation through pywinauto, restricted to the foreground window to avoid background-window false targets.
 - Raw Screen Graph plus a versioned normalized Screen Model (`wave.screen_model` v1.1).
-- Goal-level task supervision: optional Groq vision selects one next action from a fresh screen summary and exact visible-label inventory; WAVE grounds and approves that action locally before observing again. Local deterministic planning remains available for explicit commands.
-- Optional Groq vision questions, enabled only when explicitly configured.
+- Goal-level task supervision: optional Gemini vision selects one next action from a fresh screen summary and exact visible-label inventory; WAVE grounds and approves that action locally before observing again. Local deterministic planning remains available for explicit commands.
+- Optional Gemini vision questions, enabled only when explicitly configured.
 - Console and rotating-file diagnostics.
 - Global hotkeys and a system-tray menu.
 - On-demand capture audit: save the latest captured image and matching Screen Graph using F10.
@@ -20,7 +20,7 @@ Wave is a Windows-first desktop perception prototype. Phase 1 observes the deskt
 - Windows 10/11 recommended.
 - Python 3.10 or newer (64-bit recommended).
 - Tesseract OCR installed separately for OCR. Download: https://github.com/UB-Mannheim/tesseract/wiki
-- A Groq API key is optional.
+- A Gemini API key is optional.
 
 ## Setup
 
@@ -65,7 +65,7 @@ python run.py
 | F8 | Pause / resume monitoring |
 | F9 | Request an immediate scan (queued safely even if a scan is already running) |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
-| Ctrl + Shift + Space | Ask a question about the screen (Groq required) |
+| Ctrl + Shift + Space | Ask a question about the screen (Gemini required) |
 | Ctrl + I | Run an instruction as a multi-screen workflow (each click requires approval) |
 | Ctrl + Shift + Q | Quit |
 
@@ -92,13 +92,13 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 Press Ctrl+I or choose **Plan a task / execute approved steps** from the system tray. Describe the outcome you want; you do not need to specify every click in advance. The configured supervisor proposes exactly one next action from the current screen summary and screenshot. WAVE maps the proposed wording to labels actually observed on screen, grounds the target locally against Screen Model v1.1, and asks for approval. After the action, WAVE captures a new screen and asks the supervisor what to do next. It does not build a long, fixed action list or predict future coordinates.
 
-After the instruction dialog closes, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Groq is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
+After the instruction dialog closes, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
 
 Each proposed step has an operation-specific approval dialog. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
 
 A click can target a visible UI Automation control, OCR text, or a non-actionable UI Automation text node. The matcher tolerates generic descriptor typos such as `buttton`. It does not require OCR confidence to cross a fixed threshold; instead, it requires directly observed text, valid coordinates and explicit approval. If multiple occurrences match, WAVE displays their labels, positions and roles so you can choose the intended occurrence. Text clicks are coordinate clicks, not proof that the text is a hyperlink. Focusing an input only places the cursor. WAVE can type exact user-supplied, single-line text into a directly observed input using the Windows Unicode keyboard-input API, send allowlisted keyboard shortcuts and perform bounded scrolling. Production typing uses Unicode scan-code events rather than depending on the active keyboard layout; the input click is followed by a short focus-settle delay. A successful SendInput call confirms that Windows accepted the keyboard events, not that the application committed the value. If typing still fails in a particular app, inspect the post-action screen and `logs/wave.log`. Typing is limited to 2,000 characters, inserts at the current caret, and does not clear existing field contents. Newlines and tabs must be sent as separate, explicitly approved key actions. It does not drag, submit forms or run unattended batches. Double-click is supported only for directly observed actionable controls, including folder/list items. Each action requires separate approval and is followed by a fresh screen capture.
 
-The semantic goal supervisor optionally calls Groq vision to choose one next action. It receives a compact screen summary, a bounded inventory of directly observed labels, the original goal and the completed-step history. WAVE reconciles paraphrased targets to the closest unambiguous visible label, then the deterministic local planner grounds the target against the current Screen Model; model-supplied coordinates and element IDs are never accepted. The local fallback is deterministic and offline. The task-plan contract is `schemas/task_plan.schema.json` v1.2; the workflow-session contract is `schemas/workflow_session.schema.json` v1.2. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions. Text values proposed for typing are redacted from workflow and task-plan diagnostic JSON; they remain in memory only until the approved action is executed.
+The semantic goal supervisor optionally calls Gemini vision to choose one next action. It receives a compact screen summary, a bounded inventory of directly observed labels, the original goal and the completed-step history. WAVE reconciles paraphrased targets to the closest unambiguous visible label, then the deterministic local planner grounds the target against the current Screen Model; model-supplied coordinates and element IDs are never accepted. The local fallback is deterministic and offline. The task-plan contract is `schemas/task_plan.schema.json` v1.2; the workflow-session contract is `schemas/workflow_session.schema.json` v1.2. Workflow progress and execution results are saved to `diagnostics/latest_workflow.json`; the current step is saved to `diagnostics/latest_task_plan.json`. These files may contain private on-screen text and task instructions. Text values proposed for typing are redacted from workflow and task-plan diagnostic JSON; they remain in memory only until the approved action is executed.
 
 
 
@@ -106,20 +106,20 @@ The semantic goal supervisor optionally calls Groq vision to choose one next act
 
 WAVE is designed around a goal, not a fixed list of mouse commands. When you submit a task with Ctrl+I, it captures the foreground screen and starts a one-step supervisor request in a background thread so the overlay remains responsive.
 
-If Groq is configured with a vision-capable model, WAVE sends the user's goal, the current screenshot, a compact Screen Model summary and an exact-label inventory to the supervisor. It asks for one semantic action only: click, double-click, type text, press an allowlisted key/chord, or scroll. For text or control targets, the model must copy a label from the visible inventory. If it paraphrases a label, WAVE attempts a conservative local reconciliation to an observed label; the deterministic planner still decides whether that label maps to a unique, directly observed target. It never accepts model coordinates or element IDs. After every confirmed or manually completed step, a fresh screen is captured and the supervisor reassesses the original goal and completed history. If the UI changed unexpectedly or a target is missing, WAVE can propose a different current-screen action rather than following an old outline.
+If Gemini is configured with a vision-capable model, WAVE sends the user's goal, the current screenshot, a compact Screen Model summary and an exact-label inventory to the supervisor. It asks for one semantic action only: click, double-click, type text, press an allowlisted key/chord, or scroll. For text or control targets, the model must copy a label from the visible inventory. If it paraphrases a label, WAVE attempts a conservative local reconciliation to an observed label; the deterministic planner still decides whether that label maps to a unique, directly observed target. It never accepts model coordinates or element IDs. After every confirmed or manually completed step, a fresh screen is captured and the supervisor reassesses the original goal and completed history. If the UI changed unexpectedly or a target is missing, WAVE can propose a different current-screen action rather than following an old outline.
 
-Without Groq configuration, WAVE falls back to the local deterministic parser. That fallback understands a smaller set of explicit commands and is not equivalent to natural-language task decomposition.
+Without Gemini configuration, WAVE falls back to the local deterministic parser. That fallback understands a smaller set of explicit commands and is not equivalent to natural-language task decomposition.
 
 ### Enable vision-based task decomposition
 
 In your local `.env`, set:
 ```dotenv
 WAVE_ENABLE_GROQ=true
-GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=your_vision_capable_groq_model
+GROQ_API_KEY=your_gemini_api_key
+GROQ_MODEL=your_vision_capable_gemini_model
 GROQ_TIMEOUT_SECONDS=25
 ```
-Use a Groq model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Groq only for user-initiated task supervision/replanning or screen questions; ordinary background monitoring remains local. Replanning occurs at workflow decision points, not on every background scan.
+Use a Gemini model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Gemini only for user-initiated task supervision/replanning or screen questions; ordinary background monitoring remains local. Replanning occurs at workflow decision points, not on every background scan.
 
 ### Current approved action vocabulary
 
@@ -131,7 +131,7 @@ Use a Groq model that supports image input and JSON response formatting in your 
 | `press_key` | Sends an allowlisted navigation key or shortcut |
 | `scroll` | Scrolls a bounded number of units in the foreground application |
 
-Keyboard shortcuts are restricted to a small allowlist (for example Enter, Tab, Escape, Ctrl+L, Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Shift+N). Arbitrary shell commands, scripts, key combinations, file deletion, unattended batch execution and form submission are not supported. Every action needs its own approval. Typing previews are shown in the approval dialog. WAVE types only into an input role verified by the current Screen Model, clicks it once to place the caret, and types the exact previewed value. Existing text is not selected or replaced automatically. Typed values are not written to diagnostic JSON, but avoid sending passwords or other secrets to Groq because task screenshots and prompts are sent to the provider.
+Keyboard shortcuts are restricted to a small allowlist (for example Enter, Tab, Escape, Ctrl+L, Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Shift+N). Arbitrary shell commands, scripts, key combinations, file deletion, unattended batch execution and form submission are not supported. Every action needs its own approval. Typing previews are shown in the approval dialog. WAVE types only into an input role verified by the current Screen Model, clicks it once to place the caret, and types the exact previewed value. Existing text is not selected or replaced automatically. Typed values are not written to diagnostic JSON, but avoid sending passwords or other secrets to Gemini because task screenshots and prompts are sent to the provider.
 
 The action executor validates the fresh capture and foreground window before sending input. For target-based actions it also revalidates the exact visible label, role, evidence and original position. A successful input send does not prove that the application accepted it; check the resulting screen before approving the next step.
 
@@ -150,11 +150,11 @@ Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable.
 
 The planner understands `double-click DSP`, `click DSP twice`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the approval dialog closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
 
-## Optional Groq vision
+## Optional Gemini vision
 
-Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Groq account. Groq is called only for user-initiated screen questions or task supervision/replanning. Screenshots and visible screen text leave the computer for those requests; do not use this feature on confidential screens unless you intend to share that content with the provider.
+Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Gemini account. Gemini is called only for user-initiated screen questions or task supervision/replanning. Screenshots and visible screen text leave the computer for those requests; do not use this feature on confidential screens unless you intend to share that content with the provider.
 
-Groq HTTP 429 responses are retried up to two times using Retry-After or the provider's token/request reset headers. If the reset window is long, WAVE defers the request instead of blocking the desktop. A rate-limited response does not advance or mark a workflow step complete.
+Gemini HTTP 429 responses are retried up to two times using Retry-After or the provider's token/request reset headers. If the reset window is long, WAVE defers the request instead of blocking the desktop. A rate-limited response does not advance or mark a workflow step complete.
 
 ## Tests
 
@@ -198,7 +198,7 @@ To configure Gemini:
 
 The Gemini Developer API is called directly over HTTPS using the stable `generateContent` endpoint. This avoids adding a large client SDK dependency. The API key is sent in the `x-goog-api-key` header, not in the URL. Screenshots are bounded before upload. If a provider payload-size error occurs, WAVE retries once without the image while retaining the structured Screen Model. Short 429 waits are retried according to provider metadata; longer quota resets defer the workflow without sending an ungrounded action. No action is executed when supervision is rate-limited.
 
-Groq settings remain available as legacy configuration, but Gemini takes priority whenever `GEMINI_API_KEY` is configured and `WAVE_ENABLE_GEMINI` is enabled. If Gemini is not configured, WAVE uses the local explicit-command parser.
+Gemini settings remain available as legacy configuration, but Gemini takes priority whenever `GEMINI_API_KEY` is configured and `WAVE_ENABLE_GEMINI` is enabled. If Gemini is not configured, WAVE uses the local explicit-command parser.
 
 ### LangGraph task orchestration
 
