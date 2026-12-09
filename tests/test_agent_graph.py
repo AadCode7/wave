@@ -52,7 +52,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
 
     def test_graph_observes_supervises_and_grounds_action(self):
         expected = {
-            "source": "groq_vision",
+            "source": "gemini_vision",
             "goal_summary": "Continue",
             "actions": [self.action("Continue")],
             "warning": "",
@@ -76,7 +76,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
             calls.append(kwargs.get("grounding_feedback", ""))
             action = self.action("Missing target") if len(calls) == 1 else self.action("Continue")
             return {
-                "source": "groq_vision",
+                "source": "gemini_vision",
                 "goal_summary": "Continue",
                 "actions": [action],
                 "warning": "",
