@@ -348,6 +348,31 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Continue")
         self.assertEqual(state["plan_source"], "groq_vision")
 
+    def test_same_missing_target_is_not_replanned_forever_on_unchanged_screen(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        missing = {
+            "verb": "click", "target_phrase": "Untitled - Notepad",
+            "operation": "click", "required_role": "any",
+            "description": "Do not click the window title",
+        }
+        manager.start("Type hello into Notepad", first, actions=[missing])
+        second = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat())
+        manager.on_fresh_screen(second)
+        third = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat())
+        manager.on_fresh_screen(third)
+        fourth = self.make_model((datetime.now(timezone.utc) + timedelta(seconds=3)).isoformat())
+        state = manager.on_fresh_screen(fourth)
+        self.assertEqual(state["status"], "blocked")
+
+        state = manager.replace_current_action(
+            [dict(missing)], fourth,
+            goal_summary="Try the same target again",
+            plan_source="groq_vision",
+        )
+        self.assertEqual(state["status"], "blocked")
+        self.assertIn("repeated the same unresolved target", state["blockers"][0])
+
     def test_blocked_current_action_can_be_marked_complete_without_execution(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
