@@ -1,0 +1,111 @@
+"""PharmaRAG desktop application profile.
+
+This profile adds application-specific context to WAVE's existing desktop perception.
+It does not connect to PharmaRAG APIs, inspect hidden page state, or bypass the browser.
+All actions still require visible screen evidence and the normal WAVE approval path.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+
+_APP_TERMS = (
+    "pharmarag",
+    "pharma rag",
+    "pharmarag.vercel.app",
+)
+
+# These identifiers were verified in the PharmaRAG frontend source. They are
+# documentation/schema references only: desktop mode cannot query HTML IDs.
+_QUERY_CONTROLS = {
+    "question": {"html_id": "query-input", "labels": ("Ask a question", "Enter your question", "Question")},
+    "retrieval_strategy": {"html_id": "retrieval-strategy", "labels": ("Retrieval strategy", "Retrieval method")},
+    "reranking_strategy": {"html_id": "reranking-strategy", "labels": ("Reranking strategy", "Reranker")},
+    "submit": {"html_id": "query-submit", "labels": ("Submit", "Ask", "Run query")},
+    "answer": {"html_id": "answer-text", "labels": ("Answer",)},
+    "sources": {"html_id": "answer-documents", "labels": ("Sources", "Source documents", "Documents")},
+}
+_UPLOAD_CONTROLS = {
+    "title": {"html_id": "upload-title", "labels": ("Document title", "Title")},
+    "website_url": {"html_id": "website-url", "labels": ("Website URL", "URL")},
+    "file": {"html_id": "upload-file", "labels": ("Choose file", "Upload file", "Browse")},
+    "text": {"html_id": "upload-text", "labels": ("Paste text", "Document text", "Text content")},
+    "chunking": {"html_id": "chunking-strategy", "labels": ("Chunking strategy",)},
+    "embedding": {"html_id": "embedding-strategy", "labels": ("Embedding strategy",)},
+    "graph_index": {"html_id": "graph-index-enabled", "labels": ("Graph index", "Enable graph indexing")},
+    "departments": {"html_id": "dept-checkboxes", "labels": ("Department", "Departments")},
+    "publish": {"html_id": "upload-submit", "labels": ("Publish", "Upload", "Ingest document")},
+}
+
+
+def _normalise(value: str) -> str:
+    return re.sub(r"\\s+", " ", str(value or "").casefold()).strip()
+
+
+def detect_pharmarag(active_window: str, elements: list[dict[str, Any]]) -> bool:
+    """Recognize PharmaRAG only from directly observed title or screen text."""
+    observed = [_normalise(active_window)]
+    observed.extend(_normalise(item.get("text", "")) for item in elements[:250])
+    return any(term in value for term in _APP_TERMS for value in observed if value)
+
+
+def _page_kind(text: str) -> str:
+    value = _normalise(text)
+    if any(term in value for term in ("upload document", "knowledge base", "chunking strategy", "embedding strategy")):
+        return "knowledge_base"
+    if any(term in value for term in ("retrieval strategy", "reranking strategy", "ask a question", "query-input")):
+        return "query"
+    if "login" in value or "sign in" in value:
+        return "authentication"
+    return "unknown"
+
+
+def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return bounded guidance when the active screen is recognizably PharmaRAG."""
+    if not detect_pharmarag(active_window, elements):
+        return None
+
+    observed_text = " | ".join(
+        str(item.get("text") or "").strip()
+        for item in elements
+        if str(item.get("text") or "").strip()
+    )
+    page = _page_kind(active_window + " " + observed_text)
+    return {
+        "application": "PharmaRAG",
+        "recognition_basis": "active window title or visible screen text",
+        "page": page,
+        "controls_reference": {
+            "query": _QUERY_CONTROLS,
+            "knowledge_base": _UPLOAD_CONTROLS,
+        },
+        "workflows": {
+            "ask_question": [
+                "On the query page, identify the question input from current visible UIA/OCR evidence.",
+                "Enter only the question supplied by the user.",
+                "If requested, choose a retrieval and reranking strategy only from options currently visible in the page.",
+                "Submit only after the user-approved action; wait for a fresh capture and inspect the answer and source documents.",
+            ],
+            "upload_document": [
+                "Use the knowledge-base page and inspect its currently visible fields.",
+                "A website URL is submitted on its own; do not combine it with a file or pasted text.",
+                "For a file or pasted text, inspect title and department requirements before publishing.",
+                "Chunking and embedding options must be visibly available and implemented; do not invent option names.",
+                "Publishing changes the knowledge base and requires explicit user approval immediately before submission.",
+                "After submission, inspect the visible status/result and do not claim success without confirmation.",
+            ],
+            "review_sources": [
+                "Run or inspect a query first, then examine the visible answer and source-document section.",
+                "Do not infer source contents from document titles alone.",
+            ],
+        },
+        "constraints": [
+            "This is ordinary local desktop automation, not DOM or API access.",
+            "HTML IDs in controls_reference document the known application schema; they are not desktop selectors.",
+            "Ground every click and text entry in the current Screen Model.",
+            "Do not bypass Supabase authentication or role-based permissions.",
+            "The admin/knowledge-base page is manager-restricted; if access is denied, stop and explain.",
+            "Do not publish, delete, re-embed, or otherwise mutate data without explicit approval.",
+        ],
+    }
