@@ -208,6 +208,22 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(mouse.clicks, [])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_stale_capture_can_execute_with_test_override_but_still_requires_approval_and_grounding(self, _platform):
+        from unittest.mock import patch
+
+        old_model = {**self.model, "capture": {**self.model["capture"],
+            "captured_at": (self.now - timedelta(seconds=90)).isoformat()}}
+        mouse = FakeMouse()
+        with patch.dict("os.environ", {"WAVE_SKIP_SCREEN_FRESHNESS_CHECKS": "true"}):
+            result = execute_approved_step(
+                self.step, old_model, approved=True, now=self.now,
+                foreground_title="Example App", mouse_controller=mouse,
+            )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (160, 198))
+        self.assertEqual(len(mouse.clicks), 1)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_foreground_change_is_rejected(self, _platform):
         mouse = FakeMouse()
         with self.assertRaises(ActionExecutionError):
