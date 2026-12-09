@@ -1,4 +1,4 @@
-"""One-step goal supervision using optional Groq vision and a safe local fallback.
+"""One-step goal supervision using Gemini vision and a safe local fallback.
 
 The supervisor proposes exactly one next semantic action. WAVE reconciles its label
 against the current visible target inventory, grounds it locally, asks for approval,
@@ -14,7 +14,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from wave_app.config import AppConfig
-from wave_app.groq_http import GroqRateLimitError, build_groq_request, open_groq_url
+from wave_app.gemini_http import GeminiRateLimitError, build_gemini_request, open_gemini_url
 from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
@@ -408,8 +408,8 @@ def _encode_supervisor_image(frame_bgr: Any, cv2_module: Any, max_bytes: int = 4
     return ""
 
 
-class GroqTaskDecomposer:
-    """Act as a task supervisor that selects one next action from current-screen evidence."""
+class GeminiTaskDecomposer:
+    """Use Gemini vision to select one next action from current-screen evidence."""
 
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -432,14 +432,14 @@ class GroqTaskDecomposer:
             if fallback_actions
             else _fallback_actions(instruction, screen_model)
         )
-        if not self.config.groq_ready:
+        if not self.config.gemini_ready:
             return {
                 "source": "local_fallback",
                 "goal_summary": instruction,
                 "actions": fallback,
                 "warning": (
-                    "Groq task understanding is not configured. WAVE used its local "
-                    "command parser; it can only handle explicit action phrases."
+                    "Gemini is not configured. Add GEMINI_API_KEY and enable Gemini in .env. WAVE used its local "
+                    "command parser, which only handles explicit action phrases."
                 ),
                 "goal_complete": False,
             }
@@ -498,63 +498,94 @@ class GroqTaskDecomposer:
                 "visible label. Adapt to unexpected screens. If no safe action can be grounded, "
                 "explain what is missing and do not claim completion."
             )
-            content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
+            parts: list[dict[str, Any]] = [{"text": user_prompt}]
+            image_attached = False
             if frame_bgr is not None:
                 image_data = _encode_supervisor_image(frame_bgr, cv2)
                 if image_data:
-                    content.append({
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{image_data}"},
+                    parts.append({
+                        "inline_data": {
+                            "mime_type": "image/jpeg",
+                            "data": image_data,
+                        }
                     })
+                    image_attached = True
+
             payload = {
-                "model": self.config.groq_model,
-                "temperature": 0.1,
-                "max_tokens": 650,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": content},
-                ],
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"role": "user", "parts": parts}],
+                "generation_config": {
+                    "temperature": 0.1,
+                    "max_output_tokens": 650,
+                    "response_mime_type": "application/json",
+                },
             }
-            request = build_groq_request(payload, self.config.groq_api_key)
+            request = build_gemini_request(
+                payload, self.config.gemini_api_key, self.config.gemini_model
+            )
             try:
-                with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
+                with open_gemini_url(
+                    request, timeout=self.config.gemini_timeout_seconds
+                ) as response:
                     response_body = response.read().decode("utf-8")
             except urllib.error.HTTPError as exc:
-                if exc.code != 413 or len(content) < 2:
+                if exc.code != 413 or not image_attached:
                     raise
-                # A 413 is a hard request-body limit. Retry once without the image;
-                # the model still receives the structured screen evidence and labels.
                 details = exc.read().decode("utf-8", errors="replace")[:180]
                 logger.warning(
-                    "Groq rejected the vision payload with HTTP 413; retrying text-only "
-                    "supervision (image omitted). Provider detail: %s",
+                    "Gemini rejected the vision payload with HTTP 413; retrying text-only "
+                    "supervision. Provider detail: %s",
                     details,
                 )
-                payload["messages"][1]["content"] = [
-                    item for item in content if item.get("type") != "image_url"
+                payload["contents"][0]["parts"] = [
+                    part for part in parts if "inline_data" not in part
                 ]
-                request = build_groq_request(payload, self.config.groq_api_key)
-                with open_groq_url(request, timeout=self.config.groq_timeout_seconds) as response:
+                request = build_gemini_request(
+                    payload, self.config.gemini_api_key, self.config.gemini_model
+                )
+                with open_gemini_url(
+                    request, timeout=self.config.gemini_timeout_seconds
+                ) as response:
                     response_body = response.read().decode("utf-8")
-            result = json.loads(response_body)
-            parsed = json.loads(result["choices"][0]["message"]["content"])
+
+            provider_response = json.loads(response_body)
+            candidate_list = provider_response.get("candidates") or []
+            if not candidate_list:
+                block_reason = (
+                    (provider_response.get("prompt_feedback") or {}).get("block_reason")
+                    or "No candidate returned"
+                )
+                raise ValueError(f"Gemini returned no candidate: {block_reason}")
+            response_parts = (
+                (candidate_list[0].get("content") or {}).get("parts") or []
+            )
+            response_text = "".join(
+                str(part.get("text") or "")
+                for part in response_parts
+                if isinstance(part, dict)
+            ).strip()
+            if not response_text:
+                finish_reason = candidate_list[0].get("finish_reason", "unknown")
+                raise ValueError(
+                    f"Gemini returned an empty response (finish reason: {finish_reason})."
+                )
+            parsed = json.loads(response_text)
             actions, summary, goal_complete = _normalise_actions(parsed, screen_model)
             logger.info(
-                "Supervisor selected next action: source=groq action=%s complete=%s summary=%s",
+                "Supervisor selected next action: source=gemini action=%s complete=%s summary=%s",
                 actions[0]["operation"] if actions else "none",
                 goal_complete,
                 summary,
             )
             return {
-                "source": "groq_vision",
+                "source": "gemini_vision",
                 "goal_summary": summary or instruction,
                 "actions": actions,
                 "warning": "",
                 "goal_complete": goal_complete,
             }
-        except GroqRateLimitError as exc:
-            logger.warning("Groq task supervisor rate limited: %s", exc)
+        except GeminiRateLimitError as exc:
+            logger.warning("Gemini task supervisor rate limited: %s", exc)
             return {
                 "source": "rate_limited",
                 "goal_summary": instruction,
@@ -566,11 +597,11 @@ class GroqTaskDecomposer:
             }
         except urllib.error.HTTPError as exc:
             details = exc.read().decode("utf-8", errors="replace")[:300]
-            logger.error("Groq task supervision HTTP %s: %s", exc.code, details)
-            warning = f"Groq task supervision failed ({exc.code}); no new step was proposed."
+            logger.error("Gemini task supervision HTTP %s: %s", exc.code, details)
+            warning = f"Gemini task supervision failed ({exc.code}); no new step was proposed."
         except Exception as exc:
-            logger.exception("Groq task supervision failed")
-            warning = f"Groq task supervision failed: {exc}; no new step was proposed."
+            logger.exception("Gemini task supervision failed")
+            warning = f"Gemini task supervision failed: {exc}; no new step was proposed."
 
         return {
             "source": "local_fallback" if fallback else "unavailable",
@@ -618,7 +649,7 @@ def decompose_task(
     grounding_feedback: str = "",
     screen_context: str = "",
 ) -> dict[str, Any]:
-    return GroqTaskDecomposer(config).decompose(
+    return GeminiTaskDecomposer(config).decompose(
         instruction,
         screen_model,
         frame_bgr,
@@ -629,3 +660,7 @@ def decompose_task(
         grounding_feedback=grounding_feedback,
         screen_context=screen_context,
     )
+
+
+# Backwards-compatible import name for callers upgrading from the Groq-only version.
+GroqTaskDecomposer = GeminiTaskDecomposer
