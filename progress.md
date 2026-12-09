@@ -457,7 +457,7 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Automated tests use mocked Windows metadata and controllers. A live Notepad test on Windows is still required.
 
 ### Verification
-- GitHub Actions validation pending for this update.
+- GitHub Actions run [48242169805](https://github.com/AadCode7/wave/actions/runs/48242169805) passed: Python compilation succeeded and all 136 unit tests passed.
 
 - OCR-only text inside the foreground title-bar strip is now retained as non-actionable `chrome_text`. This prevents caption words such as `Untitled` from becoming click/type targets; UIA evidence is unaffected.
 - Added regression coverage for title-bar OCR filtering.
