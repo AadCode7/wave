@@ -44,6 +44,21 @@ def _get_active_window(desktop, user32=None):
 
 
 
+def _pharmarag_address_value(control_type: str, control_name: str, value: str) -> str:
+    """Return only a directly observed PharmaRAG URL from a browser address control."""
+    if str(control_type).casefold() != "edit":
+        return ""
+    name = str(control_name or "").casefold()
+    if not any(term in name for term in ("address and search bar", "address bar", "omnibox")):
+        return ""
+    candidate = " ".join(str(value or "").split()).strip()
+    if "pharmarag.vercel.app" not in candidate.casefold():
+        return ""
+    if not candidate.casefold().startswith(("http://", "https://")):
+        candidate = "https://" + candidate
+    return candidate[:500]
+
+
 def _enumerate_application_windows(user32=None) -> list[dict[str, Any]]:
     """Return visible top-level windows as context, never as click targets."""
     if platform.system() != "Windows":
@@ -390,6 +405,30 @@ class PerceptionEngine:
                         rect = control.rectangle()
                         width, height = rect.right - rect.left, rect.bottom - rect.top
                         control_type = control.element_info.control_type or "control"
+                        control_name = getattr(control.element_info, "name", "") or ""
+                        # Read the active browser's address control through Windows UIA.
+                        # This is local accessibility data, not a Chrome extension or CDP.
+                        if control_type == "Edit" and any(
+                            term in str(control_name).casefold()
+                            for term in ("address and search bar", "address bar", "omnibox")
+                        ):
+                            try:
+                                address_value = control.get_value()
+                            except Exception:
+                                address_value = text
+                            observed_url = _pharmarag_address_value(control_type, control_name, address_value)
+                            if observed_url:
+                                snapshot.add_element(ScreenElement(
+                                    element_id=f"uia_browser_url_{added:03d}",
+                                    element_type="text",
+                                    text=observed_url,
+                                    bounds=(rect.left, rect.top, width, height),
+                                    confidence=1.0,
+                                    source="uia",
+                                    clickable=False,
+                                ))
+                            # Never expose the browser omnibox as a generic task input.
+                            continue
                         # Empty Edit/Document controls identify blank editable surfaces.
                         if (not text and control_type not in {"Edit", "Document"}) or width <= 0 or height <= 0:
                             continue
