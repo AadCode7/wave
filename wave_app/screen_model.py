@@ -243,6 +243,32 @@ def build_screen_model(snapshot) -> dict[str, Any]:
                     "status": "inferred",
                 })
 
+    # OCR may read the application caption (for example "Untitled") as if
+    # it were document content. Keep that observation for diagnostics, but do
+    # not expose text in the foreground title-bar strip as a task target.
+    foreground_window = next(
+        (
+            item for item in (getattr(snapshot, "application_windows", []) or [])
+            if item.get("foreground")
+        ),
+        None,
+    )
+    window_box = (foreground_window or {}).get("bounds") or {}
+    if all(type(window_box.get(key)) is int for key in ("x", "y", "width", "height")):
+        title_bar_bottom = window_box["y"] + min(48, max(28, window_box["height"] // 12))
+        for element in canonical:
+            if element.get("sources") != ["ocr"]:
+                continue
+            box = element["bounds"]
+            center_x = box["x"] + box["width"] / 2
+            center_y = box["y"] + box["height"] / 2
+            if (
+                window_box["x"] <= center_x <= window_box["x"] + window_box["width"]
+                and window_box["y"] <= center_y <= title_bar_bottom
+            ):
+                element["role"] = "chrome_text"
+                element["actionable"] = False
+
     # A verified Notepad process has a known document-canvas region even when
     # its accessibility provider exposes no Edit/Document control. This is an
     # application profile, not a generic guess that every window is editable.
