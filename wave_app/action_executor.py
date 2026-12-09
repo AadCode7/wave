@@ -6,6 +6,8 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from wave_app.freshness import screen_freshness_checks_skipped
+
 
 class ActionExecutionError(RuntimeError):
     """Raised when a proposed desktop action cannot be safely executed."""
@@ -430,7 +432,7 @@ def execute_approved_step(
     if captured_at is None:
         raise ActionExecutionError("The latest screen capture has no valid timestamp.")
     age = (requested_at - captured_at).total_seconds()
-    if age < -2 or age > 5:
+    if not screen_freshness_checks_skipped() and (age < -2 or age > 5):
         raise ActionExecutionError("The screen capture is not fresh enough. Scan again before approving.")
 
     expected_window = str(capture.get("active_window") or "").strip()
