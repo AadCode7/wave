@@ -504,20 +504,20 @@ class GeminiTaskDecomposer:
                 image_data = _encode_supervisor_image(frame_bgr, cv2)
                 if image_data:
                     parts.append({
-                        "inline_data": {
-                            "mime_type": "image/jpeg",
+                        "inlineData": {
+                            "mimeType": "image/jpeg",
                             "data": image_data,
                         }
                     })
                     image_attached = True
 
             payload = {
-                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "systemInstruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"role": "user", "parts": parts}],
-                "generation_config": {
+                "generationConfig": {
                     "temperature": 0.1,
-                    "max_output_tokens": 650,
-                    "response_mime_type": "application/json",
+                    "maxOutputTokens": 650,
+                    "responseMimeType": "application/json",
                 },
             }
             request = build_gemini_request(
@@ -538,7 +538,7 @@ class GeminiTaskDecomposer:
                     details,
                 )
                 payload["contents"][0]["parts"] = [
-                    part for part in parts if "inline_data" not in part
+                    part for part in parts if "inlineData" not in part
                 ]
                 request = build_gemini_request(
                     payload, self.config.gemini_api_key, self.config.gemini_model
