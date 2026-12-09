@@ -504,3 +504,19 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 - Migrated Ctrl+Shift+Space screen Q&A to the same Gemini transport and model configuration. Overlay task replanning gates, retry countdown and user-facing rate-limit messages now refer to Gemini; Groq is no longer required for either cloud feature.
 - Added tests for Gemini screenshot Q&A response parsing and missing-key messaging.
+
+
+## 2026-12-09 - Temporary Screen Model freshness override for testing
+
+### Implemented
+- Added `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS`, defaulting to disabled.
+- When enabled, the task planner and action executor skip only the capture timestamp age/future checks. A valid timestamp is still required.
+- Visible target matching, current foreground-window verification, explicit per-action approval, and the fresh capture/re-grounding cycle after each action remain enabled.
+- Added unit tests for stale Screen Model planning and execution with the override enabled. Existing stale-rejection tests remain in place for the default configuration.
+- Documented the temporary setting in `.env.example` and README.
+
+### Local test setup
+Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAVE. Set it back to `false` after the test.
+
+### Verification
+- GitHub Actions validation pending.
