@@ -235,7 +235,7 @@ class TaskInterpreterTests(unittest.TestCase):
         ).encode("utf-8")
         response.__exit__.return_value = False
         too_large = urllib.error.HTTPError(
-            "https://api.groq.com/openai/v1/chat/completions",
+            "https://generativelanguage.googleapis.com/v1/models/test-vision-model:generateContent",
             413,
             "Payload Too Large",
             {},
@@ -246,7 +246,7 @@ class TaskInterpreterTests(unittest.TestCase):
             patch("wave_app.task_interpreter.build_gemini_request") as build_request,
             patch("wave_app.task_interpreter.open_gemini_url", side_effect=[too_large, response]),
         ):
-            build_request.side_effect = lambda payload, key: payload
+            build_request.side_effect = lambda payload, key, model: payload
             result = GeminiTaskDecomposer(config).decompose(
                 "Click Continue",
                 self.make_screen_model(),
