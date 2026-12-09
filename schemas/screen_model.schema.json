@@ -72,12 +72,7 @@
           "items": {
             "type": "object",
             "required": [
-              "title",
-              "process_id",
-              "process_name",
-              "visible",
-              "minimized",
-              "foreground"
+              "title"
             ],
             "properties": {
               "title": {
