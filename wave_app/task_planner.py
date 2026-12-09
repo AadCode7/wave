@@ -6,6 +6,8 @@ from difflib import SequenceMatcher
 from datetime import datetime, timezone
 from typing import Any
 
+from wave_app.freshness import screen_freshness_checks_skipped
+
 SCHEMA_NAME = "wave.task_plan"
 SCHEMA_VERSION = "1.2"
 _DEFAULT_MAX_AGE_SECONDS = 30
@@ -400,12 +402,13 @@ def build_task_plan(
         blockers.append("Only Screen Model version 1.1 is supported by this planner.")
     if captured_at is None:
         blockers.append("The Screen Model has no valid capture timestamp.")
-    elif (requested_at - captured_at).total_seconds() > max_age_seconds:
-        blockers.append(
-            f"The Screen Model is stale (older than {max_age_seconds} seconds); scan the screen again."
-        )
-    elif (captured_at - requested_at).total_seconds() > 5:
-        blockers.append("The Screen Model capture timestamp is in the future; capture a fresh screen.")
+    elif not screen_freshness_checks_skipped():
+        if (requested_at - captured_at).total_seconds() > max_age_seconds:
+            blockers.append(
+                f"The Screen Model is stale (older than {max_age_seconds} seconds); scan the screen again."
+            )
+        elif (captured_at - requested_at).total_seconds() > 5:
+            blockers.append("The Screen Model capture timestamp is in the future; capture a fresh screen.")
 
     if not blockers:
         by_id = {str(item.get("id")): item for item in elements if item.get("id")}
