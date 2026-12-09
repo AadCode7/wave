@@ -98,6 +98,7 @@ class ScreenModelTests(unittest.TestCase):
         self.assertTrue(canvas["actionable"])
         self.assertEqual(canvas["text"], "Notepad document canvas")
         self.assertEqual(canvas["sources"], ["app_profile"])
+        self.assertEqual(model["interpretation"]["screen_kind"], "document_editor")
         self.assertGreater(canvas["bounds"]["y"], 90)
         self.assertEqual(canvas["bounds"]["x"], 126)
 
