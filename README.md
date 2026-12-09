@@ -220,6 +220,16 @@ When PharmaRAG is recognized, the Screen Model includes a bounded application pr
 
 No PharmaRAG code or API is modified or called by this integration. WAVE continues to use the same Windows mouse and keyboard input path for all actions.
 
+#### Temporary freshness override for testing
+
+If a test run is blocked only because the Screen Model timestamp is older than the configured age limit, set this in your local, untracked `.env`:
+
+```env
+WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true
+```
+
+Restart WAVE after changing the setting. This skips only the planner/executor timestamp-age checks (including the future-timestamp check). It does **not** permit a missing or invalid capture timestamp, invent targets, bypass foreground-window verification, skip explicit action approval, or remove the fresh screen scan and re-grounding cycle after each action. Keep this override set to `false` or remove it after testing. A stale screen can still point to a control that has moved or disappeared, so use it only while deliberately testing a stable page.
+
 ### Semantic document regions
 
 WAVE distinguishes application-window metadata from controls inside that window. On Windows, the application inventory includes the process executable and the window/client-area geometry. For a foreground process verified as `notepad.exe`, WAVE can label a `Notepad document canvas` when UI Automation does not expose a blank Edit/Document control. The region is derived from the Notepad client area with a top inset to avoid the command/tab area; an actual UIA editor takes precedence.
