@@ -244,7 +244,7 @@ def _after_ground(state: WaveAgentState) -> str:
     result = state.get("result") or {}
     if (
         state.get("grounding_feedback")
-        and result.get("source") == "groq_vision"
+        and result.get("source") == "gemini_vision"
         and not result.get("deferred")
     ):
         if int(state.get("grounding_attempts") or 0) < _MAX_GROUNDING_REPAIRS:
