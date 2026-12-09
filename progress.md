@@ -481,3 +481,5 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Verification
 - GitHub Actions validation pending.
 
+- Migrated Ctrl+Shift+Space screen Q&A to the same Gemini transport and model configuration. Overlay task replanning gates, retry countdown and user-facing rate-limit messages now refer to Gemini; Groq is no longer required for either cloud feature.
+- Added tests for Gemini screenshot Q&A response parsing and missing-key messaging.
