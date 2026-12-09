@@ -544,3 +544,36 @@ class ActionExecutorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
+    def test_app_profile_canvas_is_revalidated_as_an_input_target(self):
+        from wave_app.action_executor import _resolve_target
+
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {"screen": {"width": 1920, "height": 1080}},
+            "elements": [{
+                "id": "canvas",
+                "role": "input",
+                "element_type": "document_canvas",
+                "text": "Notepad document canvas",
+                "bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
+                "actionable": True,
+                "evidence": [{
+                    "id": "profile_notepad_document_canvas",
+                    "source": "app_profile",
+                    "text": "Notepad document canvas",
+                }],
+                "relationships": [],
+            }],
+        }
+        target = _resolve_target({
+            "operation": "type_text",
+            "target_element_id": "canvas",
+            "target_label": "Notepad document canvas",
+            "target_bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
+        }, model)
+        self.assertEqual(target["element_type"], "document_canvas")
+        self.assertEqual(target["bounds"]["x"], 126)
+
