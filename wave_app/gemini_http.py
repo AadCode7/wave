@@ -14,7 +14,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 GEMINI_GENERATE_CONTENT_ENDPOINT = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    "https://generativelanguage.googleapis.com/v1/models/{model}:generateContent"
 )
 USER_AGENT = "WAVE-Desktop-Agent/1.0 (+https://github.com/AadCode7/wave)"
 MAX_AUTOMATIC_RETRY_WAIT_SECONDS = 20.0
