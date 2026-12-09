@@ -448,6 +448,11 @@ class GeminiTaskDecomposer:
             import cv2
 
             screen_summary = concise_screen_summary(screen_model)
+            app_context = json.dumps(
+                screen_model.get("app_context") or {},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )[:2600]
             system_prompt = (
                 "You are WAVE's desktop task supervisor. Your job is to decide the ONE next "
                 "small action that should be taken now to move the user's original goal forward. "
@@ -471,7 +476,10 @@ class GeminiTaskDecomposer:
                 "exactly ONE action or be empty only when goal_complete=true. Each action has "
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
-                "overall user goal has already been achieved."
+                "overall user goal has already been achieved. When an application profile is supplied, "
+                "use it as workflow guidance, not as proof that a control is currently present. "
+                "The live visible-target inventory always takes precedence. Never target HTML IDs, "
+                "hidden controls, or undocumented API endpoints in desktop mode."
             )
             # Keep the request bounded. The Screen Analyst report is deliberately
             # compact because the screen summary already carries the exact target labels.
@@ -492,6 +500,7 @@ class GeminiTaskDecomposer:
                 f"COMPLETED ACTIONS (do not repeat):\n{completed_context}\n\n"
                 f"PREVIOUS PROPOSAL (context only; it may be wrong):\n{previous_action_context}\n\n"
                 f"CURRENT SCREEN SUMMARY AND EXACT LABEL INVENTORY:\n{screen_summary}\n\n"
+                f"RECOGNIZED APPLICATION PROFILE AND WORKFLOW GUIDANCE:\n{app_context or 'No known application profile.'}\n\n"
                 f"SCREEN ANALYST WORKER REPORT (additional interpretation only):\n"
                 f"{screen_context or 'No additional screen analysis.'}\n\n"
                 "Choose only the next action possible on this current screen. Prefer an exact "
