@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, 
 
 from wave_app.config import AppConfig
 from wave_app.diagnostics import redact_typed_values
-from wave_app.groq_client import GroqInterpreter
+from wave_app.gemini_client import GeminiInterpreter
 from wave_app.agent_graph import run_agent_graph
 from wave_app.hotkeys import HotkeyBridge
 from wave_app.screen_graph import ScreenSnapshot
@@ -111,7 +111,7 @@ class WaveOverlay(QWidget):
         self.config = config
         self.worker = worker
         self.diagnostics = diagnostics
-        self.interpreter = GroqInterpreter(config)
+        self.interpreter = GeminiInterpreter(config)
         self.snapshot: ScreenSnapshot | None = None
         self.scan_phase = 0.0
         self.paused = False
@@ -125,7 +125,7 @@ class WaveOverlay(QWidget):
         self._pending_approved_after: datetime | None = None
         self._planning_request_id = 0
         self._task_planning_active = False
-        self._groq_retry_not_before = 0.0
+        self._gemini_retry_not_before = 0.0
         self._semantic_replan_attempted_action_index: int | None = None
         self.hotkeys = HotkeyBridge()
         self._setup_window()
@@ -354,7 +354,7 @@ class WaveOverlay(QWidget):
                 self.worker.request_scan()
                 return
             if time.monotonic() < self._groq_retry_not_before:
-                self.status = "Waiting for Groq's rate-limit window before replanning"
+                self.status = "Waiting for Gemini's rate-limit window before replanning"
                 self.update()
                 return
             self._start_goal_replan(snapshot, frame, mode="replan")
