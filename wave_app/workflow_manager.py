@@ -102,28 +102,6 @@ class ScreenTransitionManager:
         if len(completed_prefix) != self.current_index + 1:
             raise RuntimeError("Workflow action index is inconsistent.")
         self.actions = completed_prefix + list(actions)
-        if actions:
-            previous = self.actions[self.current_index] if self.current_index < len(self.actions) else {}
-            proposed = actions[0]
-            previous_signature = (
-                str(previous.get("operation") or ""),
-                " ".join(str(previous.get("target_phrase") or previous.get("target") or "").casefold().split()),
-            )
-            proposed_signature = (
-                str(proposed.get("operation") or ""),
-                " ".join(str(proposed.get("target_phrase") or proposed.get("target") or "").casefold().split()),
-            )
-            if (
-                previous_signature == proposed_signature
-                and self.last_fingerprint is not None
-                and self.last_fingerprint == _fingerprint(screen_model)
-            ):
-                self.blockers = [
-                    "WAVE stopped because the supervisor repeated the same unresolved target "
-                    "on an unchanged screen. No further automatic retry will be made."
-                ]
-                return self.to_dict()
-
         if goal_summary:
             self.goal_summary = goal_summary
         self.plan_source = plan_source
@@ -146,6 +124,28 @@ class ScreenTransitionManager:
         completed_prefix = self.actions[:self.current_index]
         if len(completed_prefix) != self.current_index:
             raise RuntimeError("Workflow action index is inconsistent.")
+
+        if actions:
+            previous = self.actions[self.current_index] if self.current_index < len(self.actions) else {}
+            proposed = actions[0]
+            previous_signature = (
+                str(previous.get("operation") or ""),
+                " ".join(str(previous.get("target_phrase") or previous.get("target") or "").casefold().split()),
+            )
+            proposed_signature = (
+                str(proposed.get("operation") or ""),
+                " ".join(str(proposed.get("target_phrase") or proposed.get("target") or "").casefold().split()),
+            )
+            if (
+                previous_signature == proposed_signature
+                and self.last_fingerprint is not None
+                and self.last_fingerprint == _fingerprint(screen_model)
+            ):
+                self.blockers = [
+                    "WAVE stopped because the supervisor repeated the same unresolved target "
+                    "on an unchanged screen. No further automatic retry will be made."
+                ]
+                return self.to_dict()
 
         if goal_summary:
             self.goal_summary = goal_summary
