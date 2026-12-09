@@ -102,6 +102,25 @@ class ScreenModelTests(unittest.TestCase):
         self.assertGreater(canvas["bounds"]["y"], 90)
         self.assertEqual(canvas["bounds"]["x"], 126)
 
+    def test_ocr_caption_text_is_not_exposed_as_an_action_target(self):
+        snapshot = ScreenSnapshot.create(1200, 800)
+        snapshot.active_window = "Untitled - Notepad"
+        snapshot.application_windows = [{
+            "title": "Untitled - Notepad",
+            "process_name": "notepad.exe",
+            "foreground": True,
+            "bounds": {"x": 100, "y": 80, "width": 1000, "height": 650},
+            "client_bounds": {"x": 105, "y": 115, "width": 990, "height": 610},
+        }]
+        snapshot.add_element(ScreenElement(
+            element_id="ocr_caption", element_type="text", text="Untitled",
+            bounds=(130, 88, 65, 18), confidence=0.98, source="ocr",
+        ))
+        model = build_screen_model(snapshot)
+        caption = next(item for item in model["elements"] if item["text"] == "Untitled")
+        self.assertEqual(caption["role"], "chrome_text")
+        self.assertFalse(caption["actionable"])
+
     def test_notepad_profile_does_not_override_direct_uia_editor(self):
         snapshot = ScreenSnapshot.create(1920, 1080)
         snapshot.application_windows = [{
