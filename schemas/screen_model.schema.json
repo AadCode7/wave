@@ -200,7 +200,8 @@
             "form",
             "interactive_application",
             "text_content",
-            "unknown"
+            "unknown",
+            "document_editor"
           ]
         },
         "description": {
