@@ -917,7 +917,7 @@ class WaveOverlay(QWidget):
             QMessageBox.information(None, "Wave", "The first screen scan has not completed yet.")
             return
         if not self.config.gemini_ready:
-            QMessageBox.information(None, "Gemini not configured", "Local OCR and screen detection are running. Configure WAVE_ENABLE_GROQ=true, GROQ_API_KEY and GROQ_MODEL in .env, then restart.")
+            QMessageBox.information(None, "Gemini not configured", "Local OCR and screen detection are running. Configure WAVE_ENABLE_GEMINI=true and GEMINI_API_KEY in .env, then restart.")
             logger.warning("Screen question skipped: Gemini is not configured")
             return
         self.status = "AI thinking"
