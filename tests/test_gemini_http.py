@@ -17,7 +17,7 @@ class GeminiHttpTests(unittest.TestCase):
             "secret-key",
             "gemini-3.8-flash",
         )
-        self.assertIn("/v1beta/models/gemini-3.8-flash:generateContent", request.full_url)
+        self.assertIn("/v1/models/gemini-3.8-flash:generateContent", request.full_url)
         self.assertEqual(request.get_header("X-goog-api-key"), "secret-key")
         self.assertNotIn("secret-key", request.full_url)
         self.assertEqual(json.loads(request.data.decode("utf-8"))["contents"][0]["parts"][0]["text"], "hello")
