@@ -114,10 +114,10 @@ Without Gemini configuration, WAVE falls back to the local deterministic parser.
 
 In your local `.env`, set:
 ```dotenv
-WAVE_ENABLE_GROQ=true
-GROQ_API_KEY=your_gemini_api_key
-GROQ_MODEL=your_vision_capable_gemini_model
-GROQ_TIMEOUT_SECONDS=25
+WAVE_ENABLE_GEMINI=true
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_TIMEOUT_SECONDS=35
 ```
 Use a Gemini model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Gemini only for user-initiated task supervision/replanning or screen questions; ordinary background monitoring remains local. Replanning occurs at workflow decision points, not on every background scan.
 
