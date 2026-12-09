@@ -240,6 +240,58 @@ def build_screen_model(snapshot) -> dict[str, Any]:
                     "status": "inferred",
                 })
 
+    # A verified Notepad process has a known document-canvas region even when
+    # its accessibility provider exposes no Edit/Document control. This is an
+    # application profile, not a generic guess that every window is editable.
+    foreground_windows = [
+        item for item in (getattr(snapshot, "application_windows", []) or [])
+        if item.get("foreground") and str(item.get("process_name") or "").casefold() == "notepad.exe"
+    ]
+    if foreground_windows and not any(
+        item.get("role") == "input"
+        and str(item.get("element_type") or "").casefold() in {"edit", "document"}
+        and any(evidence.get("source") == "uia" for evidence in item.get("evidence", []))
+        for item in canonical
+    ):
+        client = foreground_windows[0].get("client_bounds") or {}
+        if all(type(client.get(key)) is int for key in ("x", "y", "width", "height")):
+            # Keep the target away from the top command/tab chrome and window edges.
+            inset_top = min(88, max(32, client["height"] // 5))
+            canvas = {
+                "x": client["x"] + 6,
+                "y": client["y"] + inset_top,
+                "width": max(0, client["width"] - 12),
+                "height": max(0, client["height"] - inset_top - 6),
+            }
+            if canvas["width"] >= 120 and canvas["height"] >= 80:
+                center_x = canvas["x"] + canvas["width"] / 2
+                center_y = canvas["y"] + canvas["height"] / 2
+                canonical.append({
+                    "id": f"screen_{len(canonical):04d}",
+                    "role": "input",
+                    "element_type": "document_canvas",
+                    "text": "Notepad document canvas",
+                    "bounds": canvas,
+                    "center": {"x": round(center_x, 1), "y": round(center_y, 1)},
+                    "normalized_bounds": {
+                        "x": round(canvas["x"] / width, 5),
+                        "y": round(canvas["y"] / height, 5),
+                        "width": round(canvas["width"] / width, 5),
+                        "height": round(canvas["height"] / height, 5),
+                    },
+                    "confidence": 0.92,
+                    "clickable": False,
+                    "actionable": True,
+                    "sources": ["app_profile"],
+                    "evidence": [{
+                        "id": "profile_notepad_document_canvas",
+                        "source": "app_profile",
+                        "text": "Notepad document canvas",
+                        "confidence": 0.92,
+                    }],
+                    "relationships": [],
+                })
+
     by_role = Counter(obj["role"] for obj in canonical)
     by_source = Counter(source for obj in canonical for source in obj["sources"])
     summary = {
