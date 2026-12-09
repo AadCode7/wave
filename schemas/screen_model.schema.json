@@ -259,6 +259,53 @@
       },
       "additionalProperties": false
     },
+    "app_context": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "application",
+            "recognition_basis",
+            "page",
+            "controls_reference",
+            "workflows",
+            "constraints"
+          ],
+          "properties": {
+            "application": {
+              "const": "PharmaRAG"
+            },
+            "recognition_basis": {
+              "type": "string"
+            },
+            "page": {
+              "enum": [
+                "query",
+                "knowledge_base",
+                "authentication",
+                "unknown"
+              ]
+            },
+            "controls_reference": {
+              "type": "object"
+            },
+            "workflows": {
+              "type": "object"
+            },
+            "constraints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
     "elements": {
       "type": "array",
       "items": {
