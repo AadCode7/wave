@@ -66,6 +66,62 @@
         "changed_percent": {
           "type": "number",
           "minimum": 0
+        },
+        "application_windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "process_id",
+              "process_name",
+              "visible",
+              "minimized",
+              "foreground"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "process_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "process_name": {
+                "type": "string"
+              },
+              "bounds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/rect"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_bounds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/rect"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "minimized": {
+                "type": "boolean"
+              },
+              "foreground": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
