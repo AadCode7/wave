@@ -198,7 +198,7 @@ To configure Gemini:
 
 The Gemini Developer API is called directly over HTTPS using the stable `generateContent` endpoint. This avoids adding a large client SDK dependency. The API key is sent in the `x-goog-api-key` header, not in the URL. Screenshots are bounded before upload. If a provider payload-size error occurs, WAVE retries once without the image while retaining the structured Screen Model. Short 429 waits are retried according to provider metadata; longer quota resets defer the workflow without sending an ungrounded action. No action is executed when supervision is rate-limited.
 
-Gemini settings remain available as legacy configuration, but Gemini takes priority whenever `GEMINI_API_KEY` is configured and `WAVE_ENABLE_GEMINI` is enabled. If Gemini is not configured, WAVE uses the local explicit-command parser.
+The old Groq environment variables remain in the sample configuration for migration compatibility. WAVE no longer uses Groq for task supervision or screen questions; if Gemini is not configured, task planning uses the local explicit-command parser.
 
 ### LangGraph task orchestration
 
