@@ -299,7 +299,7 @@ class WaveOverlay(QWidget):
             instruction = self._pending_instruction
             self._pending_instruction = None
             self._pending_instruction_after = None
-            self._groq_retry_not_before = 0.0
+            self._gemini_retry_not_before = 0.0
             self._semantic_replan_attempted_action_index = None
             model = build_screen_model(snapshot)
             frame_copy = frame.copy()
@@ -343,7 +343,7 @@ class WaveOverlay(QWidget):
         if self._task_planning_active:
             return
 
-        if self.workflow_manager.should_replan_after_fresh_capture and self.config.groq_ready:
+        if self.workflow_manager.should_replan_after_fresh_capture and self.config.gemini_ready:
             if not _capture_is_newer_than_value(
                 snapshot, self.workflow_manager.expected_capture_at
             ):
@@ -353,7 +353,7 @@ class WaveOverlay(QWidget):
                 )
                 self.worker.request_scan()
                 return
-            if time.monotonic() < self._groq_retry_not_before:
+            if time.monotonic() < self._gemini_retry_not_before:
                 self.status = "Waiting for Gemini's rate-limit window before replanning"
                 self.update()
                 return
@@ -378,7 +378,7 @@ class WaveOverlay(QWidget):
                     )
                     action_index = state.get("current_action_index", 0)
                     if (
-                        self.config.groq_ready
+                        self.config.gemini_ready
                         and missing_target
                         and self._semantic_replan_attempted_action_index != action_index
                     ):
@@ -475,8 +475,8 @@ class WaveOverlay(QWidget):
                 delay = max(1.0, min(604800.0, float(result.get("retry_after_seconds") or 10.0)))
             except (TypeError, ValueError):
                 delay = 10.0
-            self._groq_retry_not_before = time.monotonic() + delay
-            self.status = f"Groq rate limited or unavailable; retrying in about {delay:.0f}s"
+            self._gemini_retry_not_before = time.monotonic() + delay
+            self.status = f"Gemini rate limited or unavailable; retrying in about {delay:.0f}s"
             logger.warning(
                 "Supervisor request deferred: mode=%s delay_seconds=%.1f warning=%s",
                 mode, delay, result.get("warning", ""),
@@ -485,13 +485,13 @@ class WaveOverlay(QWidget):
             if mode == "initial":
                 QMessageBox.warning(
                     None, "WAVE task planning deferred",
-                    f"{result.get('warning') or 'Groq is temporarily unavailable.'}\n\n"
+                    f"{result.get('warning') or 'Gemini is temporarily unavailable.'}\n\n"
                     "No desktop action was proposed. Press Ctrl+I to retry after the rate-limit window.",
                 )
             elif mode == "replan_current":
                 QMessageBox.warning(
                     None, "WAVE needs another screen-aware proposal",
-                    f"{result.get('warning') or 'Groq is temporarily unavailable.'}\n\n"
+                    f"{result.get('warning') or 'Gemini is temporarily unavailable.'}\n\n"
                     "The current step was not executed. You can scan again and retry after the rate-limit window.",
                 )
                 QTimer.singleShot(0, self._show_workflow_blocker)
@@ -501,7 +501,7 @@ class WaveOverlay(QWidget):
             actions = result.get("actions") or []
             if result.get("goal_complete") is not True and not actions:
                 delay = 12.0
-                self._groq_retry_not_before = time.monotonic() + delay
+                self._gemini_retry_not_before = time.monotonic() + delay
                 self.status = "Supervisor did not produce a next action; retrying after a short pause"
                 logger.warning(
                     "Supervisor returned no next action after a completed step: %s",
@@ -916,9 +916,9 @@ class WaveOverlay(QWidget):
         if self.snapshot is None:
             QMessageBox.information(None, "Wave", "The first screen scan has not completed yet.")
             return
-        if not self.config.groq_ready:
-            QMessageBox.information(None, "Groq not configured", "Local OCR and screen detection are running. Configure WAVE_ENABLE_GROQ=true, GROQ_API_KEY and GROQ_MODEL in .env, then restart.")
-            logger.warning("Screen question skipped: Groq is not configured")
+        if not self.config.gemini_ready:
+            QMessageBox.information(None, "Gemini not configured", "Local OCR and screen detection are running. Configure WAVE_ENABLE_GROQ=true, GROQ_API_KEY and GROQ_MODEL in .env, then restart.")
+            logger.warning("Screen question skipped: Gemini is not configured")
             return
         self.status = "AI thinking"
         self.update()
@@ -937,14 +937,14 @@ class WaveOverlay(QWidget):
                 shot = np.asarray(grabber.grab(grabber.monitors[0]))
             frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
         except Exception as exc:
-            logger.exception("Could not capture a frame for Groq")
+            logger.exception("Could not capture a frame for Gemini")
             QMessageBox.warning(None, "Wave", f"Could not capture screen: {exc}")
             return
 
         def work() -> None:
             self._answer_ready.emit(self.interpreter.interpret(question, snapshot, frame))
 
-        Thread(target=work, daemon=True, name="GroqQuestion").start()
+        Thread(target=work, daemon=True, name="GeminiQuestion").start()
 
     def _show_answer(self, answer: str) -> None:
         self.status = "Monitoring"
