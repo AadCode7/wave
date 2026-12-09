@@ -69,9 +69,54 @@ def _enumerate_application_windows(user32=None) -> list[dict[str, Any]]:
                 return True
             process_id = ctypes.c_ulong()
             user32.GetWindowThreadProcessId(handle, ctypes.byref(process_id))
+            process_name = ""
+            process_handle = None
+            try:
+                process_handle = user32.OpenProcess(0x1000, False, process_id.value)
+                if process_handle:
+                    image_buffer = ctypes.create_unicode_buffer(1024)
+                    image_size = ctypes.c_ulong(len(image_buffer))
+                    if user32.QueryFullProcessImageNameW(process_handle, 0, image_buffer, ctypes.byref(image_size)):
+                        process_name = image_buffer.value.replace("/", "\\").rsplit("\\", 1)[-1].casefold()
+            except Exception:
+                logger.debug("Could not resolve process name for window %s", title)
+            finally:
+                if process_handle:
+                    try:
+                        user32.CloseHandle(process_handle)
+                    except Exception:
+                        pass
+
+            window_bounds = None
+            client_bounds = None
+            try:
+                from ctypes import wintypes
+                rect = wintypes.RECT()
+                if user32.GetWindowRect(handle, ctypes.byref(rect)):
+                    window_bounds = {
+                        "x": int(rect.left), "y": int(rect.top),
+                        "width": int(rect.right - rect.left),
+                        "height": int(rect.bottom - rect.top),
+                    }
+                client = wintypes.RECT()
+                if user32.GetClientRect(handle, ctypes.byref(client)):
+                    top_left = wintypes.POINT(client.left, client.top)
+                    bottom_right = wintypes.POINT(client.right, client.bottom)
+                    if user32.ClientToScreen(handle, ctypes.byref(top_left)) and user32.ClientToScreen(handle, ctypes.byref(bottom_right)):
+                        client_bounds = {
+                            "x": int(top_left.x), "y": int(top_left.y),
+                            "width": int(bottom_right.x - top_left.x),
+                            "height": int(bottom_right.y - top_left.y),
+                        }
+            except Exception:
+                logger.debug("Could not resolve geometry for window %s", title)
+
             windows.append({
                 "title": title[:200],
                 "process_id": int(process_id.value),
+                "process_name": process_name,
+                "bounds": window_bounds,
+                "client_bounds": client_bounds,
                 "visible": True,
                 "minimized": bool(user32.IsIconic(handle)),
                 "foreground": handle == foreground,
