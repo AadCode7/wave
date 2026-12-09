@@ -459,3 +459,5 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Verification
 - GitHub Actions validation pending for this update.
 
+- OCR-only text inside the foreground title-bar strip is now retained as non-actionable `chrome_text`. This prevents caption words such as `Untitled` from becoming click/type targets; UIA evidence is unaffected.
+- Added regression coverage for title-bar OCR filtering.
