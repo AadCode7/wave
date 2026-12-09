@@ -83,6 +83,38 @@ class ScreenModelTests(unittest.TestCase):
         self.assertIn("Unverified spatial associations", compact)
         self.assertLess(len(compact.splitlines()), 15)
 
+    def test_verified_notepad_process_gets_semantic_canvas_when_uia_editor_is_missing(self):
+        snapshot = ScreenSnapshot.create(1920, 1080)
+        snapshot.active_window = "Untitled - Notepad"
+        snapshot.application_windows = [{
+            "title": "Untitled - Notepad",
+            "process_name": "notepad.exe",
+            "foreground": True,
+            "client_bounds": {"x": 120, "y": 90, "width": 1200, "height": 850},
+        }]
+        model = build_screen_model(snapshot)
+        canvas = next(item for item in model["elements"] if item["element_type"] == "document_canvas")
+        self.assertEqual(canvas["role"], "input")
+        self.assertTrue(canvas["actionable"])
+        self.assertEqual(canvas["text"], "Notepad document canvas")
+        self.assertEqual(canvas["sources"], ["app_profile"])
+        self.assertGreater(canvas["bounds"]["y"], 90)
+        self.assertEqual(canvas["bounds"]["x"], 126)
+
+    def test_notepad_profile_does_not_override_direct_uia_editor(self):
+        snapshot = ScreenSnapshot.create(1920, 1080)
+        snapshot.application_windows = [{
+            "title": "Untitled - Notepad", "process_name": "notepad.exe",
+            "foreground": True,
+            "client_bounds": {"x": 100, "y": 100, "width": 1000, "height": 700},
+        }]
+        snapshot.add_element(ScreenElement(
+            element_id="uia_editor", element_type="Edit", text="",
+            bounds=(110, 180, 900, 580), confidence=1.0, source="uia",
+        ))
+        model = build_screen_model(snapshot)
+        self.assertFalse(any(item["element_type"] == "document_canvas" for item in model["elements"]))
+
     def test_text_normalization_collapses_whitespace_and_case(self):
         self.assertEqual(_normalise_text("  EMAIL    Address  "), "email address")
 
