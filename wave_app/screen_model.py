@@ -58,7 +58,10 @@ def _element_evidence(item) -> dict[str, Any]:
 
 def _screen_interpretation(capture: dict[str, Any], summary: dict[str, Any],
                            elements: list[dict[str, Any]], warnings: list[str]) -> dict[str, Any]:
-    if summary["input_count"]:
+    if any(str(item.get("element_type") or "").casefold() == "document_canvas" for item in elements):
+        screen_kind = "document_editor"
+        description = f"{capture['active_window']} contains a semantic document-canvas region"
+    elif summary["input_count"]:
         screen_kind = "form"
         description = (
             f"{capture['active_window']} appears to contain a form with "
