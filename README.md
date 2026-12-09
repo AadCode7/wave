@@ -212,6 +212,14 @@ python -m pip install -r requirements.txt
 
 See [architecture.md](architecture.md) for the graph nodes, routing and safety boundaries.
 
+### PharmaRAG in the existing Chrome window
+
+WAVE can recognize the PharmaRAG site in the ordinary foreground Chrome window without an extension, a second browser profile, or a remote browser. On Windows, the perception worker reads the Chrome address control through the existing UI Automation accessibility tree and records the PharmaRAG URL as non-actionable screen context. The rest of the page is still understood through the existing UIA + OCR + screenshot pipeline.
+
+When PharmaRAG is recognized, the Screen Model includes a bounded application profile with query, source-review and knowledge-base upload guidance. The profile records known frontend HTML IDs for reference, but desktop automation does not use those IDs as selectors. Every action must still target a control observed on the current screen, pass local grounding, receive approval, and be followed by a fresh capture. The profile also reminds the supervisor that the admin page is manager-restricted, URL ingestion is separate from file/text ingestion, and publishing changes require explicit approval.
+
+No PharmaRAG code or API is modified or called by this integration. WAVE continues to use the same Windows mouse and keyboard input path for all actions.
+
 ### Semantic document regions
 
 WAVE distinguishes application-window metadata from controls inside that window. On Windows, the application inventory includes the process executable and the window/client-area geometry. For a foreground process verified as `notepad.exe`, WAVE can label a `Notepad document canvas` when UI Automation does not expose a blank Edit/Document control. The region is derived from the Notepad client area with a top inset to avoid the command/tab area; an actual UIA editor takes precedence.
