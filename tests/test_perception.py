@@ -4,7 +4,38 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from wave_app.perception import _get_active_window
+from wave_app.perception import _get_active_window, _pharmarag_address_value
+
+
+
+class BrowserAddressDetectionTests(unittest.TestCase):
+    def test_extracts_pharmarag_url_from_chrome_address_control(self):
+        value = _pharmarag_address_value(
+            "Edit",
+            "Address and search bar",
+            "https://pharmarag.vercel.app/admin",
+        )
+        self.assertEqual(value, "https://pharmarag.vercel.app/admin")
+
+    def test_normalizes_domain_without_scheme(self):
+        value = _pharmarag_address_value(
+            "Edit", "Address and search bar", "pharmarag.vercel.app/"
+        )
+        self.assertEqual(value, "https://pharmarag.vercel.app/")
+
+    def test_does_not_treat_regular_text_input_as_browser_url(self):
+        self.assertEqual(
+            _pharmarag_address_value("Edit", "Question", "pharmarag.vercel.app"),
+            "",
+        )
+
+    def test_does_not_capture_unrelated_browser_addresses(self):
+        self.assertEqual(
+            _pharmarag_address_value(
+                "Edit", "Address and search bar", "https://example.com"
+            ),
+            "",
+        )
 
 
 class CaptureTimestampTests(unittest.TestCase):
