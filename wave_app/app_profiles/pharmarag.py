@@ -40,7 +40,7 @@ _UPLOAD_CONTROLS = {
 
 
 def _normalise(value: str) -> str:
-    return re.sub(r"\\s+", " ", str(value or "").casefold()).strip()
+    return re.sub(r"\s+", " ", str(value or "").casefold()).strip()
 
 
 def detect_pharmarag(active_window: str, elements: list[dict[str, Any]]) -> bool:
