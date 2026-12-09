@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from wave_app.config import AppConfig
 from wave_app.task_interpreter import (
-    GroqTaskDecomposer,
+    GeminiTaskDecomposer,
     _normalise_actions,
     _fallback_actions,
     visible_target_inventory,
@@ -210,20 +210,22 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["target"], "Continue")
 
 
-    def test_groq_413_retries_once_without_screenshot(self):
+    def test_gemini_413_retries_once_without_screenshot(self):
         config = AppConfig(
-            enable_groq=True,
-            groq_api_key="test-key",
-            groq_model="test-vision-model",
+            enable_gemini=True,
+            gemini_api_key="test-key",
+            gemini_model="test-vision-model",
         )
         response_payload = {
-            "choices": [{
-                "message": {
-                    "content": json.dumps({
-                        "goal_summary": "Continue",
-                        "goal_complete": False,
-                        "actions": [{"operation": "click", "target": "Continue"}],
-                    })
+            "candidates": [{
+                "content": {
+                    "parts": [{
+                        "text": json.dumps({
+                            "goal_summary": "Continue",
+                            "goal_complete": False,
+                            "actions": [{"operation": "click", "target": "Continue"}],
+                        })
+                    }]
                 }
             }]
         }
@@ -241,21 +243,22 @@ class TaskInterpreterTests(unittest.TestCase):
         )
         with (
             patch("wave_app.task_interpreter._encode_supervisor_image", return_value="encoded-image"),
-            patch("wave_app.task_interpreter.build_groq_request") as build_request,
-            patch("wave_app.task_interpreter.open_groq_url", side_effect=[too_large, response]),
+            patch("wave_app.task_interpreter.build_gemini_request") as build_request,
+            patch("wave_app.task_interpreter.open_gemini_url", side_effect=[too_large, response]),
         ):
             build_request.side_effect = lambda payload, key: payload
-            result = GroqTaskDecomposer(config).decompose(
+            result = GeminiTaskDecomposer(config).decompose(
                 "Click Continue",
                 self.make_screen_model(),
                 frame_bgr=object(),
             )
 
-        self.assertEqual(result["source"], "groq_vision")
+        self.assertEqual(result["source"], "gemini_vision")
         self.assertEqual(result["actions"][0]["target"], "Continue")
         self.assertEqual(build_request.call_count, 2)
-        retry_content = build_request.call_args.args[0]["messages"][1]["content"]
-        self.assertEqual([item["type"] for item in retry_content], ["text"])
+        retry_content = build_request.call_args.args[0]["contents"][0]["parts"]
+        self.assertEqual(len(retry_content), 1)
+        self.assertIn("text", retry_content[0])
 
     def test_rejects_goal_complete_response_with_remaining_actions(self):
         with self.assertRaises(ValueError):
