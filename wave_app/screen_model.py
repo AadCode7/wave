@@ -5,6 +5,8 @@ import re
 from collections import Counter
 from typing import Any
 
+from wave_app.app_profiles.pharmarag import build_pharmarag_context
+
 SCHEMA_NAME = "wave.screen_model"
 SCHEMA_VERSION = "1.1"
 
@@ -344,12 +346,14 @@ def build_screen_model(snapshot) -> dict[str, Any]:
     }
     warnings = list(snapshot.notes)
     interpretation = _screen_interpretation(capture, summary, canonical, warnings)
+    app_context = build_pharmarag_context(snapshot.active_window, canonical)
 
     return {
         "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
         "capture": capture,
         "summary": summary,
         "interpretation": interpretation,
+        "app_context": app_context,
         "elements": canonical,
         "warnings": warnings,
         "interpretation_policy": {
