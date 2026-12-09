@@ -148,3 +148,16 @@ The graph's latest trace is attached to workflow diagnostics as `agent_graph`. I
 The supervisor request is bounded before it reaches Groq. Screen context is de-duplicated: the concise summary contains a capped exact-label inventory, while the Screen Analyst report contributes only a small number of semantic examples, application-window names and uncertainties. Completed-step history and other prompt sections have explicit character limits.
 
 Screenshots are resized to at most 1024 pixels wide and encoded under a fixed JPEG byte budget. If Groq still returns HTTP 413, WAVE retries once with the screenshot omitted while retaining the structured screen summary and target inventory. If the text-only retry also fails, the existing local fallback is used. This recovery never bypasses target grounding, approval or the ActionExecutor.
+
+## Semantic application regions and document-canvas targeting
+
+Top-level application inventory now includes the process executable name, window bounds and client-area bounds. These are obtained from Windows window APIs and are kept separate from OCR/UIA controls. The supervisor receives this metadata as context, not as a clickable title.
+
+The Screen Model can add an application-profile region when the foreground process is the verified `notepad.exe` executable and UI Automation did not expose an editable Edit/Document control. The region is labelled `Notepad document canvas`, uses the foreground window's client geometry, and excludes a conservative top inset for tabs/command chrome and the window edges. It is represented as an actionable input region with `app_profile` evidence. A directly observed UIA editor takes precedence; the profile does not create a duplicate canvas when UIA already supplied an editor.
+
+This is intentionally a narrow application adapter. WAVE does not label arbitrary blank rectangles as text editors. The local command parser selects the UIA `Editable text area` when available, otherwise the verified Notepad canvas region. The planner and executor treat either as an input target, revalidate its identity, label and original bounds, then click its centre before typing. Application titles remain invalid input targets.
+
+The workflow manager also stops a supervisor from repeating the same unresolved operation and target on an unchanged semantic screen. The existing bounded rescan limit still applies; a repeated proposal is surfaced as a blocker rather than retried indefinitely.
+
+This is the first semantic-region adapter, not a general-purpose visual object detector. CNN-based detection or segmentation remains a later perception provider: it should propose region labels and masks, while application metadata, UI Automation and local validation establish whether a region is safe to interact with. The current implementation does not claim that a CNN has been trained or that arbitrary application canvases are understood.
+
