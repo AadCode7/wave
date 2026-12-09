@@ -195,3 +195,12 @@ python -m pip install -r requirements.txt
 ```
 
 See [architecture.md](architecture.md) for the graph nodes, routing and safety boundaries.
+
+### Semantic document regions
+
+WAVE distinguishes application-window metadata from controls inside that window. On Windows, the application inventory includes the process executable and the window/client-area geometry. For a foreground process verified as `notepad.exe`, WAVE can label a `Notepad document canvas` when UI Automation does not expose a blank Edit/Document control. The region is derived from the Notepad client area with a top inset to avoid the command/tab area; an actual UIA editor takes precedence.
+
+For `Type ... into Notepad`, WAVE activates Notepad first if needed, captures it again, then targets either the UIA `Editable text area` or the semantic `Notepad document canvas`. It asks for approval before the focus click and typing. A window title such as `Untitled - Notepad` is application context, never the typing target. If the same unresolved target is proposed again on an unchanged screen, WAVE stops rather than repeating the recovery cycle.
+
+This app profile is intentionally limited to Notepad. It does not infer that an arbitrary blank rectangle in another application is editable. General visual region detection and segmentation are future work; they will still need to be grounded against application context and local validation.
+
