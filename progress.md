@@ -461,3 +461,23 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 - OCR-only text inside the foreground title-bar strip is now retained as non-actionable `chrome_text`. This prevents caption words such as `Untitled` from becoming click/type targets; UIA evidence is unaffected.
 - Added regression coverage for title-bar OCR filtering.
+
+## 2026-12-09 - Switch task supervision from Groq to Gemini
+
+### Implemented
+- Added a dedicated Gemini Developer API transport using the stable `generateContent` endpoint. The API key is sent in the `x-goog-api-key` header and is never embedded in the URL.
+- Changed task supervision to use Gemini vision by default when configured. The default model is `gemini-3.8-flash`.
+- Preserved the existing one-action JSON contract, bounded screenshot encoding, current Screen Model context, label normalisation, LangGraph grounding and approval/execution boundaries.
+- Added one text-only retry if a Gemini request with a screenshot returns HTTP 413.
+- Added bounded HTTP 429 retry handling. Short retry waits are honoured; long quota resets are returned as deferred work so the workflow does not loop or execute an ungrounded action.
+- Retained legacy Groq environment fields for migration compatibility, but Gemini takes priority. If Gemini is not configured, WAVE uses the existing explicit local command parser.
+- Added tests for Gemini request construction, configuration, image payload recovery and quota deferral.
+
+### Setup required
+- Create a Gemini API key in Google AI Studio and set `GEMINI_API_KEY` in the local, untracked `.env` file.
+- Set `WAVE_ENABLE_GEMINI=true`. The sample configuration uses `gemini-3.8-flash`.
+- No additional Python SDK dependency is required because the provider uses Python's standard-library HTTPS client.
+
+### Verification
+- GitHub Actions validation pending.
+
