@@ -479,7 +479,8 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - No additional Python SDK dependency is required because the provider uses Python's standard-library HTTPS client.
 
 ### Verification
-- GitHub Actions validation pending.
+- GitHub Actions run [48252118423](https://github.com/AadCode7/wave/actions/runs/48252118423) passed after the Gemini supervisor, screen Q&A and overlay migration: Python compilation succeeded and all 144 unit tests passed.
+- Documentation and final setup-message commits were pushed afterwards; their corresponding Actions runs are still processing.
 
 - Migrated Ctrl+Shift+Space screen Q&A to the same Gemini transport and model configuration. Overlay task replanning gates, retry countdown and user-facing rate-limit messages now refer to Gemini; Groq is no longer required for either cloud feature.
 - Added tests for Gemini screenshot Q&A response parsing and missing-key messaging.
