@@ -163,6 +163,16 @@ This is the first semantic-region adapter, not a general-purpose visual object d
 
 OCR-only text detected inside the foreground window's title-bar strip is retained as `chrome_text` for diagnostics but excluded from the supervisor's actionable target inventory. This prevents a caption such as `Untitled` from being mistaken for document content or a control. UIA observations are not demoted by this heuristic.
 
+## PharmaRAG desktop application profile
+
+`wave_app/app_profiles/pharmarag.py` provides application-specific workflow guidance for PharmaRAG without adding a browser extension or a separate Chrome instance. The Windows perception worker checks the foreground Chrome UI Automation tree for the address/search control. If its directly exposed value contains `pharmarag.vercel.app`, WAVE adds that URL as non-actionable text evidence. This gives the Screen Model a reliable site identity even when the browser window title does not contain the site name.
+
+`build_screen_model` attaches an `app_context` object when PharmaRAG is recognized. It includes the known query and knowledge-base workflow constraints and frontend HTML IDs gathered from the PharmaRAG repository. Those IDs are documentation references only: ordinary desktop mode cannot query the DOM, so the supervisor must select targets from the current UIA/OCR visible-target inventory. The profile never creates click targets or coordinates.
+
+The query workflow guides WAVE to enter the user-supplied question, optionally select only visible retrieval/reranking choices, submit after approval, and inspect the answer and sources after a fresh capture. The upload workflow distinguishes URL ingestion from file/pasted-text ingestion, checks visible department and strategy requirements, and treats publishing as a consequential action requiring explicit approval. Existing Supabase authentication and manager authorization remain in force.
+
+This is deliberately a desktop-only adapter. It does not call PharmaRAG APIs, bypass authentication, read hidden application state, or modify the PharmaRAG repository. If Chrome's UIA provider does not expose its address value, recognition falls back to visible title/OCR evidence; WAVE must not assume the site is PharmaRAG when it cannot identify it.
+
 ## Gemini supervisor provider
 
 Gemini is the primary model provider for task supervision. `GeminiTaskDecomposer` builds a bounded multimodal `generateContent` request with a system instruction, compact current-screen context, optional JPEG inline data and JSON response mode. It parses only the returned candidate text, then runs the same `_normalise_actions` validation used by the rest of WAVE. The supervisor still proposes one action only.
