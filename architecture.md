@@ -161,3 +161,4 @@ The workflow manager also stops a supervisor from repeating the same unresolved 
 
 This is the first semantic-region adapter, not a general-purpose visual object detector. CNN-based detection or segmentation remains a later perception provider: it should propose region labels and masks, while application metadata, UI Automation and local validation establish whether a region is safe to interact with. The current implementation does not claim that a CNN has been trained or that arbitrary application canvases are understood.
 
+OCR-only text detected inside the foreground window's title-bar strip is retained as `chrome_text` for diagnostics but excluded from the supervisor's actionable target inventory. This prevents a caption such as `Untitled` from being mistaken for document content or a control. UIA observations are not demoted by this heuristic.
