@@ -439,3 +439,23 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Reduced screenshot encoding to a maximum 1024-pixel width and a bounded JPEG byte budget.
 - Added one controlled retry for HTTP 413 responses: resend the same grounded text context without the screenshot. If that request also fails, WAVE returns to its existing local fallback rather than claiming an action was planned.
 - Added a regression test proving that a 413 response triggers exactly one text-only retry and that the successful response is still normalized and grounded normally.
+
+## 2026-12-09 - Semantic Notepad canvas region and bounded target recovery
+
+### Implemented
+- Windows application-window inventory now includes the process executable name, top-level bounds and client-area bounds. HWND values remain private to local perception/execution.
+- Added a narrowly scoped Notepad application profile. When the foreground executable is `notepad.exe` and UI Automation did not expose an Edit/Document surface, Screen Model construction adds a semantic `Notepad document canvas` input region based on the observed client rectangle.
+- The region excludes a conservative top inset and window edges to avoid clicking title/tab/command chrome. A directly observed UIA editor always takes precedence.
+- Local fallback typing now targets the semantic Notepad canvas when no UIA Edit control exists. The target is included in the supervisor's visible-target inventory and is grounded by the same deterministic planner and executor checks as other input regions.
+- Added tests for app-profile region construction, UIA precedence, planner typing, fallback selection and executor target revalidation.
+- The workflow manager now blocks a repeated identical operation/target proposal when the semantic screen has not changed, instead of entering another recovery cycle.
+- Updated the Screen Model JSON Schema and architecture documentation.
+
+### Design boundary
+- This is a verified app-specific region adapter, not a CNN or a claim of generic screen understanding. The next visual-perception phase should add pluggable object/region proposals and fuse them with app identity, UI Automation and observed geometry.
+- The profile region is only generated for a foreground `notepad.exe` process with valid client bounds. Other applications still require direct UIA input evidence or a future explicit app profile.
+- Automated tests use mocked Windows metadata and controllers. A live Notepad test on Windows is still required.
+
+### Verification
+- GitHub Actions validation pending for this update.
+
