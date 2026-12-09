@@ -162,3 +162,14 @@ The workflow manager also stops a supervisor from repeating the same unresolved 
 This is the first semantic-region adapter, not a general-purpose visual object detector. CNN-based detection or segmentation remains a later perception provider: it should propose region labels and masks, while application metadata, UI Automation and local validation establish whether a region is safe to interact with. The current implementation does not claim that a CNN has been trained or that arbitrary application canvases are understood.
 
 OCR-only text detected inside the foreground window's title-bar strip is retained as `chrome_text` for diagnostics but excluded from the supervisor's actionable target inventory. This prevents a caption such as `Untitled` from being mistaken for document content or a control. UIA observations are not demoted by this heuristic.
+
+## Gemini supervisor provider
+
+Gemini is the primary model provider for task supervision. `GeminiTaskDecomposer` builds a bounded multimodal `generateContent` request with a system instruction, compact current-screen context, optional JPEG inline data and JSON response mode. It parses only the returned candidate text, then runs the same `_normalise_actions` validation used by the rest of WAVE. The supervisor still proposes one action only.
+
+The HTTP transport is isolated in `wave_app/gemini_http.py`. It uses the stable Gemini Developer API endpoint, sends the API key through the `x-goog-api-key` header, applies bounded retry handling for short HTTP 429 waits, and returns long quota resets as a deferred result. A 413 with an attached screenshot triggers one text-only retry. No cloud call occurs during passive screen monitoring; the model is invoked for task reasoning.
+
+Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_TIMEOUT_SECONDS`. Gemini takes priority when configured. The legacy Groq settings are retained for migration compatibility, but the task interpreter no longer selects Groq as its supervisor. With no Gemini key, the explicit local parser remains available.
+
+The provider switch does not change LangGraph, local grounding, user approval, foreground checks or ActionExecutor. Gemini cannot send mouse or keyboard input and cannot bypass local target validation.
+
