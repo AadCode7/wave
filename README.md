@@ -184,9 +184,25 @@ When the requested label exactly matches a visible target, exact matches take pr
 The completion dialog reports how many approved mouse clicks WAVE actually sent and how many steps you completed manually. A sent click is not proof that the application accepted it or completed the intended operation.
 
 
+### Gemini vision and task reasoning
+
+Gemini is WAVE's primary cloud supervisor. It receives the current task, compact Screen Model, completed-action context and (when available) a resized JPEG screenshot. It returns one JSON action at a time. The local planner still reconciles labels against observed targets, the LangGraph grounding node checks the proposal, and the existing approval and ActionExecutor boundaries remain unchanged.
+
+To configure Gemini:
+
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. Copy `.env.example` to `.env`.
+3. Set `GEMINI_API_KEY` to your key and keep the file private.
+4. Leave `WAVE_ENABLE_GEMINI=true` and use `GEMINI_MODEL=gemini-3.8-flash` initially.
+5. Install/update dependencies and restart WAVE.
+
+The Gemini Developer API is called directly over HTTPS using the stable `generateContent` endpoint. This avoids adding a large client SDK dependency. The API key is sent in the `x-goog-api-key` header, not in the URL. Screenshots are bounded before upload. If a provider payload-size error occurs, WAVE retries once without the image while retaining the structured Screen Model. Short 429 waits are retried according to provider metadata; longer quota resets defer the workflow without sending an ungrounded action. No action is executed when supervision is rate-limited.
+
+Groq settings remain available as legacy configuration, but Gemini takes priority whenever `GEMINI_API_KEY` is configured and `WAVE_ENABLE_GEMINI` is enabled. If Gemini is not configured, WAVE uses the local explicit-command parser.
+
 ### LangGraph task orchestration
 
-WAVE uses LangGraph to coordinate each task-reasoning cycle. Its graph observes the current Screen Model, asks the Groq supervisor (or local fallback) for one next action, grounds that proposal against the current screen, and gives the supervisor one recovery opportunity if the proposed target is not present. The graph emits a node trace that is retained in workflow diagnostics.
+WAVE uses LangGraph to coordinate each task-reasoning cycle. Its graph observes the current Screen Model, asks the Gemini supervisor (or local fallback) for one next action, grounds that proposal against the current screen, and gives the supervisor one recovery opportunity if the proposed target is not present. The graph emits a node trace that is retained in workflow diagnostics.
 
 LangGraph does not click or type. The existing workflow manager still controls action sequencing, fresh-screen handoffs and cancellation. Every proposed action passes through local target validation and explicit approval before the sole ActionExecutor can send input. Install the updated dependencies with:
 
