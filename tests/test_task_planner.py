@@ -33,6 +33,32 @@ class TaskPlannerTests(unittest.TestCase):
             ],
         }
 
+    def test_notepad_canvas_is_a_valid_semantic_typing_target(self):
+        model = self.make_model()
+        model["elements"] = [{
+            "id": "notepad_canvas",
+            "role": "input",
+            "element_type": "document_canvas",
+            "text": "Notepad document canvas",
+            "bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
+            "confidence": 0.92,
+            "actionable": True,
+            "relationships": [],
+            "evidence": [{
+                "id": "profile_notepad_document_canvas",
+                "source": "app_profile",
+                "text": "Notepad document canvas",
+                "confidence": 0.92,
+            }],
+        }]
+        plan = build_task_plan(
+            "type into Notepad document canvas with hello typing test", model
+        )
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "type_text")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "notepad_canvas")
+        self.assertEqual(plan["steps"][0]["text_value"], "hello typing test")
+
     def test_exact_control_target_is_grounded_and_requires_approval(self):
         model = self.make_model()
         plan = build_task_plan("click Continue", model)
