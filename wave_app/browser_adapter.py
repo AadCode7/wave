@@ -560,10 +560,16 @@ class ChromeCdpAdapter:
                 # Query submission reaches this branch only after local policy or explicit authorization.
                 # branch. Use the app skill to wait for a changed visible answer.
                 skill_result = self.pharmarag.submit_question(approved=True)
-                verified = bool(str(skill_result.get("answer") or "").strip())
-                if not verified:
-                    raise BrowserAdapterError("The PharmaRAG query returned no verifiable visible answer.")
-                postcondition = "visible_answer_updated"
+                answer_text = str(skill_result.get("answer") or "").strip()
+                answer_lower = answer_text.casefold()
+                query_error = any(
+                    marker in answer_lower
+                    for marker in ("503", "service unavailable", "something went wrong", "request failed")
+                )
+                verified = bool(answer_text) and not query_error
+                if not answer_text:
+                    raise BrowserAdapterError("The PharmaRAG query returned no visible answer or error state.")
+                postcondition = "query_error_visible" if query_error else "visible_answer_updated"
             else:
                 locator.click(timeout=5000)
                 verified = False
