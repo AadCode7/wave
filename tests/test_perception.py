@@ -304,5 +304,40 @@ class ForcedScanRequestTests(unittest.TestCase):
         self.assertFalse(worker._scan_requested.is_set())
 
 
+class PersistentMssCaptureTests(unittest.TestCase):
+    def test_capture_reuses_backend_and_close_releases_it(self):
+        import numpy as np
+
+        from wave_app.perception import PerceptionEngine
+
+        screenshot = np.zeros((12, 20, 4), dtype=np.uint8)
+        fake_grabber = Mock()
+        fake_grabber.monitors = [None, {"left": 0, "top": 0, "width": 20, "height": 12}]
+        fake_grabber.grab.return_value = screenshot
+        config = SimpleNamespace(enable_windows_ui=False, enable_ocr=False)
+        engine = PerceptionEngine(config)
+
+        with patch("wave_app.perception.mss.mss", return_value=fake_grabber) as create:
+            first, first_width, first_height = engine.capture()
+            second, second_width, second_height = engine.capture()
+            engine.close()
+
+        create.assert_called_once_with()
+        self.assertEqual(fake_grabber.grab.call_count, 2)
+        fake_grabber.close.assert_called_once_with()
+        self.assertEqual((first_width, first_height), (20, 12))
+        self.assertEqual((second_width, second_height), (20, 12))
+        self.assertEqual(first.shape, (12, 20, 3))
+        self.assertEqual(second.shape, (12, 20, 3))
+        self.assertIsNone(engine._grabber)
+
+    def test_close_is_safe_before_first_capture(self):
+        from wave_app.perception import PerceptionEngine
+
+        engine = PerceptionEngine(SimpleNamespace())
+        engine.close()
+        self.assertIsNone(engine._grabber)
+
+
 if __name__ == "__main__":
     unittest.main()
