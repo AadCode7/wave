@@ -177,6 +177,8 @@ class ScreenTransitionManager:
             ]
             return self.to_dict()
         if len(completed_prefix) >= MAX_WORKFLOW_STEPS:
+            self.current_plan = None
+            self.status = "blocked"
             self.blockers = [f"The hard workflow limit of {MAX_WORKFLOW_STEPS} steps has been reached."]
             return self.to_dict()
 
