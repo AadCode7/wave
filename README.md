@@ -66,7 +66,7 @@ python run.py
 | F9 | Request an immediate scan (queued safely even if a scan is already running) |\n| F6 | Approve the pending action without switching focus to WAVE |\n| F7 | Mark the pending action as completed manually |\n| Esc | Cancel the pending approval (only while an approval prompt is open) |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
 | Ctrl + Shift + Space | Ask a question about the screen (Gemini required) |
-| Ctrl + I | Run an instruction as a multi-screen workflow (each click requires approval) |
+| Ctrl + I | Run an instruction as a multi-screen workflow (PharmaRAG low-risk allowlist plus approval for other actions) |
 | Ctrl + Shift + Q | Quit |
 
 The F10 audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
@@ -131,7 +131,7 @@ Use a Gemini model that supports image input and JSON response formatting in you
 | `press_key` | Sends an allowlisted navigation key or shortcut |
 | `scroll` | Scrolls a bounded number of units in the foreground application |
 
-Keyboard shortcuts are restricted to a small allowlist (for example Enter, Tab, Escape, Ctrl+L, Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Shift+N). Arbitrary shell commands, scripts, key combinations, file deletion, unattended batch execution and form submission are not supported. Every action needs its own approval. Typing previews are shown in the approval dialog. WAVE types only into an input role verified by the current Screen Model, clicks it once to place the caret, and types the exact previewed value. Existing text is not selected or replaced automatically. Typed values are not written to diagnostic JSON, but avoid sending passwords or other secrets to Gemini because task screenshots and prompts are sent to the provider.
+Keyboard shortcuts are restricted to a small allowlist (for example Enter, Tab, Escape, Ctrl+L, Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Shift+N). Arbitrary shell commands, scripts, key combinations, file deletion, unattended batch execution and form submission are not supported. Actions outside the narrowly scoped PharmaRAG allowlist need explicit approval. Typing previews are shown in the approval prompt. WAVE types only into an input role verified by the current Screen Model, clicks it once to place the caret, and types the exact previewed value. Existing text is not selected or replaced automatically. Typed values are not written to diagnostic JSON, but avoid sending passwords or other secrets to Gemini because task screenshots and prompts are sent to the provider.
 
 The action executor validates the fresh capture and foreground window before sending input. For target-based actions it also revalidates the exact visible label, role, evidence and original position. A successful input send does not prove that the application accepted it; check the resulting screen before approving the next step.
 
@@ -171,7 +171,7 @@ WAVE executes one explicitly approved action at a time: click, double-click, ver
 
 WAVE's executor supports one explicitly approved left-click or double-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named visible text, or focus a visible input. When multiple same-label occurrences are present, WAVE asks you to select one before showing the approval dialog. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It supports verified-input typing, allowlisted key presses and bounded scrolling. It does **not** submit forms or execute unattended batches. Double-clicks are supported for actionable controls.
 
-For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
+For every step outside the low-risk PharmaRAG allowlist, WAVE displays the target and requires explicit approval. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
 A click can have consequences inside the target application. Review the target and foreground application before approving.
 
@@ -264,3 +264,8 @@ To verify CDP attachment before using the workflow, run `python -m wave_app.brow
 The browser provider adds visible DOM controls to the same Screen Model with `source=dom`, accessible names, roles, state and bounding boxes. Its XPath locators stay in the local adapter and are never sent to Gemini. Browser actions recheck the foreground window, current tab URL, unique visible label/role and enabled state immediately before execution. `fill` and native `select_option` verify the resulting input/selected option. Clicks report dispatch separately from a verified page postcondition.
 
 Chrome's CDP connection grants powerful access to the authenticated browser session, including page contents and session state. Connect only from a trusted local WAVE process and disconnect when browser automation is finished. The desktop OCR/UIA provider remains available when CDP is disconnected or the foreground application is not Chrome.
+
+
+## Workflow stop and hard step limit
+
+Every workflow is capped at 30 actions, including actions introduced during screen-aware replanning. The overlay always displays `Ctrl+Shift+X STOP`; the same shortcut is registered globally. It cancels future workflow actions, closes the pending approval prompt and discards browser actions that have not yet been dispatched. An input event already being sent by Windows or Chrome cannot be interrupted mid-call. Start a new task after the cap or stop is reached.
