@@ -1,0 +1,82 @@
+import unittest
+
+
+class PharmaRAGApprovalPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.model = {
+            "app_context": {"application": "PharmaRAG", "page": "query"},
+            "elements": [{
+                "id": "screen_0001",
+                "role": "input",
+                "element_type": "edit",
+                "text": "Question",
+                "actionable": True,
+                "evidence": [{"source": "uia", "id": "uia_1"}],
+            }, {
+                "id": "screen_0002",
+                "role": "input",
+                "element_type": "combobox",
+                "text": "Retrieval strategy",
+                "actionable": True,
+                "evidence": [{"source": "uia", "id": "uia_2"}],
+            }, {
+                "id": "screen_0003",
+                "role": "interactive_control",
+                "element_type": "button",
+                "text": "Submit",
+                "actionable": True,
+                "evidence": [{"source": "uia", "id": "uia_3"}],
+            }, {
+                "id": "screen_0004",
+                "role": "text",
+                "element_type": "text",
+                "text": "https://pharmarag.vercel.app/query",
+                "actionable": False,
+                "evidence": [{"source": "uia", "id": "uia_4"}],
+            }],
+        }
+
+    def test_question_typing_is_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        self.assertTrue(should_auto_approve_pharmarag_step({
+            "operation": "type_text", "target_element_id": "screen_0001",
+            "target_label": "Question",
+        }, self.model))
+
+    def test_strategy_selection_is_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        self.assertTrue(should_auto_approve_pharmarag_step({
+            "operation": "select_control", "target_element_id": "screen_0002",
+            "target_label": "Retrieval strategy",
+        }, self.model))
+
+    def test_query_submission_is_never_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        self.assertFalse(should_auto_approve_pharmarag_step({
+            "operation": "click", "target_element_id": "screen_0003",
+            "target_label": "Submit",
+        }, self.model))
+
+    def test_other_domain_is_never_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": [
+            item for item in self.model["elements"]
+            if "pharmarag.vercel.app" not in item["text"]
+        ]}
+        self.assertFalse(should_auto_approve_pharmarag_step({
+            "operation": "type_text", "target_element_id": "screen_0001",
+            "target_label": "Question",
+        }, model))
+
+    def test_ocr_only_target_is_never_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": [dict(item) for item in self.model["elements"]]}
+        model["elements"][0]["evidence"] = [{"source": "ocr", "id": "ocr_1"}]
+        self.assertFalse(should_auto_approve_pharmarag_step({
+            "operation": "type_text", "target_element_id": "screen_0001",
+            "target_label": "Question",
+        }, model))
+
+
+if __name__ == "__main__":
+    unittest.main()
