@@ -272,3 +272,6 @@ Every workflow is capped at 30 actions, including actions introduced during scre
 
 
 Workflow diagnostics now retain a bounded, privacy-conscious trace of observations, decisions, authorizations and results in `diagnostics/latest_workflow.json`. The trace records screen timestamps, active window, element counts, roles, sources, selected target labels, operation outcomes and whether a postcondition was verified. It does not store typed field values.
+
+
+The adapter also exposes a local `adapter.pharmarag` skill set: `go_to(section)`, `set_strategies(retrieval, reranking)`, `prepare_question(question)`, `submit_question(approved=True)` and `read_pharmarag_answer()`. These skills resolve the known PharmaRAG controls locally, verify visible options and results, and do not bypass the manager-only Knowledge Base route. Query submission is rejected unless the caller supplies explicit approval.
