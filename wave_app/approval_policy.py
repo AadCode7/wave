@@ -65,7 +65,8 @@ def should_auto_approve_pharmarag_step(
 
     if operation == "select_option":
         option_label = str(step.get("option_label") or "").strip()
-        options = (target.get("state") or {}).get("option_labels") or []
+        option_state = target.get("state") or {}
+        options = option_state.get("implemented_option_labels") or option_state.get("option_labels") or []
         return (
             page == "query"
             and label in _ALLOWED_PHARMARAG_STRATEGIES
