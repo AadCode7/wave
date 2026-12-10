@@ -253,13 +253,14 @@ PharmaRAG low-risk auto-approval is enabled by default but tightly scoped to the
 
 WAVE includes an opt-in Playwright/CDP browser provider. It attaches to the Chrome instance you already use; it does not launch a second browser, create a user-data directory or copy your Supabase session into another profile.
 
-1. Update dependencies with `pip install -r requirements.txt`.
+1. Update the repository with `git pull origin main`, then install dependencies with `pip install -r requirements.txt`.
 2. In Chrome 144 or later, open `chrome://inspect/#remote-debugging` in your normal browser.
-3. Enable **Allow remote debugging for this browser instance** and approve Chrome's connection prompt when WAVE attaches.
-4. In WAVE's system-tray menu, choose **Connect existing Chrome (CDP)**.
-5. Press F9 while the PharmaRAG tab is foreground to capture its DOM and desktop observations together.
+3. Enable **Allow remote debugging for this browser instance**.
+4. With WAVE stopped, run `python -m wave_app.browser_probe` from the repository directory and approve Chrome's connection prompt. The probe prints tab titles and redacted URLs, then disconnects without closing Chrome.
+5. Start WAVE and choose **Connect existing Chrome (CDP)** from its system-tray menu. Approve the connection prompt if Chrome asks again.
+6. Press F9 while the PharmaRAG tab is foreground to capture its DOM and desktop observations together.
 
-To verify CDP attachment before using the workflow, run `python -m wave_app.browser_probe` from the repository directory. It prints tab titles and redacted URLs only. Disconnect from the tray menu with **Disconnect Chrome (leave Chrome open)**; this stops WAVE's Playwright client without closing Chrome.
+Remote debugging grants WAVE broad access to the connected browser session, including authenticated pages. Connect only when you intend to automate, and use **Disconnect Chrome (leave Chrome open)** when finished. Disconnecting stops WAVE's Playwright client without closing Chrome.
 
 The browser provider adds visible DOM controls to the same Screen Model with `source=dom`, accessible names, roles, state and bounding boxes. It connects with Playwright's `no_defaults=True` option so it does not apply Playwright's default context overrides to your everyday Chrome session. Its XPath locators stay in the local adapter and are never sent to Gemini. Browser actions recheck the foreground window, current tab URL, unique visible label/role and enabled state immediately before execution. `fill` and native `select_option` verify the resulting input/selected option. Generic clicks report dispatch separately from a verified URL/DOM change. PharmaRAG query submission waits for the query result to become visible and the request trace ID to change before reporting completion.
 
