@@ -46,7 +46,7 @@ def _normalise(value: str) -> str:
 def detect_pharmarag(active_window: str, elements: list[dict[str, Any]]) -> bool:
     """Recognize PharmaRAG only from directly observed title or screen text."""
     observed = [_normalise(active_window)]
-    observed.extend(_normalise(item.get("text", "")) for item in elements[:250])
+    observed.extend(_normalise(item.get("text", "")) for item in elements)
     return any(term in value for term in _APP_TERMS for value in observed if value)
 
 
