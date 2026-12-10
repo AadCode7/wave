@@ -558,6 +558,20 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(result["amount"], 8)
 
 
+class PharmaRAGPageStateExecutionGateTests(unittest.TestCase):
+    def test_logged_out_page_blocks_even_approved_desktop_action(self):
+        from wave_app.action_executor import ActionExecutionError, execute_approved_step
+
+        model = {"app_context": {"application": "PharmaRAG", "page_state": "logged_out"}}
+        with patch("wave_app.action_executor.platform.system", return_value="Windows"):
+            with self.assertRaisesRegex(ActionExecutionError, "logged_out"):
+                execute_approved_step(
+                    {"operation": "click"},
+                    model,
+                    approved=True,
+                )
+
+
 class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
     def test_app_profile_canvas_is_revalidated_as_an_input_target(self):
         from wave_app.action_executor import _resolve_target
