@@ -210,3 +210,8 @@ The tray offers explicit connect/disconnect actions. Disconnect stops the Playwr
 ## Workflow stop and step cap
 
 The workflow manager enforces `MAX_WORKFLOW_STEPS = 30` across initial action lists and subsequent replans. `Ctrl+Shift+X` stops the active workflow, closes the approval prompt and discards queued browser actions that have not started. A desktop or browser input call already in progress is not interruptible; the stop applies to subsequent actions.
+
+
+## Structured workflow trace
+
+The workflow manager stores up to 200 structured events per task: task start, sanitized screen observations, supervisor decisions, user/policy authorization, action result, revalidation request and stop. Observations retain capture time, active window, screen kind, element count, actionable count, roles and sources; they do not copy visible page text or typed field values. The trace is persisted with `latest_workflow.json`. Task plans distinguish explicit user authorization from the narrow PharmaRAG policy authorization and record whether execution occurred.
