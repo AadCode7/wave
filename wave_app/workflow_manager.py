@@ -293,7 +293,7 @@ class ScreenTransitionManager:
             return f"select {target}".strip()
         if operation == "pharmarag_skill":
             skill = action.get("skill")
-            if skill == "ask":
+            if skill in {"ask", "set_strategies"}:
                 return f"focus input {target}".strip()
             return f"click {target}".strip()
         if operation == "focus_input":
