@@ -546,7 +546,7 @@ class ChromeCdpAdapter:
                 and "pharmarag.vercel.app" in fresh_url.casefold()
                 and item.get("id") == "query-submit"
             ):
-                # Query submission is always explicitly approved before this
+                # Query submission reaches this branch only after local policy or explicit authorization.
                 # branch. Use the app skill to wait for a changed visible answer.
                 skill_result = self.pharmarag.submit_question(approved=True)
                 verified = bool(str(skill_result.get("answer") or "").strip())
@@ -702,9 +702,9 @@ class PharmaRAGBrowserSkills:
         return {"prepared": True, "character_count": len(question), "submitted": False}
 
     def submit_question(self, *, approved: bool = False) -> dict[str, Any]:
-        """Submit only after explicit approval and wait for a changed visible answer."""
+        """Submit after local policy authorization or explicit approval and verify the visible result."""
         if not approved:
-            raise BrowserAdapterError("Submitting a PharmaRAG query requires explicit approval.")
+            raise BrowserAdapterError("Submitting a PharmaRAG query requires local policy authorization or explicit approval.")
         page = self._page()
         field = page.locator("#query-input")
         button = page.locator("#query-submit")
