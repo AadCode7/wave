@@ -6,6 +6,7 @@ import logging
 import platform
 import time
 from threading import Event
+from queue import Empty, Queue
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -208,6 +209,7 @@ class PerceptionEngine:
         self._capture_count = 0
         self._last_uia_log = 0.0
         self._last_uia_warning = 0.0
+        self.browser_adapter = None
 
     def capture(self) -> tuple[np.ndarray, int, int]:
         with mss.mss() as grabber:
@@ -481,6 +483,12 @@ class PerceptionEngine:
         snapshot.changed_percent = self._change_percent(frame)
         self._windows_ui(snapshot)
         self._ocr(frame, snapshot)
+        if self.browser_adapter is not None:
+            try:
+                self.browser_adapter.observe(snapshot)
+            except Exception as exc:
+                snapshot.notes.append(f"Browser DOM perception unavailable: {exc}")
+                logger.warning("Browser DOM perception failed: %s", exc)
         self._capture_count += 1
         logger.info(
             "SCAN #%d | %dx%d | changed=%.2f%% | elements=%d | elapsed=%.0fms",
@@ -494,6 +502,8 @@ class PerceptionWorker(QThread):
     snapshot_ready = Signal(object, object)
     status_changed = Signal(str)
     scan_failed = Signal(str)
+    browser_status_changed = Signal(str)
+    browser_action_ready = Signal(object)
 
     def __init__(self, config: AppConfig) -> None:
         super().__init__()
@@ -502,6 +512,10 @@ class PerceptionWorker(QThread):
         self._running = True
         self._paused = False
         self._scan_requested = Event()
+        self._browser_connect_requested = Event()
+        self._browser_disconnect_requested = Event()
+        self._browser_actions: Queue = Queue()
+        self.browser_adapter = None
 
     def set_paused(self, paused: bool) -> None:
         self._paused = paused
@@ -511,14 +525,69 @@ class PerceptionWorker(QThread):
         self._scan_requested.set()
         self.status_changed.emit("Immediate scan requested")
 
+    @property
+    def browser_connected(self) -> bool:
+        return self.browser_adapter is not None and self.browser_adapter.connected
+
+    def connect_browser(self) -> None:
+        self._browser_connect_requested.set()
+        self._scan_requested.set()
+
+    def disconnect_browser(self) -> None:
+        self._browser_disconnect_requested.set()
+        self._scan_requested.set()
+
+    def request_browser_action(self, step: dict, screen_model: dict) -> None:
+        self._browser_actions.put((step, screen_model))
+        self._scan_requested.set()
+
     def stop(self) -> None:
         self._running = False
+        self._scan_requested.set()
 
     def run(self) -> None:
         logger.info("Perception worker started")
         self.status_changed.emit("Ready for on-demand scan")
         initial_scan = True
         while self._running:
+            if self._browser_disconnect_requested.is_set():
+                self._browser_disconnect_requested.clear()
+                if self.browser_adapter is not None:
+                    self.browser_adapter.disconnect()
+                    self.browser_adapter = None
+                    self.engine.browser_adapter = None
+                self.browser_status_changed.emit("Disconnected from Chrome; Chrome remains open")
+            if self._browser_connect_requested.is_set():
+                self._browser_connect_requested.clear()
+                try:
+                    from wave_app.browser_adapter import ChromeCdpAdapter
+                    adapter = ChromeCdpAdapter()
+                    tabs = adapter.connect()
+                    self.browser_adapter = adapter
+                    self.engine.browser_adapter = adapter
+                    self.browser_status_changed.emit(f"Connected to existing Chrome ({len(tabs)} tab(s))")
+                except Exception as exc:
+                    self.browser_status_changed.emit(f"Chrome connection failed: {exc}")
+                    logger.exception("Could not attach browser adapter")
+            while True:
+                try:
+                    step, model = self._browser_actions.get_nowait()
+                except Empty:
+                    break
+                if self.browser_adapter is None:
+                    self.browser_action_ready.emit({"success": False, "error": "The Chrome browser adapter is not connected."})
+                    continue
+                try:
+                    from wave_app.action_executor import get_foreground_window_title
+                    foreground = get_foreground_window_title()
+                    expected = str((model.get("capture") or {}).get("active_window") or "")
+                    if foreground.casefold() != expected.casefold():
+                        raise RuntimeError("The foreground application changed after approval. No browser action was sent.")
+                    result = self.browser_adapter.execute_approved_step(step, model, approved=True, foreground_title=foreground)
+                    self.browser_action_ready.emit({"success": True, "result": result})
+                except Exception as exc:
+                    logger.exception("Approved browser action failed")
+                    self.browser_action_ready.emit({"success": False, "error": str(exc)})
             requested = self._scan_requested.is_set()
             if not initial_scan and not requested:
                 # Event-driven perception: after the startup capture, do not
