@@ -4,6 +4,23 @@ from __future__ import annotations
 from typing import Any
 
 
+def _contains_pharmarag_ask(value: Any) -> bool:
+    if isinstance(value, list):
+        return any(_contains_pharmarag_ask(item) for item in value)
+    if isinstance(value, dict):
+        if _contains_pharmarag_ask(value):
+            for key in ("original_instruction", "goal", "goal_summary", "user_goal", "instruction"):
+                if isinstance(result.get(key), str):
+                    result[key] = "[redacted PharmaRAG query content]"
+        if (
+            str(value.get("operation") or "").casefold() == "pharmarag_skill"
+            and str(value.get("skill") or "").casefold() == "ask"
+        ):
+            return True
+        return any(_contains_pharmarag_ask(item) for item in value.values())
+    return False
+
+
 def redact_typed_values(value: Any) -> Any:
     """Return a deep copy with text-entry payloads removed from diagnostic data.
 
