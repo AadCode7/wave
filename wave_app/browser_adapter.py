@@ -149,7 +149,7 @@ def _screen_element_type(role: str, tag: str) -> str:
 class ChromeCdpAdapter:
     """Attach to the user's running Chrome and expose semantic DOM observations."""
 
-    def __init__(self, *, playwright_factory=None, timeout_ms: int = 15000) -> None:
+    def __init__(self, *, playwright_factory=None, timeout_ms: int = 30000) -> None:
         self._playwright_factory = playwright_factory
         self.timeout_ms = max(1000, int(timeout_ms))
         self._playwright = None
@@ -463,6 +463,12 @@ class PharmaRAGBrowserSkills:
                 "The requested navigation link is not visible. Knowledge Base may be restricted "
                 "to manager accounts; WAVE will not bypass that restriction."
             )
+        href = link.get_attribute("href") or ""
+        from urllib.parse import urljoin
+        destination = urlsplit(urljoin(page.url, href))
+        current = urlsplit(page.url)
+        if (destination.scheme, destination.netloc) != (current.scheme, current.netloc):
+            raise BrowserAdapterError("PharmaRAG navigation must remain on the current origin.")
         before = page.url
         link.click(timeout=5000)
         try:
