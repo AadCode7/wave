@@ -247,3 +247,20 @@ WAVE performs one startup capture, then waits for explicit scan requests. F9 rem
 Chrome's page-level UIA `Document` node is retained as document text, not converted into an editable input. Only directly observed UIA `Edit` controls and the narrowly scoped Notepad canvas profile can become desktop typing targets. The default UIA traversal ceiling is now 1,500 elements and can be adjusted with `WAVE_MAX_UIA_ITEMS`.
 
 PharmaRAG low-risk auto-approval is enabled by default but tightly scoped to the observed `pharmarag.vercel.app` host. It covers navigation to the Query/Knowledge Base sections, visible retrieval/reranking strategy controls and typing into the question field. Query submission, publishing, deletion, re-embedding, sign-out and all actions outside this exact allowlist still require explicit approval. Set `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=false` to disable the policy.
+
+
+## Connect WAVE to your existing Chrome session
+
+WAVE includes an opt-in Playwright/CDP browser provider. It attaches to the Chrome instance you already use; it does not launch a second browser, create a user-data directory or copy your Supabase session into another profile.
+
+1. Update dependencies with `pip install -r requirements.txt`.
+2. In your normal Chrome, open `chrome://inspect/#remote-debugging`.
+3. Enable **Allow remote debugging for this browser instance** and approve Chrome's connection prompt when WAVE attaches.
+4. In WAVE's system-tray menu, choose **Connect existing Chrome (CDP)**.
+5. Press F9 while the PharmaRAG tab is foreground to capture its DOM and desktop observations together.
+
+To verify CDP attachment before using the workflow, run `python -m wave_app.browser_probe` from the repository directory. It prints tab titles and redacted URLs only. Disconnect from the tray menu with **Disconnect Chrome (leave Chrome open)**; this stops WAVE's Playwright client without closing Chrome.
+
+The browser provider adds visible DOM controls to the same Screen Model with `source=dom`, accessible names, roles, state and bounding boxes. Its XPath locators stay in the local adapter and are never sent to Gemini. Browser actions recheck the foreground window, current tab URL, unique visible label/role and enabled state immediately before execution. `fill` and native `select_option` verify the resulting input/selected option. Clicks report dispatch separately from a verified page postcondition.
+
+Chrome's CDP connection grants powerful access to the authenticated browser session, including page contents and session state. Connect only from a trusted local WAVE process and disconnect when browser automation is finished. The desktop OCR/UIA provider remains available when CDP is disconnected or the foreground application is not Chrome.
