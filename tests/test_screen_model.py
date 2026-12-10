@@ -145,6 +145,33 @@ class ScreenModelTests(unittest.TestCase):
 
 
 class BrowserDocumentRoleTests(unittest.TestCase):
+    def test_dom_select_state_enriches_matching_uia_select(self):
+        from wave_app.screen_graph import ScreenElement, ScreenSnapshot
+        from wave_app.screen_model import build_screen_model
+
+        snapshot = ScreenSnapshot.create(800, 600)
+        snapshot.add_element(ScreenElement(
+            element_id="uia_select",
+            element_type="combobox",
+            text="Retrieval strategy",
+            bounds=(100, 120, 240, 36),
+            confidence=1.0,
+            source="uia",
+        ))
+        snapshot.add_element(ScreenElement(
+            element_id="dom_select",
+            element_type="combobox",
+            text="Retrieval strategy",
+            bounds=(100, 120, 240, 36),
+            confidence=1.0,
+            source="dom",
+            state={"option_labels": ["Dense", "Hybrid"]},
+        ))
+        model = build_screen_model(snapshot)
+        self.assertEqual(len(model["elements"]), 1)
+        self.assertIn("dom", model["elements"][0]["sources"])
+        self.assertEqual(model["elements"][0]["state"]["option_labels"], ["Dense", "Hybrid"])
+
     def test_dom_control_state_is_preserved(self):
         from wave_app.screen_graph import ScreenElement, ScreenSnapshot
         from wave_app.screen_model import build_screen_model
