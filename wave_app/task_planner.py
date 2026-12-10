@@ -21,10 +21,10 @@ _STOP_WORDS = {
     "textbox", "text", "box", "control", "folder", "directory", "file", "document",
 }
 _ACTION_PATTERN = re.compile(
-    r"\b(?P<verb>double\s+click|double-click|go\s+to|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
+    r"\b(?P<verb>double\s+click|double-click|go\s+to|focus|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
     re.IGNORECASE,
 )
-_INPUT_VERBS = {"type", "enter", "fill", "write"}
+_INPUT_VERBS = {"focus", "type", "enter", "fill", "write"}
 _SELECT_VERBS = {"click", "tap", "press", "select", "choose", "open", "launch", "go to"}
 _DOUBLE_CLICK_VERBS = {"double click", "double-click"}
 _TARGET_KIND_PREFIX = re.compile(r"^(?:the\s+)?(?P<kind>folder|directory|file|document)\s+", re.IGNORECASE)
