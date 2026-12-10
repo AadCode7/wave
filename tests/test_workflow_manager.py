@@ -419,6 +419,29 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["action_count"], 1)
 
 
+    def test_trace_records_observation_decision_authorization_and_result(self):
+        manager = ScreenTransitionManager()
+        state = manager.start("click Continue", self.make_model())
+        self.assertEqual(
+            [item["event"] for item in state["trace"][:3]],
+            ["task_started", "observation", "decision"],
+        )
+        manager.authorize_current_step("policy")
+        state = manager.to_dict()
+        step = state["current_plan"]["steps"][0]
+        self.assertFalse(step["requires_user_approval"])
+        self.assertFalse(state["current_plan"]["approval"]["required"])
+        self.assertEqual(state["current_plan"]["approval"]["authorization_source"], "policy")
+        manager.record_step_executed({
+            "executed": True,
+            "operation": "click",
+            "verified": False,
+            "postcondition": "action_dispatched",
+        })
+        state = manager.to_dict()
+        self.assertEqual(state["trace"][-1]["event"], "result")
+        self.assertTrue(state["current_plan"]["approval"]["execution_performed"])
+
     def test_initial_workflow_is_capped_at_thirty_steps(self):
         manager = ScreenTransitionManager()
         model = self.make_model()
