@@ -419,5 +419,23 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["action_count"], 1)
 
 
+    def test_initial_workflow_is_capped_at_thirty_steps(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model()
+        actions = [{
+            "operation": "click",
+            "target": "Continue",
+            "target_phrase": "Continue",
+            "verb": "click",
+            "required_role": "any",
+            "position_hint": "",
+            "target_kind": "",
+            "text_value": "",
+        } for _ in range(35)]
+        state = manager.start("complete a long task", model, actions=actions)
+        self.assertEqual(state["action_count"], 30)
+        self.assertIn("hard limit", state["plan_warning"].casefold())
+
+
 if __name__ == "__main__":
     unittest.main()
