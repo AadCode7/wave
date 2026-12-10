@@ -38,6 +38,16 @@ class BrowserAddressDetectionTests(unittest.TestCase):
         )
 
 
+    def test_pharmarag_address_query_and_credentials_are_redacted(self):
+        self.assertEqual(
+            _pharmarag_address_value(
+                "Edit", "Address and search bar",
+                "https://user:pass@pharmarag.vercel.app/query?token=secret#answer",
+            ),
+            "https://pharmarag.vercel.app/query",
+        )
+
+
 class CaptureTimestampTests(unittest.TestCase):
     def test_capture_timestamp_is_taken_before_screen_capture_finishes(self):
         import numpy as np
