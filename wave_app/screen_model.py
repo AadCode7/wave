@@ -168,8 +168,10 @@ def build_screen_model(snapshot) -> dict[str, Any]:
         center_y = box["y"] + box["height"] / 2
         duplicate = None
 
-        if item.source == "ocr" and norm_text:
+        if item.source in {"ocr", "dom"} and norm_text:
             for candidate in uia_by_text.get(norm_text, []):
+                if candidate.get("role") != _role(item):
+                    continue
                 if _contains(candidate["bounds"], center_x, center_y, padding=3):
                     duplicate = candidate
                     break
@@ -180,6 +182,8 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             duplicate.setdefault("state", {}).update(
                 dict(getattr(item, "state", {}) or {})
             )
+            if item.source == "dom" and item.element_type == "combobox":
+                duplicate["element_type"] = "combobox"
             duplicate["confidence"] = max(
                 duplicate["confidence"], _element_evidence(item)["confidence"]
             )
