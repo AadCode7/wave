@@ -579,3 +579,5 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 - PharmaRAG query submission now verifies completion by waiting for the visible result region and a changed request trace ID; API errors do not get reported as successful submissions.
 - Escape is no longer intercepted globally, so it continues to close native Chrome dropdowns. Ctrl+Shift+X is the explicit workflow stop shortcut.
+
+- Added local gates in the supervisor normalizer and both desktop/browser executors: logged-out, access-denied and loading pages block actions; unpopulated strategy selects block option selection.
