@@ -119,7 +119,7 @@ def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) 
                 "On the query page, identify the question input and submit control from current visible DOM/UIA/OCR evidence.",
                 "Enter only the question supplied by the user.",
                 "If requested, choose a retrieval and reranking strategy only from currently visible implemented options.",
-                "A read-only ask skill may submit under the narrow local allowlist only when both question and submit controls are grounded; generic submit clicks require explicit approval.",
+                "Submitting a query through the ask skill requires explicit user approval immediately before submission; only filling the question field may be auto-approved.",
                 "After submission, wait for a fresh capture and inspect the visible answer and source documents.",
             ],
             "upload_document": [
