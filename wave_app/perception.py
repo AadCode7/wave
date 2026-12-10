@@ -519,7 +519,9 @@ class PerceptionWorker(QThread):
 
     def set_paused(self, paused: bool) -> None:
         self._paused = paused
-        self.status_changed.emit("Paused" if paused else "Monitoring")
+        self.status_changed.emit("Paused" if paused else "Ready for on-demand scan")
+        if not paused:
+            self._scan_requested.set()
 
     def request_scan(self) -> None:
         self._scan_requested.set()
