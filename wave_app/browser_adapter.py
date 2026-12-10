@@ -425,7 +425,56 @@ class ChromeCdpAdapter:
             for entry in (fresh_data.get("elements") or [])
         ]
 
-        if operation == "type_text":
+        if operation == "pharmarag_skill":
+            skill = str(step.get("skill") or "").casefold()
+            arguments = step.get("arguments") or {}
+            if skill == "go_to":
+                if target_role != "interactive_control" or item.get("tag") not in {"a", "button"}:
+                    raise BrowserAdapterError("go_to requires the currently visible PharmaRAG navigation control.")
+                skill_result = self.pharmarag.go_to(
+                    str(arguments.get("section") or target_label), approved=True
+                )
+                verified = bool(skill_result.get("verified"))
+                postcondition = "same_origin_url_changed"
+            elif skill == "set_strategies":
+                if target_role != "input" or item.get("tag") != "select":
+                    raise BrowserAdapterError("set_strategies requires a visible native retrieval select.")
+                skill_result = self.pharmarag.set_strategies(
+                    str(arguments.get("retrieval") or ""),
+                    str(arguments.get("reranking") or ""),
+                    approved=True,
+                )
+                verified = bool(skill_result.get("verified"))
+                postcondition = "both_strategy_values_verified"
+            elif skill == "ask":
+                if target_role != "input" or item.get("tag") not in {"input", "textarea"}:
+                    raise BrowserAdapterError("ask requires the visible PharmaRAG question input.")
+                skill_result = self.pharmarag.ask(
+                    str(arguments.get("question") or ""), approved=True
+                )
+                verified = bool(str(skill_result.get("answer") or "").strip())
+                if not verified:
+                    raise BrowserAdapterError("The PharmaRAG ask skill returned no verifiable visible answer.")
+                postcondition = "visible_answer_and_request_id_updated"
+            else:
+                raise BrowserAdapterError(f"Unsupported PharmaRAG skill: {skill}")
+            return {
+                "executed": True,
+                "operation": operation,
+                "skill": skill,
+                "target_label": target_label,
+                "provider": "browser",
+                "verified": verified,
+                "postcondition": postcondition,
+                "postcondition_verified": verified,
+                "url_before": before_url,
+                "url_after": _safe_url(str(fresh_page.url)),
+                "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
+                "input_text_sent": skill == "ask",
+                "input_character_count": len(str(arguments.get("question") or "")) if skill == "ask" else 0,
+                "batch_execution": False,
+            }
+        elif operation == "type_text":
             if target_role != "input" or item.get("tag") not in {"input", "textarea"}:
                 raise BrowserAdapterError("Browser fill requires a directly observed text input or textarea.")
             value = str(step.get("text_value") or "")
