@@ -41,7 +41,7 @@ def main() -> int:
     overlay.show_overlay()
 
     logger.info("Application initialized. Hotkeys: F8 pause/resume, F9 scan, Ctrl+Shift+Space ask, Ctrl+Shift+Q quit.")
-    logger.info("Monitoring is active. Press Ctrl+Shift+Q to exit.")
+    logger.info("Initial capture will run once; later captures are on demand (F9 or workflow transitions). Press Ctrl+Shift+Q to exit.")
     exit_code = app.exec()
 
     logger.info("Application event loop stopped with exit code %s", exit_code)
