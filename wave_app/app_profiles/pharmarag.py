@@ -135,8 +135,8 @@ def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) 
             ],
         },
         "constraints": [
-            "This is ordinary local desktop automation, not DOM or API access.",
-            "HTML IDs in controls_reference document the known application schema; they are not desktop selectors.",
+            "When the user explicitly connects Chrome through CDP, WAVE may inspect visible DOM/accessibility state and use local browser locators; it never calls PharmaRAG backend APIs or reads hidden controls.",
+            "HTML IDs in controls_reference are documentation only for the supervisor; selectors remain private inside the local browser adapter.",
             "Ground every click and text entry in the current Screen Model.",
             "Do not bypass Supabase authentication or role-based permissions.",
             "The admin/knowledge-base page is manager-restricted; if access is denied, stop and explain.",
