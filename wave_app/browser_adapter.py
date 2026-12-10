@@ -471,8 +471,8 @@ class ChromeCdpAdapter:
                 verified = bool(skill_result.get("verified"))
                 postcondition = "same_origin_url_changed"
             elif skill == "set_strategies":
-                if target_role != "input" or item.get("tag") != "select":
-                    raise BrowserAdapterError("set_strategies requires a visible native retrieval select.")
+                if target_role != "input" or item.get("tag") != "select" or item.get("id") != "retrieval-strategy":
+                    raise BrowserAdapterError("set_strategies requires the visible PharmaRAG retrieval-strategy select.")
                 skill_result = self.pharmarag.set_strategies(
                     str(arguments.get("retrieval") or ""),
                     str(arguments.get("reranking") or ""),
@@ -481,7 +481,7 @@ class ChromeCdpAdapter:
                 verified = bool(skill_result.get("verified"))
                 postcondition = "both_strategy_values_verified"
             elif skill == "ask":
-                if target_role != "input" or item.get("tag") not in {"input", "textarea"}:
+                if target_role != "input" or item.get("tag") not in {"input", "textarea"} or item.get("id") != "query-input":
                     raise BrowserAdapterError("ask requires the visible PharmaRAG question input.")
                 skill_result = self.pharmarag.ask(
                     str(arguments.get("question") or ""), approved=True
