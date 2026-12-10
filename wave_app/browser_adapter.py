@@ -433,7 +433,7 @@ class ChromeCdpAdapter:
 
         fresh_page = self._active_page(expected_url=original_url)
         fresh_data = fresh_page.evaluate(_DOM_SNAPSHOT_SCRIPT)
-        fresh_url = str(fresh_data.get("url") or "")
+        fresh_url = _safe_url(str(fresh_data.get("url") or ""))
         if fresh_url != original_url:
             raise BrowserAdapterError("The active Chrome tab or URL changed after the screen capture.")
         candidates = [
@@ -501,7 +501,7 @@ class ChromeCdpAdapter:
                 "verified": verified,
                 "postcondition": postcondition,
                 "postcondition_verified": verified,
-                "url_before": before_url,
+                "url_before": _safe_url(before_url),
                 "url_after": _safe_url(str(fresh_page.url)),
                 "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
                 "input_text_sent": skill == "ask",
@@ -597,7 +597,7 @@ class ChromeCdpAdapter:
             "postcondition": postcondition,
             "postcondition_verified": verified,
             "url_before": before_url,
-            "url_after": str(fresh_page.url),
+            "url_after": _safe_url(str(fresh_page.url)),
             "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
             "input_text_sent": operation == "type_text",
             "input_character_count": len(str(step.get("text_value") or "")) if operation == "type_text" else 0,
