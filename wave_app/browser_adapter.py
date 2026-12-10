@@ -217,7 +217,12 @@ class ChromeCdpAdapter:
             if not page.is_closed()
         ]
 
-    def _active_page(self):
+    def _active_page(
+        self,
+        *,
+        expected_url: str | None = None,
+        window_title: str | None = None,
+    ):
         visible = []
         for page in self._pages():
             try:
@@ -226,10 +231,30 @@ class ChromeCdpAdapter:
                     visible.append(page)
             except Exception:
                 continue
+
+        if expected_url:
+            expected = _safe_url(expected_url)
+            matches = [page for page in visible if _safe_url(page.url) == expected]
+            if len(matches) == 1:
+                self._page = matches[0]
+                return self._page
+            if len(matches) > 1:
+                raise BrowserAdapterError("Multiple visible Chrome tabs match the observed URL.")
+
+        if window_title:
+            title = str(window_title).casefold()
+            matches = [
+                page for page in visible
+                if page.title() and page.title().casefold() in title
+            ]
+            if len(matches) == 1:
+                self._page = matches[0]
+                return self._page
+
         if len(visible) != 1:
             raise BrowserAdapterError(
-                f"Expected exactly one visible Chrome tab, found {len(visible)}. "
-                "Bring the intended tab to the foreground and retry."
+                f"Could not uniquely match the foreground Chrome tab; found {len(visible)} visible candidates. "
+                "Keep the intended tab in front and retry."
             )
         self._page = visible[0]
         return self._page
@@ -260,7 +285,17 @@ class ChromeCdpAdapter:
         )
         if "chrome" not in str(snapshot.active_window or "").casefold() and foreground is None:
             return 0
-        page = self._active_page()
+        observed_url = next(
+            (
+                item.text for item in (snapshot.elements or [])
+                if str(item.element_id).startswith("uia_browser_url_") and item.text
+            ),
+            None,
+        )
+        page = self._active_page(
+            expected_url=observed_url,
+            window_title=snapshot.active_window,
+        )
         try:
             data = page.evaluate(_DOM_SNAPSHOT_SCRIPT)
         except Exception as exc:
@@ -352,7 +387,7 @@ class ChromeCdpAdapter:
             raise BrowserAdapterError("The Screen Model target is not marked actionable.")
         original_url = self._last_url
 
-        fresh_page = self._active_page()
+        fresh_page = self._active_page(expected_url=original_url)
         fresh_data = fresh_page.evaluate(_DOM_SNAPSHOT_SCRIPT)
         fresh_url = str(fresh_data.get("url") or "")
         if fresh_url != original_url:
@@ -478,7 +513,7 @@ class PharmaRAGBrowserSkills:
         self.adapter = adapter
 
     def _page(self):
-        page = self.adapter._active_page()
+        page = self.adapter._active_page(expected_url=self.adapter._last_url)
         if "pharmarag.vercel.app" not in page.url.casefold():
             raise BrowserAdapterError("The active page is not PharmaRAG.")
         return page
@@ -598,7 +633,7 @@ class PharmaRAGBrowserSkills:
 
     def read_pharmarag_answer(self) -> dict[str, Any]:
         """Read only the visible answer and source region from the PharmaRAG page."""
-        page = self._active_page()
+        page = self._active_page(expected_url=self.adapter._last_url)
         if "pharmarag.vercel.app" not in page.url.casefold():
             raise BrowserAdapterError("The active page is not PharmaRAG.")
         answer = page.locator("#answer-text")
