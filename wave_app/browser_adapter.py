@@ -697,6 +697,10 @@ class PharmaRAGBrowserSkills:
         return self.adapter.read_pharmarag_answer()
 
 
+    def read_answer(self) -> dict[str, Any]:
+        """Read the visible answer and source region without changing the page."""
+        return self.adapter.read_pharmarag_answer()
+
     def ask(self, question: str, *, approved: bool = False) -> dict[str, Any]:
         """Prepare and submit one query as a single explicitly approved skill."""
         if not approved:
