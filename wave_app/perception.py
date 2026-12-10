@@ -440,7 +440,8 @@ class PerceptionEngine:
                                 ))
                             # Never expose the browser omnibox as a generic task input.
                             continue
-                        # Empty Edit/Document controls identify blank editable surfaces.
+                        # Empty Edit controls and non-browser focusable Document
+                        # surfaces can be editable; Chrome's page Document is not.
                         if (not text and control_type not in {"Edit", "Document"}) or width <= 0 or height <= 0:
                             continue
                         if not text and control_type == "Document":
@@ -449,6 +450,27 @@ class PerceptionEngine:
                                     continue
                             except Exception:
                                 continue
+                        foreground_is_chrome = (
+                            "chrome" in str(snapshot.active_window or "").casefold()
+                            or any(
+                                item.get("foreground")
+                                and str(item.get("process_name") or "").casefold() == "chrome.exe"
+                                for item in (snapshot.application_windows or [])
+                            )
+                        )
+                        if control_type == "Document":
+                            try:
+                                keyboard_focusable = bool(control.is_keyboard_focusable())
+                            except Exception:
+                                keyboard_focusable = False
+                            element_type = (
+                                "document" if foreground_is_chrome
+                                else "edit" if keyboard_focusable
+                                else "document"
+                            )
+                        else:
+                            element_type = control_type.casefold()
+
                         clickable = control_type in {
                             "Button", "Hyperlink", "TabItem", "MenuItem",
                             "CheckBox", "RadioButton", "ToggleButton", "SplitButton",
@@ -456,7 +478,7 @@ class PerceptionEngine:
                         }
                         snapshot.add_element(ScreenElement(
                             element_id=f"uia_{added:03d}",
-                            element_type=control_type.casefold(),
+                            element_type=element_type,
                             text=text[:300],
                             bounds=(rect.left, rect.top, width, height),
                             confidence=1.0,
@@ -466,7 +488,7 @@ class PerceptionEngine:
                         added += 1
                     except Exception:
                         continue
-                if added >= 250:
+                if added >= getattr(self.config, "max_uia_items", 1500):
                     break
 
             now = time.monotonic()
