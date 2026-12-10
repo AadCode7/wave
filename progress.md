@@ -520,3 +520,22 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 ### Verification
 - GitHub Actions validation pending.
+
+
+## 2026-12-10 - Event-driven perception and focus-safe PharmaRAG approvals
+
+### Implemented
+- Changed the perception worker from fixed-interval polling to one startup capture followed by event-driven scans. F9 remains available, and workflow transitions continue to request captures explicitly.
+- Preserved Chrome UIA `Document` controls as document/text observations instead of rewriting them as `Edit` inputs. The Notepad-specific canvas profile remains separate.
+- Replaced the hard 250-element UIA traversal cutoff with a configurable default of 1,500 controls (`WAVE_MAX_UIA_ITEMS`).
+- Replaced the modal approval loop with a non-modal, non-focus-accepting Qt tool prompt. F6 approves, F7 records manual completion and Esc cancels the pending approval.
+- Added an opt-in-by-environment but enabled-by-default, narrow PharmaRAG allowlist for Query/Knowledge Base navigation, visible strategy selection and question-field entry. Query submission and all knowledge-base mutations remain explicitly approved.
+- Added tests for the approval policy boundaries, Chrome Document role, UIA inventory beyond 250 controls and configuration defaults.
+- Updated the supervisor instructions to use UP/DOWN/HOME/END for a focused native select after a fresh capture.
+
+### Configuration
+- `WAVE_MAX_UIA_ITEMS=1500`
+- `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=true`
+
+### Verification
+- GitHub Actions validation pending. No live Windows or Chrome session has been exercised by the repository update.
