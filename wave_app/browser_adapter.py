@@ -609,19 +609,23 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("There is no prepared question to submit.")
         if button.count() != 1 or not button.is_visible() or not button.is_enabled():
             raise BrowserAdapterError("The visible PharmaRAG submit button is unavailable.")
-        answer = page.locator("#answer-text")
-        previous_answer = answer.inner_text() if answer.count() and answer.is_visible() else ""
+        trace_link = page.locator("#view-trace-link")
+        if trace_link.count() != 1:
+            raise BrowserAdapterError("The PharmaRAG query trace link is unavailable for result verification.")
+        previous_trace_href = trace_link.get_attribute("href") or ""
         button.click(timeout=5000)
         try:
             page.wait_for_function(
-                """(previous) => {
+                """(previousHref) => {
                     const result = document.querySelector("#query-result");
                     const answer = document.querySelector("#answer-text");
-                    return !!answer && !!answer.innerText.trim() &&
-                      answer.innerText.trim() !== previous &&
-                      (!result || (!result.hidden && getComputedStyle(result).display !== "none"));
+                    const trace = document.querySelector("#view-trace-link");
+                    return !!result && !result.hidden &&
+                      !!answer && !!answer.innerText.trim() &&
+                      !!trace && !!trace.getAttribute("href") &&
+                      trace.getAttribute("href") !== previousHref;
                 }""",
-                arg=previous_answer,
+                arg=previous_trace_href,
                 timeout=30000,
             )
         except Exception as exc:
