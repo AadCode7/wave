@@ -174,7 +174,7 @@ class ChromeCdpAdapter:
                 from playwright.sync_api import sync_playwright
                 self._playwright = sync_playwright().start()
             self._browser = self._playwright.chromium.connect_over_cdp(
-                "chrome", timeout=self.timeout_ms
+                "chrome", timeout=self.timeout_ms, no_defaults=True
             )
             tabs = self.list_tabs()
             logger.info("Attached to existing Chrome through user-approved CDP (%d tabs)", len(tabs))
