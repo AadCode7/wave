@@ -466,11 +466,38 @@ class ScreenTransitionManager:
         self.blockers = []
         return self.to_dict()
 
+    def authorize_current_step(self, source: str) -> dict[str, Any]:
+        """Record whether the current step was authorized by user or local policy."""
+        if self.status != "awaiting_user_action" or not self.current_plan:
+            raise RuntimeError("There is no proposed workflow step awaiting authorization.")
+        if source not in {"user", "policy"}:
+            raise ValueError("Authorization source must be user or policy.")
+        step = self.current_plan["steps"][0]
+        step["requires_user_approval"] = source == "user"
+        approval = self.current_plan.setdefault("approval", {})
+        approval.update({
+            "required": source == "user",
+            "granted": True,
+            "execution_performed": False,
+            "authorization_source": source,
+        })
+        self._record_trace(
+            "authorization", step=step["step"], operation=step["operation"],
+            target_label=step["target_label"], source=source,
+        )
+        return self.to_dict()
+
     def confirm_step_completed(self) -> dict[str, Any]:
         if self.status != "awaiting_user_action" or not self.current_plan:
             raise RuntimeError("There is no proposed workflow step awaiting completion.")
 
         step = self.current_plan["steps"][0]
+        step["requires_user_approval"] = False
+        approval = self.current_plan.setdefault("approval", {})
+        approval.update({
+            "required": False, "granted": True,
+            "execution_performed": False, "authorization_source": "manual_user_action",
+        })
         self.completed_steps.append({
             "step": step["step"],
             "action_verb": step["action_verb"],
@@ -500,6 +527,8 @@ class ScreenTransitionManager:
         if not isinstance(execution_result, dict) or execution_result.get("executed") is not True:
             raise RuntimeError("A successful execution result is required.")
         step = self.current_plan["steps"][0]
+        approval = self.current_plan.setdefault("approval", {})
+        approval["execution_performed"] = True
         self.completed_steps.append({
             "step": step["step"],
             "action_verb": step["action_verb"],
