@@ -19,7 +19,7 @@ from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "press_key", "scroll", "activate_window"}
+_ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "select_option", "press_key", "scroll", "activate_window"}
 _MAX_ACTIONS = 1
 _MAX_FALLBACK_ACTIONS = 15
 _MAX_VISIBLE_TARGETS = 120
@@ -194,10 +194,18 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
         y_centre = bounds["y"] + bounds["height"] / 2
         horizontal = "left" if x_centre < screen_width / 3 else "right" if x_centre > screen_width * 2 / 3 else "centre"
         vertical = "upper" if y_centre < screen_height / 3 else "lower" if y_centre > screen_height * 2 / 3 else "middle"
+        state = element.get("state") or {}
+        options = (
+            list(state.get("option_labels") or [])[:60]
+            if "dom" in (element.get("sources") or [])
+            and str(element.get("element_type") or "").casefold() == "combobox"
+            else []
+        )
         records.append({
             "label": label[:160],
             "role": role,
             "actionable": bool(element.get("actionable")),
+            "options": options,
             "position": f"{vertical}-{horizontal}",
             "_priority": role_priority[role],
             "_y": bounds["y"],
@@ -222,6 +230,7 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "label": item["label"],
             "role": item["role"],
             "actionable": item["actionable"],
+            "options": item["options"],
             "position": item["position"],
         })
         if len(inventory) >= _MAX_VISIBLE_TARGETS:
@@ -243,9 +252,8 @@ def _canonical_visible_target(
             item for item in inventory
             if item["role"] == "interactive_control" and item["actionable"]
         ]
-    elif operation == "type_text":
-        # The execution boundary accepts text only for Screen Model input roles.
-        # A button or other interactive control must never be selected as a typing target.
+    elif operation in {"type_text", "select_option"}:
+        # Text entry and native option selection are restricted to observed inputs.
         inventory = [item for item in inventory if item["role"] == "input" and item["actionable"]]
     if not inventory:
         return target
@@ -313,16 +321,16 @@ def _normalise_actions(
         except (TypeError, ValueError):
             amount = 0
 
-        if operation in {"click", "double_click", "type_text", "activate_window"} and not target:
+        if operation in {"click", "double_click", "type_text", "select_option", "activate_window"} and not target:
             raise ValueError(f"Action {index} requires a visible target label.")
-        if operation == "type_text" and not value:
-            raise ValueError(f"Action {index} requires the exact text to type.")
+        if operation in {"type_text", "select_option"} and not value:
+            raise ValueError(f"Action {index} requires an exact text or option value.")
         window_titles = {
             _normalise_label(item.get("title", ""))
             for item in ((screen_model or {}).get("capture") or {}).get("application_windows") or []
             if item.get("title")
         }
-        if operation in {"click", "double_click", "type_text"} and _normalise_label(target) in window_titles:
+        if operation in {"click", "double_click", "type_text", "select_option"} and _normalise_label(target) in window_titles:
             raise ValueError(
                 f"Action {index} targets an application window title, not a visible control. "
                 "The application must be activated and its current screen inspected first."
@@ -340,6 +348,21 @@ def _normalise_actions(
 
         if operation != "activate_window":
             target = _canonical_visible_target(target, operation, screen_model)
+        option_label = ""
+        if operation == "select_option":
+            matches = [
+                item for item in (screen_model or {}).get("elements", [])
+                if _normalise_label(item.get("text")) == _normalise_label(target)
+                and item.get("role") == "input"
+                and item.get("element_type") == "combobox"
+                and "dom" in (item.get("sources") or [])
+            ]
+            if len(matches) != 1:
+                raise ValueError("select_option is supported only for one directly observed native DOM select.")
+            option_label = value.strip()
+            available = (matches[0].get("state") or {}).get("option_labels") or []
+            if option_label not in available:
+                raise ValueError("The requested option is not in the current DOM select option inventory.")
         if operation == "activate_window":
             verb, role = "activate window", "application_window"
         elif operation == "click":
@@ -348,6 +371,8 @@ def _normalise_actions(
             verb, role = "double click", "interactive_control"
         elif operation == "type_text":
             verb, role = "type", "input"
+        elif operation == "select_option":
+            verb, role = "select option", "input"
         elif operation == "press_key":
             verb, role = "press", "any"
         else:
@@ -358,7 +383,8 @@ def _normalise_actions(
             "target": target,
             "target_phrase": target,
             "value": value,
-            "text_value": value,
+            "text_value": value if operation == "type_text" else "",
+            "option_label": option_label,
             "key": key,
             "direction": direction,
             "amount": amount,
