@@ -93,7 +93,18 @@ def should_auto_approve_pharmarag_step(
                 str(arguments.get("retrieval") or "") in retrieval_options
                 and str(arguments.get("reranking") or "") in rerank_options
             )
-        # The ask skill submits a query, so it always needs explicit approval.
+        if skill == "ask":
+            if page != "query" or role != "input" or label not in _ALLOWED_PHARMARAG_QUESTION_LABELS:
+                return False
+            submit_controls = [
+                item for item in elements
+                if " ".join(str(item.get("text") or "").casefold().split()) in {"ask", "submit", "run query"}
+                and item.get("role") == "interactive_control"
+                and item.get("element_type") == "button"
+                and item.get("actionable")
+                and "dom" in (item.get("sources") or [])
+            ]
+            return len(submit_controls) == 1
         return False
 
     if operation in {"type_text", "focus_input"}:
