@@ -78,7 +78,7 @@ The executor has no planner, language model, or workflow loop. It can type an ex
 
 ## Approved-click handoff and matching safeguards
 
-The approval dialog is modal and can temporarily become the Windows foreground window. WAVE therefore does not execute against the snapshot used to display the dialog. After the user approves and the dialog closes, the overlay timestamps the approval handoff, requests a new capture, rejects any capture that began before the dialog closed, and then invokes the executor against that new Screen Model. The executor still verifies freshness, foreground application, exact label, role, original position, evidence and screen bounds. A failed check sends no click and returns the same step for revalidation.
+The approval surface is non-modal, marked as a Qt tool window that does not accept focus, and exposes F6/F7/Esc hotkeys. It does not intentionally change the foreground application. WAVE therefore does not execute against the snapshot used to display the dialog. After the user approves and the dialog closes, the overlay timestamps the approval handoff, requests a new capture, rejects any capture that began before the dialog closed, and then invokes the executor against that new Screen Model. The executor still verifies freshness, foreground application, exact label, role, original position, evidence and screen bounds. A failed check sends no click and returns the same step for revalidation.
 
 Target matching gives priority to an exact normalized target-label match over broader labels containing extra qualifiers. For example, Click on Sign In selects an exact Sign In label ahead of Sign In using Google. Candidate deduplication also recognizes an OCR text region and a UI Automation control as one physical target when their normalized labels match and their hitboxes substantially overlap. The actionable semantic control is preferred. Separate same-label controls at distinct positions remain ambiguous.
 
@@ -89,7 +89,7 @@ Workflow completion reports the recorded execution provenance: approved clicks s
 
 The perception worker runs two bounded Tesseract passes per frame: native-resolution sparse-text OCR and a 1.5x enlarged CLAHE-enhanced pass. Word boxes are mapped back to desktop coordinates, line regions are grouped, duplicate lines are merged by normalized text and geometric overlap, and the highest-confidence regions are retained up to the configured limit. This trades additional CPU time for better coverage of small and low-contrast text. It cannot guarantee recognition of text rendered outside standard accessibility/OCR paths.
 
-F9 uses a thread-safe event rather than a shared boolean. A request made during an active scan remains pending; the worker starts the next scan immediately instead of waiting for the ordinary capture interval.
+Perception is event-driven. The worker performs one startup capture and then blocks on a thread-safe event; F9 and workflow transitions request additional scans. A request made during an active scan remains pending and starts the next capture immediately. The legacy capture-interval setting is retained for configuration compatibility but is no longer used for idle polling.
 
 The planner maps `double-click`, `click twice`, and `click two times` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the approval dialog closes.
 
@@ -183,3 +183,14 @@ Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMI
 
 The provider switch does not change LangGraph, local grounding, user approval, foreground checks or ActionExecutor. Gemini cannot send mouse or keyboard input and cannot bypass local target validation.
 
+
+
+## Event-driven perception and browser-safe approval
+
+The PerceptionWorker no longer polls the desktop at a fixed interval. It performs one initial capture, then waits for explicit scan requests from F9, task start, approval handoff, post-action verification or workflow recovery. This removes repeated OCR/UIA work while the user is idle.
+
+Chrome UIA `Document` elements remain document/text observations and are not mapped to the `input` role. Empty UIA `Edit` controls remain eligible input targets. The UIA traversal limit is configurable through `WAVE_MAX_UIA_ITEMS` and defaults to 1,500, replacing the former hard 250-element ceiling.
+
+The approval surface is a non-modal Qt tool window with `WindowDoesNotAcceptFocus` and `WA_ShowWithoutActivating`. F6 approves, F7 records manual completion and Esc cancels the pending approval. The action still waits for a new capture and passes the same foreground and target validation before execution.
+
+The PharmaRAG low-risk policy is a local allowlist, not a general unattended mode. It requires the current Screen Model to recognize PharmaRAG, direct UIA/DOM evidence for the target, and a visible `pharmarag.vercel.app` URL. It permits only Query/Knowledge Base navigation, visible retrieval/reranking strategy controls and question-field entry. Query submission and knowledge-base mutations remain approval-gated. The policy can be disabled with `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=false`.
