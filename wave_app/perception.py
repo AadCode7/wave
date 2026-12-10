@@ -6,7 +6,7 @@ import logging
 import platform
 import time
 from urllib.parse import urlsplit, urlunsplit
-from threading import Event
+from threading import Event, Lock
 from queue import Empty, Queue
 from datetime import datetime, timezone
 from pathlib import Path
@@ -219,14 +219,36 @@ class PerceptionEngine:
         self._last_uia_log = 0.0
         self._last_uia_warning = 0.0
         self.browser_adapter = None
+        # MSS owns native Windows GDI resources. Keep one capture backend for
+        # the lifetime of the perception worker instead of repeatedly creating
+        # and destroying device contexts on every scan.
+        self._grabber = None
+        self._capture_lock = Lock()
 
     def capture(self) -> tuple[np.ndarray, int, int]:
-        with mss.mss() as grabber:
-            monitor = grabber.monitors[0]
-            shot = np.asarray(grabber.grab(monitor))
-        frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
-        height, width = frame.shape[:2]
-        return frame, width, height
+        with self._capture_lock:
+            if self._grabber is None:
+                # Lazy construction ensures the MSS/GDI resources are created
+                # on the thread that performs screen capture.
+                self._grabber = mss.mss()
+            monitor = self._grabber.monitors[0]
+            screenshot = self._grabber.grab(monitor)
+            # Detach pixels from MSS' native screenshot buffer before the next
+            # grab or backend shutdown can release/reuse its backing storage.
+            shot = np.array(screenshot, copy=True)
+            frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
+            height, width = frame.shape[:2]
+            return frame, width, height
+
+    def close(self) -> None:
+        """Release the persistent MSS/GDI resources after the worker stops."""
+        with self._capture_lock:
+            grabber, self._grabber = self._grabber, None
+            if grabber is not None:
+                try:
+                    grabber.close()
+                except Exception:
+                    logger.exception("Could not close the MSS screen-capture backend")
 
     def _change_percent(self, frame: np.ndarray) -> float:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -651,4 +673,12 @@ class PerceptionWorker(QThread):
             except Exception as exc:
                 logger.exception("Screen scan failed")
                 self.scan_failed.emit(str(exc))
+        if self.browser_adapter is not None:
+            try:
+                self.browser_adapter.disconnect()
+            except Exception:
+                logger.exception("Could not disconnect browser adapter during shutdown")
+            self.browser_adapter = None
+            self.engine.browser_adapter = None
+        self.engine.close()
         logger.info("Perception worker stopped")
