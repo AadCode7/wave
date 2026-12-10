@@ -111,6 +111,34 @@ class BrowserAdapterError(RuntimeError):
     """Raised when browser attachment, perception or execution is unsafe."""
 
 
+def _playwright_key(value: str) -> str:
+    key_map = {
+        "ESC": "Escape",
+        "UP": "ArrowUp",
+        "DOWN": "ArrowDown",
+        "LEFT": "ArrowLeft",
+        "RIGHT": "ArrowRight",
+        "PAGEUP": "PageUp",
+        "PAGEDOWN": "PageDown",
+        "SPACE": "Space",
+        "BACKSPACE": "Backspace",
+        "DELETE": "Delete",
+        "ENTER": "Enter",
+        "TAB": "Tab",
+        "HOME": "Home",
+        "END": "End",
+    }
+    modifier_map = {"CTRL": "Control", "SHIFT": "Shift", "ALT": "Alt"}
+    parts = [part.strip().upper() for part in str(value or "").split("+") if part.strip()]
+    if not parts:
+        raise BrowserAdapterError("A non-empty allowlisted browser key is required.")
+    mapped = [
+        modifier_map.get(part, key_map.get(part, part.title()))
+        for part in parts
+    ]
+    return "+".join(mapped)
+
+
 def _safe_url(value: str) -> str:
     """Strip URL credentials, query strings and fragments before displaying/logging."""
     try:
@@ -541,7 +569,7 @@ class ChromeCdpAdapter:
             allowed = {"ENTER", "TAB", "ESC", "SPACE", "UP", "DOWN", "HOME", "END", "PAGEUP", "PAGEDOWN", "LEFT", "RIGHT"}
             if key.upper() not in allowed:
                 raise BrowserAdapterError("The requested browser key is outside the navigation-key allowlist.")
-            locator.press(key.title() if len(key) > 1 else key, timeout=5000)
+            locator.press(_playwright_key(key), timeout=5000)
             verified = False
         else:
             raise BrowserAdapterError(f"Unsupported browser operation: {operation}")
