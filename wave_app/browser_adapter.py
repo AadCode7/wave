@@ -633,7 +633,7 @@ class PharmaRAGBrowserSkills:
 
     def read_pharmarag_answer(self) -> dict[str, Any]:
         """Read only the visible answer and source region from the PharmaRAG page."""
-        page = self._active_page(expected_url=self.adapter._last_url)
+        page = self._active_page(expected_url=self._last_url)
         if "pharmarag.vercel.app" not in page.url.casefold():
             raise BrowserAdapterError("The active page is not PharmaRAG.")
         answer = page.locator("#answer-text")
