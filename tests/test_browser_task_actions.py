@@ -70,5 +70,35 @@ class NativeSelectSupervisorActionTests(unittest.TestCase):
             }, model)
 
 
+    def test_logged_out_access_denied_and_loading_states_block_actions(self):
+        for page_state in ("logged_out", "access_denied", "loading"):
+            model = {**self.model, "app_context": {
+                "application": "PharmaRAG",
+                "page_state": page_state,
+            }}
+            with self.subTest(page_state=page_state):
+                with self.assertRaisesRegex(ValueError, page_state):
+                    _normalise_actions({
+                        "actions": [{
+                            "operation": "click",
+                            "target": "Submit",
+                        }],
+                    }, model)
+
+    def test_unpopulated_strategy_select_blocks_select_option(self):
+        model = {**self.model, "app_context": {
+            "application": "PharmaRAG",
+            "page_state": "selects_not_populated",
+        }}
+        with self.assertRaisesRegex(ValueError, "options are not populated"):
+            _normalise_actions({
+                "actions": [{
+                    "operation": "select_option",
+                    "target": "Retrieval strategy",
+                    "value": "Hybrid",
+                }],
+            }, model)
+
+
 if __name__ == "__main__":
     unittest.main()
