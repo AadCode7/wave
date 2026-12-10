@@ -76,7 +76,8 @@ _DOM_SNAPSHOT_SCRIPT = r"""
       required: Boolean(el.required),
       placeholder: placeholder || null,
       input_type: tag === "input" ? (el.type || "text").toLowerCase() : null,
-      option_labels: tag === "select" ? Array.from(el.options).filter(o => !o.disabled).map(o => (o.label || o.textContent || "").trim()).filter(Boolean).slice(0, 60) : []
+      option_labels: tag === "select" ? Array.from(el.options).filter(o => !o.disabled).map(o => (o.label || o.textContent || "").trim()).filter(Boolean).slice(0, 60) : [],
+      implemented_option_labels: tag === "select" ? Array.from(el.options).filter(o => !o.disabled && o.dataset.implemented !== "false").map(o => (o.label || o.textContent || "").trim()).filter(Boolean).slice(0, 60) : []
     };
     elements.push({
       xpath: xpathFor(el),
@@ -441,7 +442,8 @@ class ChromeCdpAdapter:
             if target_role != "input" or item.get("tag") != "select":
                 raise BrowserAdapterError("Native option selection requires a visible HTML select control.")
             option_label = str(step.get("option_label") or step.get("value") or "").strip()
-            options = (item.get("state") or {}).get("option_labels") or []
+            option_state = item.get("state") or {}
+            options = option_state.get("implemented_option_labels") or option_state.get("option_labels") or []
             if not option_label or option_label not in options:
                 raise BrowserAdapterError("The requested option is not present in the current visible select options.")
             locator.select_option(label=option_label, timeout=5000)
@@ -578,7 +580,9 @@ class PharmaRAGBrowserSkills:
             control = page.locator(selector)
             if control.count() != 1 or not control.is_visible() or not control.is_enabled():
                 raise BrowserAdapterError(f"The visible strategy control {selector} is unavailable.")
-            labels = control.locator("option").all_text_contents()
+            labels = control.locator("option").evaluate_all(
+                "(options) => options.filter(option => !option.disabled && option.dataset.implemented !== 'false').map(option => (option.label || option.textContent || '').trim())"
+            )
             labels = [" ".join(str(label).split()) for label in labels]
             if option_label not in labels:
                 raise BrowserAdapterError(
