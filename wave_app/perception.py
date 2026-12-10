@@ -614,7 +614,9 @@ class PerceptionWorker(QThread):
                 # Event-driven perception: after the startup capture, do not
                 # repeatedly OCR/UIA-scan an unchanged desktop. F9, task
                 # transitions and explicit refresh requests wake this worker.
-                self._scan_requested.wait(0.2)
+                self._scan_requested.wait()
+                if not self._running:
+                    break
                 requested = self._scan_requested.is_set()
             if self._paused and not requested and not initial_scan:
                 continue
