@@ -467,8 +467,10 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("The active page is not PharmaRAG.")
         return page
 
-    def go_to(self, section: str) -> dict[str, Any]:
+    def go_to(self, section: str, *, approved: bool = False) -> dict[str, Any]:
         """Navigate only through a currently visible in-app link; never bypass RBAC."""
+        if not approved:
+            raise BrowserAdapterError("PharmaRAG navigation requires local policy authorization or explicit approval.")
         wanted = " ".join(str(section or "").split()).casefold()
         allowed = {"query": "Query", "knowledge base": "Knowledge Base"}
         if wanted not in allowed:
@@ -500,8 +502,12 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("The PharmaRAG navigation did not produce a URL change.") from exc
         return {"section": allowed[wanted], "url": _safe_url(page.url), "verified": page.url != before}
 
-    def set_strategies(self, retrieval: str, reranking: str) -> dict[str, Any]:
+    def set_strategies(
+        self, retrieval: str, reranking: str, *, approved: bool = False
+    ) -> dict[str, Any]:
         """Set exact visible native-select options and verify both selected labels."""
+        if not approved:
+            raise BrowserAdapterError("Strategy selection requires local policy authorization or explicit approval.")
         page = self._page()
         selections = (
             ("#retrieval-strategy", str(retrieval or "").strip()),
@@ -525,8 +531,10 @@ class PharmaRAGBrowserSkills:
             results[selector] = option_label
         return {"selected": results, "verified": True}
 
-    def prepare_question(self, question: str) -> dict[str, Any]:
+    def prepare_question(self, question: str, *, approved: bool = False) -> dict[str, Any]:
         """Fill the visible query field without submitting the request."""
+        if not approved:
+            raise BrowserAdapterError("Preparing a question requires local policy authorization or explicit approval.")
         question = str(question or "").strip()
         if not question or len(question) > 2000 or any(ord(ch) < 32 for ch in question):
             raise BrowserAdapterError("The query must be non-empty, single-line and at most 2,000 characters.")
