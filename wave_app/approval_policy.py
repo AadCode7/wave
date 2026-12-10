@@ -95,8 +95,9 @@ def should_auto_approve_pharmarag_step(
                 and str(arguments.get("reranking") or "") in rerank_options
             )
         if skill == "ask":
-            if page != "query" or role != "input" or label not in _ALLOWED_PHARMARAG_QUESTION_LABELS:
-                return False
+            # Filling the question field may be auto-approved, but submitting
+            # sends a request to the application and must remain user-approved.
+            return False
             submit_controls = [
                 item for item in elements
                 if " ".join(str(item.get("text") or "").casefold().split()) in {"ask", "submit", "run query"}
