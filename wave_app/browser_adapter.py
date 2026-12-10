@@ -80,6 +80,7 @@ _DOM_SNAPSHOT_SCRIPT = r"""
     };
     elements.push({
       xpath: xpathFor(el),
+      id: el.id || null,
       tag,
       role,
       name: name.slice(0, 300),
@@ -373,6 +374,7 @@ class ChromeCdpAdapter:
         operation = str(step.get("operation") or "").casefold()
         before_url = fresh_url
         before_time = time.monotonic()
+        postcondition = "input_value" if operation == "type_text" else "selected_option" if operation == "select_option" else "url_or_visible_dom_changed"
         before_signature = [
             (entry.get("name"), entry.get("role"), entry.get("state") or {})
             for entry in (fresh_data.get("elements") or [])
@@ -406,8 +408,22 @@ class ChromeCdpAdapter:
         elif operation in {"click", "select_control"}:
             if target_role not in {"interactive_control", "input"}:
                 raise BrowserAdapterError("Browser clicks require a directly observed actionable control.")
-            locator.click(timeout=5000)
-            verified = False
+            if (
+                operation == "click"
+                and "pharmarag.vercel.app" in fresh_url.casefold()
+                and item.get("id") == "query-submit"
+            ):
+                # Query submission is always explicitly approved before this
+                # branch. Use the app skill to wait for a changed visible answer.
+                skill_result = self.pharmarag.submit_question(approved=True)
+                verified = bool(str(skill_result.get("answer") or "").strip())
+                if not verified:
+                    raise BrowserAdapterError("The PharmaRAG query returned no verifiable visible answer.")
+                postcondition = "visible_answer_updated"
+            else:
+                locator.click(timeout=5000)
+                verified = False
+                postcondition = "url_or_visible_dom_changed"
         elif operation == "double_click":
             if target_role != "interactive_control":
                 raise BrowserAdapterError("Browser double-click requires an actionable interactive control.")
@@ -445,7 +461,7 @@ class ChromeCdpAdapter:
             "target_label": target_label,
             "provider": "browser",
             "verified": verified,
-            "postcondition": "input_value" if operation == "type_text" else "selected_option" if operation == "select_option" else "url_or_visible_dom_changed",
+            "postcondition": postcondition,
             "postcondition_verified": verified,
             "url_before": before_url,
             "url_after": str(fresh_page.url),
