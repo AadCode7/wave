@@ -282,6 +282,32 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(result["retry_after_seconds"], 3600)
         self.assertEqual(result["actions"], [])
 
+    def test_gemini_503_defers_workflow_without_using_local_actions(self):
+        from wave_app.gemini_http import GeminiServiceUnavailableError
+
+        config = AppConfig(
+            enable_gemini=True,
+            gemini_api_key="test-key",
+            gemini_model="gemini-3.8-flash",
+        )
+        with patch(
+            "wave_app.task_interpreter.open_gemini_url",
+            side_effect=GeminiServiceUnavailableError(
+                "Gemini service unavailable (HTTP 503)",
+                status_code=503,
+                retry_after_seconds=4,
+                attempts=3,
+            ),
+        ):
+            result = GeminiTaskDecomposer(config).decompose(
+                "Click Continue", self.make_screen_model()
+            )
+        self.assertEqual(result["source"], "service_unavailable")
+        self.assertTrue(result["deferred"])
+        self.assertEqual(result["status_code"], 503)
+        self.assertEqual(result["retry_after_seconds"], 4)
+        self.assertEqual(result["actions"], [])
+
     def test_rejects_goal_complete_response_with_remaining_actions(self):
         with self.assertRaises(ValueError):
             _normalise_actions({
