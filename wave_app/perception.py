@@ -60,7 +60,10 @@ def _pharmarag_address_value(control_type: str, control_name: str, value: str) -
         candidate = "https://" + candidate
     try:
         parts = urlsplit(candidate)
-        candidate = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+        host = parts.hostname or ""
+        if parts.port:
+            host += f":{parts.port}"
+        candidate = urlunsplit((parts.scheme, host, parts.path, "", ""))
     except ValueError:
         return ""
     return candidate[:500]
