@@ -145,6 +145,26 @@ class ScreenModelTests(unittest.TestCase):
 
 
 class BrowserDocumentRoleTests(unittest.TestCase):
+    def test_dom_control_state_is_preserved(self):
+        from wave_app.screen_graph import ScreenElement, ScreenSnapshot
+        from wave_app.screen_model import build_screen_model
+
+        snapshot = ScreenSnapshot.create(800, 600)
+        snapshot.add_element(ScreenElement(
+            element_id="dom_select",
+            element_type="combobox",
+            text="Retrieval strategy",
+            bounds=(100, 120, 240, 36),
+            confidence=1.0,
+            source="dom",
+            clickable=False,
+            state={"option_labels": ["Dense", "Hybrid"], "disabled": False},
+        ))
+        model = build_screen_model(snapshot)
+        element = model["elements"][0]
+        self.assertEqual(element["state"]["option_labels"], ["Dense", "Hybrid"])
+        self.assertFalse(element["state"]["disabled"])
+
     def test_chrome_page_document_is_text_not_an_input(self):
         from wave_app.screen_graph import ScreenElement, ScreenSnapshot
         from wave_app.screen_model import build_screen_model
