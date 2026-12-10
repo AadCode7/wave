@@ -14,7 +14,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from wave_app.config import AppConfig
-from wave_app.gemini_http import GeminiRateLimitError, build_gemini_request, open_gemini_url
+from wave_app.gemini_http import GeminiRateLimitError, GeminiServiceUnavailableError, build_gemini_request, open_gemini_url
 from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
@@ -735,6 +735,18 @@ class GeminiTaskDecomposer:
                 "actions": actions,
                 "warning": "",
                 "goal_complete": goal_complete,
+            }
+        except GeminiServiceUnavailableError as exc:
+            logger.warning("Gemini task supervisor service unavailable: %s", exc)
+            return {
+                "source": "service_unavailable",
+                "goal_summary": instruction,
+                "actions": [],
+                "warning": str(exc),
+                "goal_complete": False,
+                "deferred": True,
+                "status_code": exc.status_code,
+                "retry_after_seconds": exc.retry_after_seconds,
             }
         except GeminiRateLimitError as exc:
             logger.warning("Gemini task supervisor rate limited: %s", exc)
