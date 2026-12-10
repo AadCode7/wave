@@ -42,6 +42,12 @@ class TesseractPathTests(unittest.TestCase):
     def test_expands_environment_variables(self):
         self.assertTrue(_normalize_tesseract_path("%SystemRoot%") )
 
+    def test_event_driven_and_pharmarag_policy_defaults(self):
+        config = AppConfig.from_environment()
+        self.assertEqual(config.max_uia_items, 1500)
+        self.assertTrue(config.auto_approve_pharmarag_low_risk)
+        self.assertEqual(config.safe_summary()["capture_mode"], "event_driven")
+
 
 if __name__ == "__main__":
     unittest.main()
