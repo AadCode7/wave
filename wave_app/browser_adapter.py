@@ -584,5 +584,5 @@ class PharmaRAGBrowserSkills:
         return {
             "answer": (answer.inner_text(timeout=3000) or "").strip(),
             "sources": (sources.inner_text(timeout=3000) or "").strip() if sources.count() and sources.is_visible() else "",
-            "url": page.url,
+            "url": _safe_url(page.url),
         }
