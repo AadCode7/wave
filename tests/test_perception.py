@@ -209,6 +209,39 @@ class MultiPassOCRTests(unittest.TestCase):
         self.assertEqual(fake_tesseract.image_to_data.call_count, 2)
 
 
+class UiaInventoryLimitTests(unittest.TestCase):
+    def test_browser_tree_can_exceed_legacy_250_control_limit(self):
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        controls = []
+        for index in range(320):
+            control = Mock()
+            control.window_text.return_value = f"Control {index}"
+            control.rectangle.return_value = SimpleNamespace(
+                left=10, top=10 + index, right=150, bottom=30 + index
+            )
+            control.element_info.control_type = "Button"
+            control.element_info.name = f"Control {index}"
+            controls.append(control)
+        foreground = Mock()
+        foreground.window_text.return_value = "Chrome"
+        foreground.descendants.return_value = controls
+        engine = PerceptionEngine(SimpleNamespace(
+            enable_windows_ui=True, max_uia_items=500
+        ))
+        snapshot = ScreenSnapshot.create(1200, 900)
+        fake_pywinauto = SimpleNamespace(Desktop=Mock())
+        with (
+            patch("wave_app.perception.platform.system", return_value="Windows"),
+            patch("wave_app.perception._get_active_window", return_value=foreground),
+            patch("wave_app.perception._enumerate_application_windows", return_value=[]),
+            patch.dict("sys.modules", {"pywinauto": fake_pywinauto}),
+        ):
+            engine._windows_ui(snapshot)
+        self.assertEqual(len(snapshot.elements), 320)
+
+
 class ForcedScanRequestTests(unittest.TestCase):
     def test_scan_request_is_thread_safe_and_remains_pending_until_worker_consumes_it(self):
         from wave_app.perception import PerceptionWorker
