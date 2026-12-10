@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlsplit, urlunsplit
 from typing import Any
 
 from wave_app.screen_graph import ScreenElement, ScreenSnapshot
@@ -70,6 +71,7 @@ _DOM_SNAPSHOT_SCRIPT = r"""
       checked: ("checked" in el) ? Boolean(el.checked) : null,
       expanded: el.getAttribute("aria-expanded"),
       selected: el.getAttribute("aria-selected"),
+      same_origin_link: tag === "a" && el.href ? (new URL(el.href, location.href)).origin === location.origin : null,
       required: Boolean(el.required),
       placeholder: placeholder || null,
       input_type: tag === "input" ? (el.type || "text").toLowerCase() : null,
@@ -103,6 +105,18 @@ _DOM_SNAPSHOT_SCRIPT = r"""
 
 class BrowserAdapterError(RuntimeError):
     """Raised when browser attachment, perception or execution is unsafe."""
+
+
+def _safe_url(value: str) -> str:
+    """Strip URL credentials, query strings and fragments before displaying/logging."""
+    try:
+        parts = urlsplit(str(value or ""))
+        host = parts.hostname or ""
+        if parts.port:
+            host += f":{parts.port}"
+        return urlunsplit((parts.scheme, host, parts.path, "", ""))
+    except ValueError:
+        return ""
 
 
 def _screen_role(role: str, tag: str) -> str:
@@ -219,7 +233,7 @@ class ChromeCdpAdapter:
             try:
                 tabs.append({
                     "title": str(page.title())[:200],
-                    "url": str(page.url)[:500],
+                    "url": _safe_url(str(page.url))[:500],
                     "visibility": str(page.evaluate("document.visibilityState")),
                 })
             except Exception:
@@ -262,7 +276,7 @@ class ChromeCdpAdapter:
         snapshot.add_element(ScreenElement(
             element_id="dom_browser_url",
             element_type="text",
-            text=self._last_url[:500],
+            text=_safe_url(self._last_url)[:500],
             bounds=(origin_x, origin_y, 1, 1),
             confidence=1.0,
             source="dom",
@@ -292,7 +306,7 @@ class ChromeCdpAdapter:
                 count += 1
             except Exception:
                 logger.debug("Skipping a DOM observation that could not be represented", exc_info=True)
-        logger.info("Chrome DOM perception: %d visible elements from %s", count, self._last_url)
+        logger.info("Chrome DOM perception: %d visible elements from %s", count, _safe_url(self._last_url))
         return count
 
     def execute_approved_step(
