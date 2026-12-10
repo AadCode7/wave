@@ -56,6 +56,40 @@ def should_auto_approve_pharmarag_step(
     role = str(target.get("role") or "").casefold()
     element_type = str(target.get("element_type") or "").casefold()
 
+    if operation == "pharmarag_skill":
+        skill = str(step.get("skill") or "").casefold()
+        arguments = step.get("arguments") or {}
+        if skill == "go_to":
+            return (
+                label in _ALLOWED_PHARMARAG_NAVIGATION
+                and role == "interactive_control"
+                and element_type == "hyperlink"
+                and (target.get("state") or {}).get("same_origin_link") is True
+            )
+        if skill == "set_strategies":
+            if page != "query" or label != "retrieval strategy" or role != "input" or element_type != "combobox":
+                return False
+            retrieval_state = target.get("state") or {}
+            retrieval_options = retrieval_state.get("implemented_option_labels") or retrieval_state.get("option_labels") or []
+            rerank_controls = [
+                item for item in elements
+                if " ".join(str(item.get("text") or "").casefold().split()) == "reranking strategy"
+                and item.get("role") == "input"
+                and item.get("element_type") == "combobox"
+                and item.get("actionable")
+                and "dom" in (item.get("sources") or [])
+            ]
+            if len(rerank_controls) != 1:
+                return False
+            rerank_state = rerank_controls[0].get("state") or {}
+            rerank_options = rerank_state.get("implemented_option_labels") or rerank_state.get("option_labels") or []
+            return (
+                str(arguments.get("retrieval") or "") in retrieval_options
+                and str(arguments.get("reranking") or "") in rerank_options
+            )
+        # The ask skill submits a query, so it always needs explicit approval.
+        return False
+
     if operation in {"type_text", "focus_input"}:
         return (
             page == "query"
