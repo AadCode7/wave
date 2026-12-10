@@ -712,6 +712,10 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("There is no prepared question to submit.")
         if button.count() != 1 or not button.is_visible() or not button.is_enabled():
             raise BrowserAdapterError("The visible PharmaRAG submit button is unavailable.")
+        button_label = button.get_attribute("aria-label") or button.inner_text()
+        button_label = " ".join(str(button_label or "").split()).casefold()
+        if button_label not in {"ask", "submit", "run query"}:
+            raise BrowserAdapterError("The PharmaRAG query-submit control has an unexpected accessible label.")
         trace_link = page.locator("#view-trace-link")
         if trace_link.count() != 1:
             raise BrowserAdapterError("The PharmaRAG query trace link is unavailable for result verification.")
