@@ -63,7 +63,17 @@ def should_auto_approve_pharmarag_step(
             and label in _ALLOWED_PHARMARAG_QUESTION_LABELS
         )
 
-    if operation in {"select_control", "select_option"}:
+    if operation == "select_option":
+        option_label = str(step.get("option_label") or "").strip()
+        options = (target.get("state") or {}).get("option_labels") or []
+        return (
+            page == "query"
+            and label in _ALLOWED_PHARMARAG_STRATEGIES
+            and element_type == "combobox"
+            and option_label in options
+        )
+
+    if operation == "select_control":
         return (
             page == "query"
             and label in _ALLOWED_PHARMARAG_STRATEGIES
