@@ -723,10 +723,10 @@ class GeminiTaskDecomposer:
             parsed = json.loads(response_text)
             actions, summary, goal_complete = _normalise_actions(parsed, screen_model)
             logger.info(
-                "Supervisor selected next action: source=gemini action=%s complete=%s summary=%s",
+                "Supervisor selected next action: source=gemini action=%s complete=%s summary_chars=%d",
                 actions[0]["operation"] if actions else "none",
                 goal_complete,
-                summary,
+                len(summary or ""),
             )
             return {
                 "source": "gemini_vision",
