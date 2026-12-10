@@ -561,3 +561,10 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 ### Verification
 - GitHub Actions validation pending. No live Chrome session or authenticated PharmaRAG task has been executed by the repository update.
+
+
+### Phase 3 safety controls
+- Added a hard 30-step cap that applies to initial plans and screen-aware replanning.
+- Added the global `Ctrl+Shift+X` stop shortcut and an always-visible overlay stop hint. It cancels future actions and discards queued browser actions; an input call already in progress cannot be interrupted.
+- Added explicit PharmaRAG page-state classification for logged-out, access-denied, loading and unpopulated strategy-select states. Fixed page classification so the persistent Knowledge Base navigation link does not misclassify the Query page.
+- Added same-origin enforcement to automatic navigation and URL redaction for browser diagnostics.
