@@ -464,6 +464,66 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["target_element_id"], "screen_query_nav")
         self.assertEqual(step["arguments"], {"section": "Query"})
 
+    def test_high_level_pharmarag_ask_skill_grounds_to_question_input(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model(include_continue=False)
+        model["app_context"] = {
+            "application": "PharmaRAG",
+            "page": "query",
+            "page_state": "ready",
+        }
+        model["elements"].extend([
+            {
+                "id": "screen_question",
+                "role": "input",
+                "element_type": "edit",
+                "text": "Question",
+                "bounds": {"x": 100, "y": 100, "width": 400, "height": 60},
+                "confidence": 1.0,
+                "actionable": True,
+                "sources": ["dom"],
+                "state": {"input_type": "text"},
+                "relationships": [],
+                "evidence": [{"id": "dom_question", "source": "dom", "text": "Question"}],
+            },
+            {
+                "id": "screen_ask",
+                "role": "interactive_control",
+                "element_type": "button",
+                "text": "Ask",
+                "bounds": {"x": 100, "y": 180, "width": 100, "height": 30},
+                "confidence": 1.0,
+                "actionable": True,
+                "sources": ["dom"],
+                "state": {},
+                "relationships": [],
+                "evidence": [{"id": "dom_ask", "source": "dom", "text": "Ask"}],
+            },
+        ])
+        action = {
+            "operation": "pharmarag_skill",
+            "skill": "ask",
+            "arguments": {"question": "Explain metformin."},
+            "target": "Question",
+            "target_phrase": "Question",
+            "verb": "run PharmaRAG ask",
+            "required_role": "input",
+            "target_kind": "input",
+            "text_value": "",
+            "option_label": "",
+            "key": "",
+            "direction": "",
+            "amount": 0,
+            "description": "Ask PharmaRAG",
+            "expected_outcome": "The answer and sources are visible",
+        }
+        state = manager.start("ask PharmaRAG", model, actions=[action], plan_source="gemini_vision")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "pharmarag_skill")
+        self.assertEqual(step["skill"], "ask")
+        self.assertEqual(step["target_element_id"], "screen_question")
+        self.assertEqual(step["arguments"], {"question": "Explain metformin."})
+
     def test_trace_records_observation_decision_authorization_and_result(self):
         manager = ScreenTransitionManager()
         state = manager.start("click Continue", self.make_model())
