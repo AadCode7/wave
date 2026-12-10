@@ -24,5 +24,13 @@ def redact_typed_values(value: Any) -> Any:
             result.pop("value", None)
             if had_value:
                 result["text_value_redacted"] = True
+        if (
+            str(value.get("operation") or "").casefold() == "pharmarag_skill"
+            and str(value.get("skill") or "").casefold() == "ask"
+        ):
+            arguments = result.get("arguments")
+            if isinstance(arguments, dict) and "question" in arguments:
+                arguments.pop("question", None)
+                arguments["question_redacted"] = True
         return result
     return value
