@@ -470,6 +470,8 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("Supported PharmaRAG sections are Query and Knowledge Base.")
         page = self._page()
         link = page.get_by_role("link", name=allowed[wanted], exact=True)
+        if link.count() == 0:
+            link = page.get_by_role("button", name=allowed[wanted], exact=True)
         if link.count() != 1 or not link.is_visible() or not link.is_enabled():
             raise BrowserAdapterError(
                 "The requested navigation link is not visible. Knowledge Base may be restricted "
