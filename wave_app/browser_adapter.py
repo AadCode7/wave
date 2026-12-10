@@ -644,6 +644,13 @@ class PharmaRAGBrowserSkills:
         return self.adapter.read_pharmarag_answer()
 
 
+    def ask(self, question: str, *, approved: bool = False) -> dict[str, Any]:
+        """Prepare and submit one query as a single explicitly approved skill."""
+        if not approved:
+            raise BrowserAdapterError("The PharmaRAG ask skill requires explicit approval because it submits a query.")
+        self.prepare_question(question, approved=True)
+        return self.submit_question(approved=True)
+
     def read_pharmarag_answer(self) -> dict[str, Any]:
         """Read only the visible answer and source region from the PharmaRAG page."""
         page = self._active_page(expected_url=self._last_url)
