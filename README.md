@@ -214,11 +214,11 @@ See [architecture.md](architecture.md) for the graph nodes, routing and safety b
 
 ### PharmaRAG in the existing Chrome window
 
-WAVE can recognize the PharmaRAG site in the ordinary foreground Chrome window without an extension, a second browser profile, or a remote browser. On Windows, the perception worker reads the Chrome address control through the existing UI Automation accessibility tree and records the PharmaRAG URL as non-actionable screen context. The rest of the page is still understood through the existing UIA + OCR + screenshot pipeline.
+WAVE can recognize PharmaRAG in the ordinary foreground Chrome window without an extension or second browser profile. When CDP is disconnected, the perception worker reads the Chrome address control through Windows UI Automation and understands the page through UIA, OCR and screenshots. When the user explicitly connects CDP, the browser provider adds visible DOM/accessibility observations and browser-native execution.
 
-When PharmaRAG is recognized, the Screen Model includes a bounded application profile with query, source-review and knowledge-base upload guidance. The profile records known frontend HTML IDs for reference, but desktop automation does not use those IDs as selectors. Every action must still target a control observed on the current screen, pass local grounding, receive approval, and be followed by a fresh capture. The profile also reminds the supervisor that the admin page is manager-restricted, URL ingestion is separate from file/text ingestion, and publishing changes require explicit approval.
+When PharmaRAG is recognized, the Screen Model includes a bounded application profile with query, source-review and knowledge-base upload guidance. The profile records known frontend HTML IDs for reference. The supervisor never receives executable selectors; the local browser adapter uses known IDs only inside its PharmaRAG skills. Every action must target a visible control, pass local grounding and be followed by a fresh capture. The narrow low-risk policy can authorize navigation, strategy selection and question-field entry; query submission and knowledge-base mutations require explicit approval. The profile also reminds the supervisor that the admin page is manager-restricted, URL ingestion is separate from file/text ingestion, and publishing changes require explicit approval.
 
-No PharmaRAG code or API is modified or called by this integration. WAVE continues to use the same Windows mouse and keyboard input path for all actions.
+No PharmaRAG code or backend API is modified or called by this integration. Desktop fallback actions use Windows input; when CDP is connected, visible browser actions use Playwright against the existing Chrome session.
 
 #### Temporary freshness override for testing
 
