@@ -486,10 +486,16 @@ class ChromeCdpAdapter:
                 skill_result = self.pharmarag.ask(
                     str(arguments.get("question") or ""), approved=True
                 )
-                verified = bool(str(skill_result.get("answer") or "").strip())
-                if not verified:
-                    raise BrowserAdapterError("The PharmaRAG ask skill returned no verifiable visible answer.")
-                postcondition = "visible_answer_and_request_id_updated"
+                answer_text = str(skill_result.get("answer") or "").strip()
+                answer_lower = answer_text.casefold()
+                query_error = any(
+                    marker in answer_lower
+                    for marker in ("503", "service unavailable", "something went wrong", "request failed")
+                )
+                verified = bool(answer_text) and not query_error
+                if not answer_text:
+                    raise BrowserAdapterError("The PharmaRAG ask skill returned no visible answer or error state.")
+                postcondition = "query_error_visible" if query_error else "visible_answer_and_request_id_updated"
             else:
                 raise BrowserAdapterError(f"Unsupported PharmaRAG skill: {skill}")
             return {
@@ -506,6 +512,11 @@ class ChromeCdpAdapter:
                 "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
                 "input_text_sent": skill == "ask",
                 "input_character_count": len(str(arguments.get("question") or "")) if skill == "ask" else 0,
+                "error_category": (
+                    "service_unavailable" if "503" in str(skill_result.get("answer") or "").casefold()
+                    or "service unavailable" in str(skill_result.get("answer") or "").casefold()
+                    else "query_error" if skill == "ask" and not verified else None
+                ),
                 "batch_execution": False,
             }
         elif operation == "type_text":
@@ -727,10 +738,16 @@ class PharmaRAGBrowserSkills:
                     const result = document.querySelector("#query-result");
                     const answer = document.querySelector("#answer-text");
                     const trace = document.querySelector("#view-trace-link");
-                    return !!result && !result.hidden &&
-                      !!answer && !!answer.innerText.trim() &&
+                    if (!result || result.hidden || !answer || !answer.innerText.trim()) return false;
+                    const answerText = answer.innerText.trim().toLowerCase();
+                    const errorVisible = answerText.includes("503") ||
+                      answerText.includes("service unavailable") ||
+                      answerText.includes("something went wrong") ||
+                      answerText.includes("request failed");
+                    return errorVisible || (
                       !!trace && !!trace.getAttribute("href") &&
-                      trace.getAttribute("href") !== previousHref;
+                      trace.getAttribute("href") !== previousHref
+                    );
                 }""",
                 arg=previous_trace_href,
                 timeout=30000,
