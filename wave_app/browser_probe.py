@@ -11,7 +11,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Attach to an already-running Chrome instance after user-approved CDP enablement."
     )
-    parser.add_argument("--timeout", type=int, default=15000, help="Connection timeout in milliseconds.")
+    parser.add_argument("--timeout", type=int, default=30000, help="Connection timeout in milliseconds.")
     args = parser.parse_args()
 
     adapter = ChromeCdpAdapter(timeout_ms=args.timeout)
