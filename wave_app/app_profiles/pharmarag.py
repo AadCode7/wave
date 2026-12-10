@@ -52,13 +52,45 @@ def detect_pharmarag(active_window: str, elements: list[dict[str, Any]]) -> bool
 
 def _page_kind(text: str) -> str:
     value = _normalise(text)
-    if any(term in value for term in ("upload document", "knowledge base", "chunking strategy", "embedding strategy")):
-        return "knowledge_base"
-    if any(term in value for term in ("retrieval strategy", "reranking strategy", "ask a question", "query-input")):
-        return "query"
-    if "login" in value or "sign in" in value:
+    if any(term in value for term in ("login", "sign in", "log in")):
         return "authentication"
+    # A persistent Knowledge Base navigation link can be visible on the query
+    # page. Prefer the actual admin route or upload-form controls over that link.
+    if any(term in value for term in (
+        "/admin", "upload document", "chunking strategy", "embedding strategy",
+        "document title", "paste text",
+    )):
+        return "knowledge_base"
+    if any(term in value for term in (
+        "retrieval strategy", "reranking strategy", "ask a question",
+        "enter your question", "query-input",
+    )):
+        return "query"
     return "unknown"
+
+
+def _page_state(page: str, elements: list[dict[str, Any]]) -> str:
+    text = " | ".join(_normalise(item.get("text", "")) for item in elements)
+    if any(term in text for term in ("access denied", "manager access required", "unauthorized", "forbidden")):
+        return "access_denied"
+    if page == "authentication":
+        return "logged_out"
+    if any(
+        (item.get("state") or {}).get("document_ready_state") in {"loading", "interactive"}
+        for item in elements
+    ):
+        return "loading"
+    for item in elements:
+        label = _normalise(item.get("text", ""))
+        state = item.get("state") or {}
+        if (
+            item.get("element_type") == "combobox"
+            and any(term in label for term in ("retrieval strategy", "reranking strategy"))
+            and "dom" in (item.get("sources") or [])
+            and not state.get("option_labels")
+        ):
+            return "selects_not_populated"
+    return "ready"
 
 
 def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -72,10 +104,12 @@ def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) 
         if str(item.get("text") or "").strip()
     )
     page = _page_kind(active_window + " " + observed_text)
+    page_state = _page_state(page, elements)
     return {
         "application": "PharmaRAG",
         "recognition_basis": "active window title or visible screen text",
         "page": page,
+        "page_state": page_state,
         "controls_reference": {
             "query": _QUERY_CONTROLS,
             "knowledge_base": _UPLOAD_CONTROLS,
