@@ -856,7 +856,7 @@ class WaveOverlay(QWidget):
         }
         dialog.buttonClicked.connect(self._on_approval_button_clicked)
         dialog.setText(
-            message + "\\n\\nHotkeys: F6 approve | F7 mark manually completed | Ctrl+Shift+X stop"
+            message + "\\n\\nHotkeys: Ctrl+Alt+F6 approve | Ctrl+Alt+F7 mark manually completed | Ctrl+Shift+X stop"
         )
         self.status = "Waiting for approval (F6) without switching away from the application"
         dialog.open()
