@@ -104,6 +104,43 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
             "target_label": "Query",
         }, model))
 
+    def test_ask_skill_is_never_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        step = {
+            "operation": "pharmarag_skill",
+            "skill": "ask",
+            "target_element_id": "screen_0001",
+            "target_label": "Question",
+            "arguments": {"question": "Explain metformin."},
+        }
+        self.assertFalse(should_auto_approve_pharmarag_step(step, self.model))
+
+    def test_set_strategies_skill_requires_both_visible_implemented_options(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": [dict(item) for item in self.model["elements"]]}
+        retrieval = model["elements"][1]
+        retrieval["sources"] = ["dom"]
+        retrieval["state"] = {"implemented_option_labels": ["Hybrid"]}
+        model["elements"].append({
+            "id": "screen_rerank",
+            "role": "input",
+            "element_type": "combobox",
+            "text": "Reranking strategy",
+            "actionable": True,
+            "sources": ["dom"],
+            "state": {"implemented_option_labels": ["None"]},
+        })
+        step = {
+            "operation": "pharmarag_skill",
+            "skill": "set_strategies",
+            "target_element_id": retrieval["id"],
+            "target_label": "Retrieval strategy",
+            "arguments": {"retrieval": "Hybrid", "reranking": "None"},
+        }
+        self.assertTrue(should_auto_approve_pharmarag_step(step, model))
+        model["elements"][-1]["state"]["implemented_option_labels"] = []
+        self.assertFalse(should_auto_approve_pharmarag_step(step, model))
+
     def test_query_submission_is_never_auto_approved(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
         self.assertFalse(should_auto_approve_pharmarag_step({
