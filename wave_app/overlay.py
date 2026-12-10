@@ -509,13 +509,13 @@ class WaveOverlay(QWidget):
                 QMessageBox.warning(
                     None, "WAVE task planning deferred",
                     f"{result.get('warning') or 'Gemini is temporarily unavailable.'}\n\n"
-                    "No desktop action was proposed. Press Ctrl+I to retry after the rate-limit window.",
+                    "No desktop action was proposed. Press Ctrl+I to retry after the cooldown.",
                 )
             elif mode == "replan_current":
                 QMessageBox.warning(
                     None, "WAVE needs another screen-aware proposal",
                     f"{result.get('warning') or 'Gemini is temporarily unavailable.'}\n\n"
-                    "The current step was not executed. You can scan again and retry after the rate-limit window.",
+                    "The current step was not executed. You can scan again and retry after the cooldown.",
                 )
                 QTimer.singleShot(0, self._show_workflow_blocker)
             return
