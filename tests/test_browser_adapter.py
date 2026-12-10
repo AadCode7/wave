@@ -1,0 +1,50 @@
+import unittest
+from unittest.mock import Mock
+
+from wave_app.browser_adapter import _screen_element_type, _screen_role
+
+
+class BrowserRoleMappingTests(unittest.TestCase):
+    def test_native_select_maps_to_input_role_and_combobox_type(self):
+        self.assertEqual(_screen_role("combobox", "select"), "input")
+        self.assertEqual(_screen_element_type("combobox", "select"), "combobox")
+
+    def test_page_document_maps_to_text_not_input(self):
+        self.assertEqual(_screen_role("document", "document"), "text")
+
+    def test_button_and_link_roles_map_to_interactive_controls(self):
+        self.assertEqual(_screen_role("button", "button"), "interactive_control")
+        self.assertEqual(_screen_role("link", "a"), "interactive_control")
+
+    def test_textbox_maps_to_input(self):
+        self.assertEqual(_screen_role("textbox", "input"), "input")
+
+
+class BrowserConnectionLifecycleTests(unittest.TestCase):
+    def test_connect_uses_existing_chrome_channel_and_disconnects_client(self):
+        from wave_app.browser_adapter import ChromeCdpAdapter
+
+        page = Mock()
+        page.is_closed.return_value = False
+        page.title.return_value = "PharmaRAG"
+        page.url = "https://pharmarag.vercel.app/"
+        page.evaluate.return_value = "visible"
+        context = Mock()
+        context.pages = [page]
+        browser = Mock()
+        browser.contexts = [context]
+        chromium = Mock()
+        chromium.connect_over_cdp.return_value = browser
+        playwright = Mock()
+        playwright.chromium = chromium
+        adapter = ChromeCdpAdapter(playwright_factory=lambda: playwright)
+        tabs = adapter.connect()
+        chromium.connect_over_cdp.assert_called_once_with("chrome", timeout=15000)
+        self.assertEqual(tabs[0]["url"], "https://pharmarag.vercel.app/")
+        adapter.disconnect()
+        playwright.stop.assert_called_once()
+        browser.close.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
