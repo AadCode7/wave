@@ -576,3 +576,6 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Updated task-plan schema and workflow state to distinguish explicit user authorization from PharmaRAG low-risk policy authorization, and to record execution separately.
 
 - Added the local `adapter.pharmarag` skill API for visible in-app navigation, exact strategy selection, query preparation, explicitly approved query submission and answer/source reading. Knowledge Base navigation is only available when the app exposes the visible link; the skill does not bypass role restrictions.
+
+- PharmaRAG query submission now verifies completion by waiting for the visible result region and a changed request trace ID; API errors do not get reported as successful submissions.
+- Escape is no longer intercepted globally, so it continues to close native Chrome dropdowns. Ctrl+Shift+X is the explicit workflow stop shortcut.
