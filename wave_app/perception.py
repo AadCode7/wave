@@ -541,6 +541,16 @@ class PerceptionWorker(QThread):
         self._browser_actions.put((step, screen_model))
         self._scan_requested.set()
 
+    def cancel_pending_browser_actions(self) -> int:
+        cancelled = 0
+        while True:
+            try:
+                self._browser_actions.get_nowait()
+                cancelled += 1
+            except Empty:
+                break
+        return cancelled
+
     def stop(self) -> None:
         self._running = False
         self._scan_requested.set()
