@@ -419,6 +419,51 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["action_count"], 1)
 
 
+    def test_high_level_pharmarag_skill_becomes_one_grounded_step(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model(include_continue=False)
+        model["app_context"] = {
+            "application": "PharmaRAG",
+            "page": "query",
+            "page_state": "ready",
+        }
+        model["elements"].append({
+            "id": "screen_query_nav",
+            "role": "interactive_control",
+            "element_type": "hyperlink",
+            "text": "Query",
+            "bounds": {"x": 20, "y": 40, "width": 100, "height": 30},
+            "confidence": 1.0,
+            "actionable": True,
+            "sources": ["dom"],
+            "state": {"same_origin_link": True},
+            "relationships": [],
+            "evidence": [{"id": "dom_query_nav", "source": "dom", "text": "Query"}],
+        })
+        action = {
+            "operation": "pharmarag_skill",
+            "skill": "go_to",
+            "arguments": {"section": "Query"},
+            "target": "Query",
+            "target_phrase": "Query",
+            "verb": "run PharmaRAG go_to",
+            "required_role": "interactive_control",
+            "target_kind": "interactive_control",
+            "text_value": "",
+            "option_label": "",
+            "key": "",
+            "direction": "",
+            "amount": 0,
+            "description": "Navigate to Query",
+            "expected_outcome": "Query page is visible",
+        }
+        state = manager.start("navigate to Query", model, actions=[action], plan_source="gemini_vision")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "pharmarag_skill")
+        self.assertEqual(step["skill"], "go_to")
+        self.assertEqual(step["target_element_id"], "screen_query_nav")
+        self.assertEqual(step["arguments"], {"section": "Query"})
+
     def test_trace_records_observation_decision_authorization_and_result(self):
         manager = ScreenTransitionManager()
         state = manager.start("click Continue", self.make_model())
