@@ -31,6 +31,25 @@ class GeminiRateLimitError(RuntimeError):
         self.response_body = response_body
 
 
+class GeminiServiceUnavailableError(RuntimeError):
+    """A transient Gemini 5xx outage that exhausted the bounded retry policy."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int,
+        retry_after_seconds: float,
+        attempts: int,
+        response_body: str = "",
+    ):
+        super().__init__(message)
+        self.status_code = int(status_code)
+        self.retry_after_seconds = max(0.0, float(retry_after_seconds))
+        self.attempts = int(attempts)
+        self.response_body = response_body
+
+
 def build_gemini_request(
     payload: dict[str, Any], api_key: str, model: str
 ) -> urllib.request.Request:
@@ -81,32 +100,59 @@ def open_gemini_url(
     timeout: int,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ):
-    """Retry 429 only when the server's suggested wait is short and bounded."""
+    """Retry 429 and transient 5xx responses only within a short bounded wait."""
     retries = max(0, int(max_retries))
     for attempt in range(retries + 1):
         try:
             return urllib.request.urlopen(request, timeout=timeout)
         except urllib.error.HTTPError as exc:
-            if exc.code != 429:
+            if exc.code == 429:
+                body = exc.read().decode("utf-8", errors="replace")[:1000]
+                delay = _retry_delay(exc.headers, body, attempt)
+                attempts = attempt + 1
+                if attempt >= retries or delay > MAX_AUTOMATIC_RETRY_WAIT_SECONDS:
+                    raise GeminiRateLimitError(
+                        (
+                            f"Gemini rate limit reached (HTTP 429) after {attempts} attempt(s). "
+                            f"Retry in approximately {delay:.1f} seconds. This may be a "
+                            "requests-per-minute, tokens-per-minute, or daily quota limit. "
+                            f"Provider detail: {body[:350]}"
+                        ),
+                        retry_after_seconds=delay,
+                        attempts=attempts,
+                        response_body=body,
+                    ) from exc
+                wait = max(0.25, delay)
+                logger.warning(
+                    "Gemini returned HTTP 429; retrying in %.2f seconds (attempt %d/%d)",
+                    wait,
+                    attempts,
+                    retries + 1,
+                )
+                time.sleep(wait)
+                continue
+
+            if exc.code not in {502, 503, 504}:
                 raise
             body = exc.read().decode("utf-8", errors="replace")[:1000]
             delay = _retry_delay(exc.headers, body, attempt)
             attempts = attempt + 1
             if attempt >= retries or delay > MAX_AUTOMATIC_RETRY_WAIT_SECONDS:
-                raise GeminiRateLimitError(
+                raise GeminiServiceUnavailableError(
                     (
-                        f"Gemini rate limit reached (HTTP 429) after {attempts} attempt(s). "
-                        f"Retry in approximately {delay:.1f} seconds. This may be a "
-                        "requests-per-minute, tokens-per-minute, or daily quota limit. "
+                        f"Gemini service unavailable (HTTP {exc.code}) after {attempts} attempt(s). "
+                        f"Retry in approximately {delay:.1f} seconds. "
                         f"Provider detail: {body[:350]}"
                     ),
+                    status_code=exc.code,
                     retry_after_seconds=delay,
                     attempts=attempts,
                     response_body=body,
                 ) from exc
             wait = max(0.25, delay)
             logger.warning(
-                "Gemini returned HTTP 429; retrying in %.2f seconds (attempt %d/%d)",
+                "Gemini returned HTTP %d; retrying in %.2f seconds (attempt %d/%d)",
+                exc.code,
                 wait,
                 attempts,
                 retries + 1,
