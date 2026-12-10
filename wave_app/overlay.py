@@ -799,7 +799,7 @@ class WaveOverlay(QWidget):
             if should_auto_approve_pharmarag_step(
                 step, current_model, enabled=self.config.auto_approve_pharmarag_low_risk
             ):
-                self._queue_approved_step(step, "PharmaRAG low-risk policy")
+                self._queue_approved_step(step, "PharmaRAG low-risk policy", authorization_source="policy")
                 return
 
         dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
@@ -841,7 +841,10 @@ class WaveOverlay(QWidget):
         if choice:
             self._resolve_approval(choice)
 
-    def _queue_approved_step(self, step: dict, reason: str) -> None:
+    def _queue_approved_step(
+        self, step: dict, reason: str, *, authorization_source: str
+    ) -> None:
+        self.workflow_manager.authorize_current_step(authorization_source)
         self._pending_approved_step = json.loads(json.dumps(step))
         self._pending_approved_after = datetime.now(timezone.utc)
         self.status = "Approval received; revalidating target"
@@ -866,7 +869,7 @@ class WaveOverlay(QWidget):
         steps = plan.get("steps") or []
         step = steps[0] if steps else None
         if choice == "approve" and step is not None:
-            self._queue_approved_step(step, "explicit user approval")
+            self._queue_approved_step(step, "explicit user approval", authorization_source="user")
         elif choice == "manual":
             try:
                 self.workflow_manager.confirm_step_completed()
