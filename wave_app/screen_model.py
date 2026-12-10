@@ -170,7 +170,10 @@ def build_screen_model(snapshot) -> dict[str, Any]:
 
         if item.source in {"ocr", "dom"} and norm_text:
             for candidate in uia_by_text.get(norm_text, []):
-                if candidate.get("role") != _role(item):
+                # OCR preserves the existing text-to-control consolidation
+                # behavior. DOM is stricter: only merge into a same-role UIA
+                # control so a label cannot become an input target.
+                if item.source == "dom" and candidate.get("role") != _role(item):
                     continue
                 if _contains(candidate["bounds"], center_x, center_y, padding=3):
                     duplicate = candidate
