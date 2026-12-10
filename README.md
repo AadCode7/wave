@@ -254,7 +254,7 @@ PharmaRAG low-risk auto-approval is enabled by default but tightly scoped to the
 WAVE includes an opt-in Playwright/CDP browser provider. It attaches to the Chrome instance you already use; it does not launch a second browser, create a user-data directory or copy your Supabase session into another profile.
 
 1. Update dependencies with `pip install -r requirements.txt`.
-2. In your normal Chrome, open `chrome://inspect/#remote-debugging`.
+2. In Chrome 144 or later, open `chrome://inspect/#remote-debugging` in your normal browser.
 3. Enable **Allow remote debugging for this browser instance** and approve Chrome's connection prompt when WAVE attaches.
 4. In WAVE's system-tray menu, choose **Connect existing Chrome (CDP)**.
 5. Press F9 while the PharmaRAG tab is foreground to capture its DOM and desktop observations together.
