@@ -101,7 +101,15 @@ class ScreenTransitionManager:
         completed_prefix = self.actions[:self.current_index + 1]
         if len(completed_prefix) != self.current_index + 1:
             raise RuntimeError("Workflow action index is inconsistent.")
-        self.actions = completed_prefix + list(actions)
+        remaining_capacity = MAX_WORKFLOW_STEPS - len(completed_prefix)
+        if remaining_capacity <= 0:
+            self.status = "blocked"
+            self.current_plan = None
+            self.blockers = [f"The hard workflow limit of {MAX_WORKFLOW_STEPS} steps has been reached."]
+            return
+        self.actions = completed_prefix + list(actions[:remaining_capacity])
+        if len(actions) > remaining_capacity:
+            self.plan_warning = f"Workflow stopped at the hard limit of {MAX_WORKFLOW_STEPS} steps."
         if goal_summary:
             self.goal_summary = goal_summary
         self.plan_source = plan_source
@@ -168,6 +176,9 @@ class ScreenTransitionManager:
                 plan_warning or "The supervisor could not propose a safe next action from this screen."
             ]
             return self.to_dict()
+        if len(completed_prefix) >= MAX_WORKFLOW_STEPS:
+            self.blockers = [f"The hard workflow limit of {MAX_WORKFLOW_STEPS} steps has been reached."]
+            return self.to_dict()
 
         # The supervisor contract is one next action, even if a provider returns more.
         self.actions = completed_prefix + [dict(actions[0])]
@@ -201,6 +212,12 @@ class ScreenTransitionManager:
             self.status = "blocked"
             self.blockers = ["The task interpreter did not produce any actionable steps."]
             return self.to_dict()
+        if len(self.actions) > MAX_WORKFLOW_STEPS:
+            self.actions = self.actions[:MAX_WORKFLOW_STEPS]
+            self.plan_warning = (
+                f"The proposed workflow exceeded the hard limit and was capped at "
+                f"{MAX_WORKFLOW_STEPS} steps."
+            )
         self.current_index = 0
         self._plan_current(screen_model)
         self._arm_missing_target_retry(screen_model)
