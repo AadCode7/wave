@@ -499,7 +499,7 @@ class WaveOverlay(QWidget):
             except (TypeError, ValueError):
                 delay = 10.0
             self._gemini_retry_not_before = time.monotonic() + delay
-            self.status = f"Gemini rate limited or unavailable; retrying in about {delay:.0f}s"
+            self.status = f"Gemini rate limited or unavailable; retry available in about {delay:.0f}s"
             logger.warning(
                 "Supervisor request deferred: mode=%s delay_seconds=%.1f warning=%s",
                 mode, delay, result.get("warning", ""),
