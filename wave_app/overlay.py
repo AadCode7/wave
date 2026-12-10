@@ -169,6 +169,8 @@ class WaveOverlay(QWidget):
         self.tray.setToolTip("Wave Screen Crawler")
         menu = QMenu()
         menu.addAction("Scan now", self.worker.request_scan)
+        menu.addAction("Connect existing Chrome (CDP)", self.worker.connect_browser)
+        menu.addAction("Disconnect Chrome (leave Chrome open)", self.worker.disconnect_browser)
         menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
         menu.addAction("Plan a task / execute approved steps", self.plan_task)
         menu.addAction("Ask about screen", self.ask_about_screen)
@@ -194,6 +196,8 @@ class WaveOverlay(QWidget):
         self.worker.snapshot_ready.connect(self._on_snapshot)
         self.worker.status_changed.connect(self._on_status)
         self.worker.scan_failed.connect(self._on_scan_failed)
+        self.worker.browser_status_changed.connect(self._on_browser_status)
+        self.worker.browser_action_ready.connect(self._on_browser_action_ready)
         self.hotkeys.pause_toggle.connect(self.toggle_pause)
         self.hotkeys.scan_now.connect(self.worker.request_scan)
         self.hotkeys.ask.connect(self.ask_about_screen)
@@ -251,6 +255,19 @@ class WaveOverlay(QWidget):
             self._pending_approved_after = None
             try:
                 model = build_screen_model(snapshot)
+                target = next((
+                    item for item in model.get("elements", [])
+                    if str(item.get("id")) == str(step.get("target_element_id") or "")
+                ), None)
+                has_dom_evidence = bool(target) and any(
+                    evidence.get("source") == "dom"
+                    for evidence in target.get("evidence", [])
+                )
+                if has_dom_evidence and self.worker.browser_connected:
+                    self.worker.request_browser_action(step, model)
+                    self.status = "Executing approved action through Chrome"
+                    self.update()
+                    return
                 result = execute_approved_step(step, model, approved=True)
                 self.workflow_manager.record_step_executed(result)
                 self._persist_workflow_state()
@@ -947,6 +964,37 @@ class WaveOverlay(QWidget):
             f"{execution_summary}\n\n"
             "Session details: diagnostics/latest_workflow.json",
         )
+        self.update()
+
+    def _on_browser_status(self, status: str) -> None:
+        self.status = status
+        logger.info("Browser provider: %s", status)
+        self.update()
+
+    def _on_browser_action_ready(self, payload: dict) -> None:
+        if payload.get("success"):
+            result = payload.get("result") or {}
+            try:
+                self.workflow_manager.record_step_executed(result)
+                self._persist_workflow_state()
+                self.status = "Browser action executed; verifying the updated page"
+                logger.info(
+                    "Browser action executed: operation=%s target=%s verified=%s",
+                    result.get("operation"), result.get("target_label"), result.get("verified"),
+                )
+            except Exception:
+                logger.exception("Could not record browser action result")
+                self.status = "Browser action ran but workflow recording failed"
+        else:
+            error = str(payload.get("error") or "Browser action failed.")
+            logger.error("Browser action failed: %s", error)
+            try:
+                self.workflow_manager.request_replan_scan(error)
+                self._persist_workflow_state()
+            except Exception:
+                logger.exception("Could not request browser action revalidation")
+            self.status = "Browser action failed; refreshing before replanning"
+        self.worker.request_scan()
         self.update()
 
     def _on_status(self, status: str) -> None:
