@@ -63,7 +63,7 @@ python run.py
 | Shortcut | Action |
 |---|---|
 | F8 | Pause / resume perception requests |
-| F9 | Request an immediate scan (queued safely even if a scan is already running) |\n| F6 | Approve the pending action without switching focus to WAVE |\n| F7 | Mark the pending action as completed manually |\n| Esc | Cancel the pending approval (only while an approval prompt is open) |
+| F9 | Request an immediate scan (queued safely even if a scan is already running) |\n| F6 | Approve the pending action without switching focus to WAVE |\n| F7 | Mark the pending action as completed manually |\n| Ctrl+Shift+X | Stop the current workflow and cancel pending approval |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
 | Ctrl + Shift + Space | Ask a question about the screen (Gemini required) |
 | Ctrl + I | Run an instruction as a multi-screen workflow (PharmaRAG low-risk allowlist plus approval for other actions) |
