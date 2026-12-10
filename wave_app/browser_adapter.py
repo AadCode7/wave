@@ -71,6 +71,7 @@ _DOM_SNAPSHOT_SCRIPT = r"""
       checked: ("checked" in el) ? Boolean(el.checked) : null,
       expanded: el.getAttribute("aria-expanded"),
       selected: el.getAttribute("aria-selected"),
+      selected_label: tag === "select" && el.selectedOptions.length ? (el.selectedOptions[0].label || el.selectedOptions[0].textContent || "").trim() : null,
       same_origin_link: tag === "a" && el.href ? (new URL(el.href, location.href)).origin === location.origin : null,
       required: Boolean(el.required),
       placeholder: placeholder || null,
@@ -365,6 +366,10 @@ class ChromeCdpAdapter:
         operation = str(step.get("operation") or "").casefold()
         before_url = fresh_url
         before_time = time.monotonic()
+        before_signature = [
+            (entry.get("name"), entry.get("role"), entry.get("state") or {})
+            for entry in (fresh_data.get("elements") or [])
+        ]
 
         if operation == "type_text":
             value = str(step.get("text_value") or "")
@@ -389,19 +394,33 @@ class ChromeCdpAdapter:
                 raise BrowserAdapterError("The native select value did not match the requested option.")
         elif operation in {"click", "select_control"}:
             locator.click(timeout=5000)
-            verified = True
+            verified = False
         elif operation == "double_click":
             locator.dblclick(timeout=5000)
-            verified = True
+            verified = False
         elif operation == "press_key":
             key = str(step.get("key") or "").strip()
             allowed = {"ENTER", "TAB", "ESC", "SPACE", "UP", "DOWN", "HOME", "END", "PAGEUP", "PAGEDOWN", "LEFT", "RIGHT"}
             if key.upper() not in allowed:
                 raise BrowserAdapterError("The requested browser key is outside the navigation-key allowlist.")
             locator.press(key.title() if len(key) > 1 else key, timeout=5000)
-            verified = True
+            verified = False
         else:
             raise BrowserAdapterError(f"Unsupported browser operation: {operation}")
+
+        if operation in {"click", "select_control", "double_click", "press_key"}:
+            try:
+                after_data = fresh_page.evaluate(_DOM_SNAPSHOT_SCRIPT)
+                after_signature = [
+                    (entry.get("name"), entry.get("role"), entry.get("state") or {})
+                    for entry in (after_data.get("elements") or [])
+                ]
+                verified = (
+                    str(after_data.get("url") or "") != before_url
+                    or after_signature != before_signature
+                )
+            except Exception:
+                verified = False
 
         return {
             "executed": True,
@@ -409,7 +428,8 @@ class ChromeCdpAdapter:
             "target_label": target_label,
             "provider": "browser",
             "verified": verified,
-            "postcondition": "input_value" if operation == "type_text" else "selected_option" if operation == "select_option" else "action_dispatched",
+            "postcondition": "input_value" if operation == "type_text" else "selected_option" if operation == "select_option" else "url_or_visible_dom_changed",
+            "postcondition_verified": verified,
             "url_before": before_url,
             "url_after": str(fresh_page.url),
             "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
@@ -438,7 +458,7 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("Supported PharmaRAG sections are Query and Knowledge Base.")
         page = self._page()
         link = page.get_by_role("link", name=allowed[wanted], exact=True)
-        if link.count() == 0 or not link.is_visible() or not link.is_enabled():
+        if link.count() != 1 or not link.is_visible() or not link.is_enabled():
             raise BrowserAdapterError(
                 "The requested navigation link is not visible. Knowledge Base may be restricted "
                 "to manager accounts; WAVE will not bypass that restriction."
@@ -465,7 +485,7 @@ class PharmaRAGBrowserSkills:
         results = {}
         for selector, option_label in selections:
             control = page.locator(selector)
-            if control.count() == 0 or not control.is_visible() or not control.is_enabled():
+            if control.count() != 1 or not control.is_visible() or not control.is_enabled():
                 raise BrowserAdapterError(f"The visible strategy control {selector} is unavailable.")
             labels = control.locator("option").all_text_contents()
             labels = [" ".join(str(label).split()) for label in labels]
@@ -487,7 +507,7 @@ class PharmaRAGBrowserSkills:
             raise BrowserAdapterError("The query must be non-empty, single-line and at most 2,000 characters.")
         page = self._page()
         field = page.locator("#query-input")
-        if field.count() == 0 or not field.is_visible() or not field.is_enabled():
+        if field.count() != 1 or not field.is_visible() or not field.is_enabled():
             raise BrowserAdapterError("The visible PharmaRAG question field is unavailable.")
         field.fill(question, timeout=5000)
         if field.input_value(timeout=2000) != question:
@@ -501,9 +521,9 @@ class PharmaRAGBrowserSkills:
         page = self._page()
         field = page.locator("#query-input")
         button = page.locator("#query-submit")
-        if field.count() == 0 or not field.is_visible() or not field.input_value().strip():
+        if field.count() != 1 or not field.is_visible() or not field.input_value().strip():
             raise BrowserAdapterError("There is no prepared question to submit.")
-        if button.count() == 0 or not button.is_visible() or not button.is_enabled():
+        if button.count() != 1 or not button.is_visible() or not button.is_enabled():
             raise BrowserAdapterError("The visible PharmaRAG submit button is unavailable.")
         answer = page.locator("#answer-text")
         previous_answer = answer.inner_text() if answer.count() and answer.is_visible() else ""
