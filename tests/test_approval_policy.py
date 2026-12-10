@@ -104,16 +104,39 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
             "target_label": "Query",
         }, model))
 
-    def test_ask_skill_is_never_auto_approved(self):
+    def test_ask_skill_auto_approves_only_with_visible_question_and_submit_controls(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": [dict(item) for item in self.model["elements"]]}
+        model["elements"].extend([
+            {
+                "id": "screen_question",
+                "role": "input",
+                "element_type": "edit",
+                "text": "Question",
+                "actionable": True,
+                "sources": ["dom"],
+                "evidence": [{"source": "dom", "id": "dom_question"}],
+            },
+            {
+                "id": "screen_ask",
+                "role": "interactive_control",
+                "element_type": "button",
+                "text": "Ask",
+                "actionable": True,
+                "sources": ["dom"],
+                "evidence": [{"source": "dom", "id": "dom_ask"}],
+            },
+        ])
         step = {
             "operation": "pharmarag_skill",
             "skill": "ask",
-            "target_element_id": "screen_0001",
+            "target_element_id": "screen_question",
             "target_label": "Question",
             "arguments": {"question": "Explain metformin."},
         }
-        self.assertFalse(should_auto_approve_pharmarag_step(step, self.model))
+        self.assertTrue(should_auto_approve_pharmarag_step(step, model))
+        model["elements"].pop()
+        self.assertFalse(should_auto_approve_pharmarag_step(step, model))
 
     def test_set_strategies_skill_requires_both_visible_implemented_options(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
