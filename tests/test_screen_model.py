@@ -144,5 +144,28 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(button["normalized_bounds"]["x"], 0.3)
 
 
+class BrowserDocumentRoleTests(unittest.TestCase):
+    def test_chrome_page_document_is_text_not_an_input(self):
+        from wave_app.screen_graph import ScreenElement, ScreenSnapshot
+        from wave_app.screen_model import build_screen_model
+
+        snapshot = ScreenSnapshot.create(1400, 900)
+        snapshot.active_window = "PharmaRAG - Google Chrome"
+        snapshot.add_element(ScreenElement(
+            element_id="uia_document",
+            element_type="document",
+            text="PharmaRAG query page",
+            bounds=(0, 100, 1200, 700),
+            confidence=1.0,
+            source="uia",
+            clickable=False,
+        ))
+        model = build_screen_model(snapshot)
+        document = next(item for item in model["elements"] if item["element_type"] == "document")
+        self.assertEqual(document["role"], "text")
+        self.assertFalse(document["actionable"])
+        self.assertEqual(model["summary"]["input_count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
