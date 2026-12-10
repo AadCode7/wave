@@ -398,7 +398,7 @@ class PerceptionEngine:
                     continue
 
                 for control in descendants:
-                    if added >= self.config.max_uia_items:
+                    if added >= getattr(self.config, "max_uia_items", 1500):
                         break
                     try:
                         text = (control.window_text() or "").strip()
