@@ -751,6 +751,12 @@ class WaveOverlay(QWidget):
                 "Existing field contents will not be cleared. Text entry is single-line and limited to 2,000 characters."
             )
             approval_label = "Approve typing"
+        elif operation == "select_option":
+            execution_note = (
+                f"WAVE will set the verified native select '{step['target_label']}' "
+                f"to the visible option '{step.get('option_label', '')}'."
+            )
+            approval_label = "Approve option selection"
         elif operation == "press_key":
             execution_note = f"WAVE will send the keyboard shortcut: {step.get('key', '')}"
             approval_label = "Approve key press"
