@@ -19,6 +19,15 @@ class BrowserRoleMappingTests(unittest.TestCase):
     def test_textbox_maps_to_input(self):
         self.assertEqual(_screen_role("textbox", "input"), "input")
 
+    def test_browser_key_names_match_playwright_select_navigation(self):
+        from wave_app.browser_adapter import _playwright_key
+        self.assertEqual(_playwright_key("UP"), "ArrowUp")
+        self.assertEqual(_playwright_key("DOWN"), "ArrowDown")
+        self.assertEqual(_playwright_key("HOME"), "Home")
+        self.assertEqual(_playwright_key("END"), "End")
+        self.assertEqual(_playwright_key("CTRL+SHIFT+N"), "Control+Shift+N")
+        self.assertEqual(_playwright_key("ALT+LEFT"), "Alt+ArrowLeft")
+
     def test_safe_url_removes_credentials_query_and_fragment(self):
         from wave_app.browser_adapter import _safe_url
         self.assertEqual(
