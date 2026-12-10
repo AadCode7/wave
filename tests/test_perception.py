@@ -175,6 +175,46 @@ class EmptyEditableSurfaceTests(unittest.TestCase):
         self.assertEqual(snapshot.application_windows[0]["title"], "Untitled - Notepad")
 
 
+class ChromeDocumentRoleTests(unittest.TestCase):
+    def _capture_document(self, title, process_name):
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        control = Mock()
+        control.window_text.return_value = ""
+        control.rectangle.return_value = SimpleNamespace(left=100, top=100, right=900, bottom=700)
+        control.element_info.control_type = "Document"
+        control.element_info.name = "Document"
+        control.is_keyboard_focusable.return_value = True
+        foreground = Mock()
+        foreground.window_text.return_value = title
+        foreground.descendants.return_value = [control]
+        desktop = Mock()
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True, max_uia_items=1500))
+        snapshot = ScreenSnapshot.create(1200, 800)
+        snapshot.active_window = title
+        windows = [{
+            "title": title, "foreground": True, "process_name": process_name,
+            "client_bounds": {"x": 0, "y": 0, "width": 1200, "height": 800},
+        }]
+        with (
+            patch("wave_app.perception.platform.system", return_value="Windows"),
+            patch("wave_app.perception._get_active_window", return_value=foreground),
+            patch("wave_app.perception._enumerate_application_windows", return_value=windows),
+            patch.dict("sys.modules", {"pywinauto": SimpleNamespace(Desktop=Mock(return_value=desktop))}),
+        ):
+            engine._windows_ui(snapshot)
+        return snapshot
+
+    def test_chrome_page_document_is_not_an_input(self):
+        snapshot = self._capture_document("PharmaRAG - Google Chrome", "chrome.exe")
+        self.assertEqual(snapshot.elements[0].element_type, "document")
+
+    def test_notepad_document_canvas_remains_editable(self):
+        snapshot = self._capture_document("Untitled - Notepad", "notepad.exe")
+        self.assertEqual(snapshot.elements[0].element_type, "edit")
+
+
 class MultiPassOCRTests(unittest.TestCase):
     def test_enhanced_ocr_pass_is_scaled_back_and_duplicate_lines_are_merged(self):
         import numpy as np
