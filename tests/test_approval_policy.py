@@ -50,6 +50,21 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
             "target_label": "Retrieval strategy",
         }, self.model))
 
+    def test_native_strategy_option_is_auto_approved_only_when_visible(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": [dict(item) for item in self.model["elements"]]}
+        model["elements"][1]["sources"] = ["dom"]
+        model["elements"][1]["state"] = {"option_labels": ["Dense", "Hybrid"]}
+        step = {
+            "operation": "select_option",
+            "target_element_id": "screen_0002",
+            "target_label": "Retrieval strategy",
+            "option_label": "Hybrid",
+        }
+        self.assertTrue(should_auto_approve_pharmarag_step(step, model))
+        step["option_label"] = "GraphRAG++"
+        self.assertFalse(should_auto_approve_pharmarag_step(step, model))
+
     def test_query_submission_is_never_auto_approved(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
         self.assertFalse(should_auto_approve_pharmarag_step({
