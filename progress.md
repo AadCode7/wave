@@ -582,6 +582,6 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 - Added local gates in the supervisor normalizer and both desktop/browser executors: logged-out, access-denied and loading pages block actions; unpopulated strategy selects block option selection.
 
-- Integrated high-level `pharmarag_skill` actions into the supervisor, workflow planner, approval policy and browser executor: `go_to`, `set_strategies` and `ask`. They are accepted only when visible DOM targets and exact implemented options are grounded in the current Screen Model. The ask skill is policy-authorized only when both visible question and submit controls are grounded, and verifies the request trace ID/result before reporting completion.
+- Integrated high-level `pharmarag_skill` actions into the supervisor, workflow planner, approval policy and browser executor: `go_to`, `set_strategies` and `ask`. They are accepted only when visible DOM targets and exact implemented options are grounded in the current Screen Model. The ask skill requires explicit user approval before submission, and verifies the visible result and request trace ID before reporting completion.
 
 - Added bounded retries for Gemini 502/503/504 responses. Persistent service outages now defer the workflow without invoking local fallback actions; retry-after delays beyond the short safety window are surfaced immediately.
