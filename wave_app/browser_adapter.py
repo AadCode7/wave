@@ -498,7 +498,11 @@ class ChromeCdpAdapter:
                 raise BrowserAdapterError("Native option selection requires a visible HTML select control.")
             option_label = str(step.get("option_label") or step.get("value") or "").strip()
             option_state = item.get("state") or {}
-            options = option_state.get("implemented_option_labels") or option_state.get("option_labels") or []
+            options = (
+                option_state.get("implemented_option_labels")
+                if "implemented_option_labels" in option_state
+                else option_state.get("option_labels")
+            ) or []
             if not option_label or option_label not in options:
                 raise BrowserAdapterError("The requested option is not present in the current visible select options.")
             locator.select_option(label=option_label, timeout=5000)
