@@ -841,7 +841,7 @@ class WaveOverlay(QWidget):
             approval_label, QMessageBox.ButtonRole.AcceptRole
         )
         manual_button = dialog.addButton(
-            "I'll perform it manually (F7)", QMessageBox.ButtonRole.ActionRole
+            "I'll perform it manually (Ctrl+Alt+F7)", QMessageBox.ButtonRole.ActionRole
         )
         cancel_button = dialog.addButton(
             "Cancel workflow (Ctrl+Shift+X)", QMessageBox.ButtonRole.RejectRole
@@ -856,9 +856,9 @@ class WaveOverlay(QWidget):
         }
         dialog.buttonClicked.connect(self._on_approval_button_clicked)
         dialog.setText(
-            message + "\\n\\nHotkeys: Ctrl+Alt+F6 approve | Ctrl+Alt+F7 mark manually completed | Ctrl+Shift+X stop"
+            message + "\n\nHotkeys: Ctrl+Alt+F6 approve | Ctrl+Alt+F7 mark manually completed | Ctrl+Shift+X stop"
         )
-        self.status = "Waiting for approval (F6) without switching away from the application"
+        self.status = "Waiting for approval (Ctrl+Alt+F6) without switching away from the application"
         dialog.open()
         self.update()
 
