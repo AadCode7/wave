@@ -16,6 +16,7 @@ from wave_app.task_planner import _parse_actions, build_task_plan
 SCHEMA_NAME = "wave.workflow_session"
 SCHEMA_VERSION = "1.2"
 MAX_AUTOMATIC_TARGET_RETRIES = 2
+MAX_WORKFLOW_STEPS = 30
 
 
 def _timestamp(value: Any) -> datetime | None:
