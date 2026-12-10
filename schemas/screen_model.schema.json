@@ -394,6 +394,10 @@
           "actionable": {
             "type": "boolean"
           },
+          "state": {
+            "type": "object",
+            "additionalProperties": true
+          },
           "sources": {
             "type": "array",
             "items": {
