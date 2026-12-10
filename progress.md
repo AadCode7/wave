@@ -574,3 +574,5 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Added a bounded 200-event workflow trace for sanitized observations, decisions, user/policy authorization, execution results, revalidation and stop events.
 - Persisted the trace in `diagnostics/latest_workflow.json` without copying typed field values.
 - Updated task-plan schema and workflow state to distinguish explicit user authorization from PharmaRAG low-risk policy authorization, and to record execution separately.
+
+- Added the local `adapter.pharmarag` skill API for visible in-app navigation, exact strategy selection, query preparation, explicitly approved query submission and answer/source reading. Knowledge Base navigation is only available when the app exposes the visible link; the skill does not bypass role restrictions.
