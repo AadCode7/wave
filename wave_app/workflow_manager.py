@@ -214,7 +214,7 @@ class ScreenTransitionManager:
         # The supervisor contract is one next action, even if a provider returns more.
         self.actions = completed_prefix + [dict(actions[0])]
         self.current_index = len(completed_prefix)
-        self._record_trace("task_started", plan_source=plan_source, action_count=len(self.actions))
+        self._record_trace("replan_started", plan_source=plan_source, action_count=len(self.actions))
         self._record_observation(screen_model)
         self._plan_current(screen_model)
         self._arm_missing_target_retry(screen_model)
@@ -252,6 +252,8 @@ class ScreenTransitionManager:
                 f"{MAX_WORKFLOW_STEPS} steps."
             )
         self.current_index = 0
+        self._record_trace("task_started", plan_source=plan_source, action_count=len(self.actions))
+        self._record_observation(screen_model)
         self._plan_current(screen_model)
         self._arm_missing_target_retry(screen_model)
         return self.to_dict()
@@ -539,6 +541,7 @@ class ScreenTransitionManager:
         self.expected_capture_at = datetime.now(timezone.utc).isoformat()
         self._step_confirmed = False
         self.status = "awaiting_fresh_scan"
+        self._record_trace("retry_requested")
         return self.to_dict()
 
     def on_fresh_screen(self, screen_model: dict[str, Any]) -> dict[str, Any]:
