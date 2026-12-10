@@ -163,6 +163,11 @@ class ChromeCdpAdapter:
     def connected(self) -> bool:
         return self._browser is not None
 
+    @property
+    def pharmarag(self) -> "PharmaRAGBrowserSkills":
+        """Return the local PharmaRAG skill set bound to this browser session."""
+        return PharmaRAGBrowserSkills(self)
+
     def connect(self) -> dict[str, Any]:
         """Connect to the already-running Chrome channel; never launch a browser."""
         if self.connected:
