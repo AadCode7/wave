@@ -539,3 +539,25 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 ### Verification
 - GitHub Actions validation pending. No live Windows or Chrome session has been exercised by the repository update.
+
+
+## 2026-12-10 - Existing Chrome CDP provider and native select actions
+
+### Implemented
+- Added an opt-in Playwright CDP adapter that attaches to the user's running Chrome channel. It never launches Chrome or creates a second profile.
+- Added a tray connect/disconnect action. CDP connection, DOM observation and browser actions run on the perception worker thread.
+- Added DOM-backed Screen Model observations with semantic roles, accessible names, visibility/disabled/checked/expanded/selected state, native select option labels and bounding boxes. Internal XPath locators remain local and are not exposed to Gemini.
+- Added a browser execution path for DOM-grounded click, double-click, fill, native select-option and allowlisted key actions. It rechecks the foreground application, active visible tab, observed URL and unique visible label/role before acting.
+- Added explicit postcondition checks for text fill and native select selection. Click dispatch is distinguished from page-level outcome verification, which is reassessed from the next Screen Model.
+- Added `python -m wave_app.browser_probe` to verify attachment and list only tab titles and redacted URLs.
+- Added native `select_option` to the supervisor contract. The option must exactly match the current DOM option inventory; UIA-only selects remain on the keyboard-navigation fallback.
+- Redacted query strings and fragments from browser URL evidence and logs.
+- Added tests for CDP connection lifecycle, DOM role mapping, select-option grounding and rejection of unobserved options/UIA-only selects.
+
+### Setup
+- Install updated dependencies with `pip install -r requirements.txt`.
+- In Chrome 144+, open `chrome://inspect/#remote-debugging`, enable **Allow remote debugging for this browser instance**, then use WAVE's **Connect existing Chrome (CDP)** tray action.
+- The standalone probe is `python -m wave_app.browser_probe`.
+
+### Verification
+- GitHub Actions validation pending. No live Chrome session or authenticated PharmaRAG task has been executed by the repository update.
