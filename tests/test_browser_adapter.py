@@ -19,6 +19,13 @@ class BrowserRoleMappingTests(unittest.TestCase):
     def test_textbox_maps_to_input(self):
         self.assertEqual(_screen_role("textbox", "input"), "input")
 
+    def test_safe_url_removes_credentials_query_and_fragment(self):
+        from wave_app.browser_adapter import _safe_url
+        self.assertEqual(
+            _safe_url("https://user:pass@example.com/path?token=secret#fragment"),
+            "https://example.com/path",
+        )
+
 
 class BrowserConnectionLifecycleTests(unittest.TestCase):
     def test_connect_uses_existing_chrome_channel_and_disconnects_client(self):
