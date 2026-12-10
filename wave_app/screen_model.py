@@ -177,6 +177,9 @@ def build_screen_model(snapshot) -> dict[str, Any]:
         if duplicate is not None:
             duplicate["evidence"].append(_element_evidence(item))
             duplicate["sources"] = sorted(set(duplicate["sources"] + [item.source]))
+            duplicate.setdefault("state", {}).update(
+                dict(getattr(item, "state", {}) or {})
+            )
             duplicate["confidence"] = max(
                 duplicate["confidence"], _element_evidence(item)["confidence"]
             )
