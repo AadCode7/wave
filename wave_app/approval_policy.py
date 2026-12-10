@@ -13,6 +13,12 @@ _ALLOWED_PHARMARAG_QUESTION_LABELS = {
 }
 
 
+def _implemented_options(state: dict[str, Any]) -> list[str]:
+    if "implemented_option_labels" in state:
+        return list(state.get("implemented_option_labels") or [])
+    return list(state.get("option_labels") or [])
+
+
 def should_auto_approve_pharmarag_step(
     step: dict[str, Any],
     screen_model: dict[str, Any],
@@ -70,7 +76,7 @@ def should_auto_approve_pharmarag_step(
             if page != "query" or label != "retrieval strategy" or role != "input" or element_type != "combobox":
                 return False
             retrieval_state = target.get("state") or {}
-            retrieval_options = retrieval_state.get("implemented_option_labels") or retrieval_state.get("option_labels") or []
+            retrieval_options = _implemented_options(retrieval_state)
             rerank_controls = [
                 item for item in elements
                 if " ".join(str(item.get("text") or "").casefold().split()) == "reranking strategy"
@@ -82,7 +88,7 @@ def should_auto_approve_pharmarag_step(
             if len(rerank_controls) != 1:
                 return False
             rerank_state = rerank_controls[0].get("state") or {}
-            rerank_options = rerank_state.get("implemented_option_labels") or rerank_state.get("option_labels") or []
+            rerank_options = _implemented_options(rerank_state)
             return (
                 str(arguments.get("retrieval") or "") in retrieval_options
                 and str(arguments.get("reranking") or "") in rerank_options
@@ -100,7 +106,7 @@ def should_auto_approve_pharmarag_step(
     if operation == "select_option":
         option_label = str(step.get("option_label") or "").strip()
         option_state = target.get("state") or {}
-        options = option_state.get("implemented_option_labels") or option_state.get("option_labels") or []
+        options = _implemented_options(option_state)
         return (
             page == "query"
             and label in _ALLOWED_PHARMARAG_STRATEGIES
