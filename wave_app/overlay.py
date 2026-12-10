@@ -240,9 +240,8 @@ class WaveOverlay(QWidget):
         )
         self.update()
 
-        # Approval dialogs temporarily become the foreground window. Defer
-        # the actual click until the dialog is closed and a new application
-        # capture has started, so foreground validation checks the target app.
+        # Approval handoff always requests a new capture. The non-focus-stealing
+        # prompt should leave Chrome foreground, but local validation remains mandatory.
         if self._pending_approved_step is not None:
             threshold = self._pending_approved_after
             if threshold is None or not _capture_is_newer_than(snapshot, threshold):
@@ -784,7 +783,7 @@ class WaveOverlay(QWidget):
             f"Expected outcome: {step.get('expected_outcome') or 'Review the resulting screen'}\n\n"
             f"{execution_note}\n\n"
             "WAVE will wait for a fresh screen before planning the next action. "
-            "Every action requires its own approval."
+            "Actions outside the narrow PharmaRAG low-risk allowlist require explicit approval."
         )
         if step["operation"] == "click_text":
             message += (
