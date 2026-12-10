@@ -416,6 +416,115 @@ class ChromeCdpAdapter:
             "batch_execution": False,
         }
 
+class PharmaRAGBrowserSkills:
+    """Small, DOM-backed PharmaRAG workflows using the app's existing visible controls."""
+
+    def __init__(self, adapter: ChromeCdpAdapter) -> None:
+        self.adapter = adapter
+
+    def _page(self):
+        page = self.adapter._active_page()
+        if "pharmarag.vercel.app" not in page.url.casefold():
+            raise BrowserAdapterError("The active page is not PharmaRAG.")
+        return page
+
+    def go_to(self, section: str) -> dict[str, Any]:
+        """Navigate only through a currently visible in-app link; never bypass RBAC."""
+        wanted = " ".join(str(section or "").split()).casefold()
+        allowed = {"query": "Query", "knowledge base": "Knowledge Base"}
+        if wanted not in allowed:
+            raise BrowserAdapterError("Supported PharmaRAG sections are Query and Knowledge Base.")
+        page = self._page()
+        link = page.get_by_role("link", name=allowed[wanted], exact=True)
+        if link.count() == 0 or not link.is_visible() or not link.is_enabled():
+            raise BrowserAdapterError(
+                "The requested navigation link is not visible. Knowledge Base may be restricted "
+                "to manager accounts; WAVE will not bypass that restriction."
+            )
+        before = page.url
+        link.click(timeout=5000)
+        try:
+            page.wait_for_function(
+                "(before) => location.href !== before",
+                arg=before,
+                timeout=8000,
+            )
+        except Exception as exc:
+            raise BrowserAdapterError("The PharmaRAG navigation did not produce a URL change.") from exc
+        return {"section": allowed[wanted], "url": _safe_url(page.url), "verified": page.url != before}
+
+    def set_strategies(self, retrieval: str, reranking: str) -> dict[str, Any]:
+        """Set exact visible native-select options and verify both selected labels."""
+        page = self._page()
+        selections = (
+            ("#retrieval-strategy", str(retrieval or "").strip()),
+            ("#reranking-strategy", str(reranking or "").strip()),
+        )
+        results = {}
+        for selector, option_label in selections:
+            control = page.locator(selector)
+            if control.count() == 0 or not control.is_visible() or not control.is_enabled():
+                raise BrowserAdapterError(f"The visible strategy control {selector} is unavailable.")
+            labels = control.locator("option").all_text_contents()
+            labels = [" ".join(str(label).split()) for label in labels]
+            if option_label not in labels:
+                raise BrowserAdapterError(
+                    f"Strategy '{option_label}' is not an option currently shown by {selector}."
+                )
+            control.select_option(label=option_label, timeout=5000)
+            selected = control.locator("option:checked").text_content(timeout=2000)
+            if " ".join(str(selected or "").split()) != option_label:
+                raise BrowserAdapterError(f"Could not verify strategy selection '{option_label}'.")
+            results[selector] = option_label
+        return {"selected": results, "verified": True}
+
+    def prepare_question(self, question: str) -> dict[str, Any]:
+        """Fill the visible query field without submitting the request."""
+        question = str(question or "").strip()
+        if not question or len(question) > 2000 or any(ord(ch) < 32 for ch in question):
+            raise BrowserAdapterError("The query must be non-empty, single-line and at most 2,000 characters.")
+        page = self._page()
+        field = page.locator("#query-input")
+        if field.count() == 0 or not field.is_visible() or not field.is_enabled():
+            raise BrowserAdapterError("The visible PharmaRAG question field is unavailable.")
+        field.fill(question, timeout=5000)
+        if field.input_value(timeout=2000) != question:
+            raise BrowserAdapterError("The question field did not retain the requested text.")
+        return {"prepared": True, "character_count": len(question), "submitted": False}
+
+    def submit_question(self, *, approved: bool = False) -> dict[str, Any]:
+        """Submit only after explicit approval and wait for a changed visible answer."""
+        if not approved:
+            raise BrowserAdapterError("Submitting a PharmaRAG query requires explicit approval.")
+        page = self._page()
+        field = page.locator("#query-input")
+        button = page.locator("#query-submit")
+        if field.count() == 0 or not field.is_visible() or not field.input_value().strip():
+            raise BrowserAdapterError("There is no prepared question to submit.")
+        if button.count() == 0 or not button.is_visible() or not button.is_enabled():
+            raise BrowserAdapterError("The visible PharmaRAG submit button is unavailable.")
+        answer = page.locator("#answer-text")
+        previous_answer = answer.inner_text() if answer.count() and answer.is_visible() else ""
+        button.click(timeout=5000)
+        try:
+            page.wait_for_function(
+                """(previous) => {
+                    const result = document.querySelector("#query-result");
+                    const answer = document.querySelector("#answer-text");
+                    return !!answer && !!answer.innerText.trim() &&
+                      answer.innerText.trim() !== previous &&
+                      (!result || (!result.hidden && getComputedStyle(result).display !== "none"));
+                }""",
+                arg=previous_answer,
+                timeout=30000,
+            )
+        except Exception as exc:
+            raise BrowserAdapterError(
+                "The query was submitted, but WAVE could not verify a changed visible answer."
+            ) from exc
+        return self.adapter.read_pharmarag_answer()
+
+
     def read_pharmarag_answer(self) -> dict[str, Any]:
         """Read only the visible answer and source region from the PharmaRAG page."""
         page = self._active_page()
