@@ -293,12 +293,9 @@ class ScreenTransitionManager:
             return f"select {target}".strip()
         if operation == "pharmarag_skill":
             skill = action.get("skill")
-            if skill == "go_to":
-                return f"click {target}".strip()
-            if skill == "set_strategies":
-                return f"select {target}".strip()
             if skill == "ask":
-                return f"type into {target}".strip()
+                return f"focus input {target}".strip()
+            return f"click {target}".strip()
         if operation == "focus_input":
             return f"type into {target}".strip()
         if operation == "click":
@@ -402,6 +399,9 @@ class ScreenTransitionManager:
                 step["operation"] = "pharmarag_skill"
                 step["skill"] = action.get("skill", "")
                 step["arguments"] = dict(action.get("arguments") or {})
+                step["action_verb"] = action.get("verb") or f"run PharmaRAG {action.get('skill', 'skill')}"
+                step["description"] = action.get("description") or step.get("description", "")
+                step["expected_outcome"] = action.get("expected_outcome") or step.get("expected_outcome", "")
             elif operation == "activate_window":
                 step["operation"] = "activate_window"
             self.current_plan["instruction"] = self.instruction
