@@ -1,0 +1,414 @@
+"""Opt-in Playwright/CDP provider for an already-running Chrome session.
+
+The adapter never launches Chrome, creates a browser profile, or exposes DOM
+selectors to the supervisor. It must be connected explicitly by the user after
+enabling Chrome's per-instance remote-debugging permission.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+from wave_app.screen_graph import ScreenElement, ScreenSnapshot
+
+logger = logging.getLogger(__name__)
+
+_DOM_SNAPSHOT_SCRIPT = r"""
+() => {
+  const visible = (el, rect) => {
+    const style = getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" &&
+      Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0 &&
+      rect.bottom > 0 && rect.right > 0 &&
+      rect.top < window.innerHeight && rect.left < window.innerWidth;
+  };
+  const xpathFor = (el) => {
+    const parts = [];
+    while (el && el.nodeType === Node.ELEMENT_NODE) {
+      const tag = el.tagName.toLowerCase();
+      let index = 1;
+      for (let sibling = el.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+        if (sibling.tagName === el.tagName) index++;
+      }
+      parts.unshift(tag + "[" + index + "]");
+      el = el.parentElement;
+    }
+    return "/" + parts.join("/");
+  };
+  const candidates = Array.from(document.querySelectorAll(
+    'input:not([type="password"]):not([type="file"]),textarea,select,button,a,[role],[contenteditable="true"],h1,h2,h3,label,p,li,th,td,summary'
+  ));
+  const elements = [];
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect();
+    if (!visible(el, rect)) continue;
+    const tag = el.tagName.toLowerCase();
+    const aria = (el.getAttribute("aria-label") || "").trim();
+    const labels = el.labels ? Array.from(el.labels).map(x => (x.innerText || x.textContent || "").trim()).filter(Boolean).join(" ") : "";
+    const placeholder = (el.getAttribute("placeholder") || "").trim();
+    const title = (el.getAttribute("title") || "").trim();
+    const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+    const name = aria || labels || placeholder || title || text;
+    const explicitRole = (el.getAttribute("role") || "").toLowerCase();
+    let role = explicitRole;
+    if (!role) {
+      if (tag === "button") role = "button";
+      else if (tag === "a") role = "link";
+      else if (tag === "input" && ["checkbox", "radio"].includes((el.type || "").toLowerCase())) role = el.type.toLowerCase();
+      else if (["input", "textarea", "select"].includes(tag)) role = tag === "select" ? "combobox" : "textbox";
+      else if (tag === "summary") role = "button";
+      else role = "text";
+    }
+    const actionable = ["button", "link", "checkbox", "radio", "combobox", "listbox", "option", "menuitem", "tab", "textbox", "searchbox", "switch"].includes(role) ||
+      el.isContentEditable;
+    if (!name && !actionable) continue;
+    const state = {
+      visible: true,
+      disabled: Boolean(el.disabled || el.getAttribute("aria-disabled") === "true"),
+      checked: ("checked" in el) ? Boolean(el.checked) : null,
+      expanded: el.getAttribute("aria-expanded"),
+      selected: el.getAttribute("aria-selected"),
+      required: Boolean(el.required),
+      placeholder: placeholder || null,
+      input_type: tag === "input" ? (el.type || "text").toLowerCase() : null,
+      option_labels: tag === "select" ? Array.from(el.options).filter(o => !o.disabled).map(o => (o.label || o.textContent || "").trim()).filter(Boolean).slice(0, 60) : []
+    };
+    elements.push({
+      xpath: xpathFor(el),
+      tag,
+      role,
+      name: name.slice(0, 300),
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      actionable,
+      clickable: ["button", "link", "checkbox", "radio", "option", "menuitem", "tab"].includes(role),
+      state
+    });
+  }
+  return {
+    title: document.title,
+    url: location.href,
+    visibility: document.visibilityState,
+    viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1,
+      outerWidth: window.outerWidth, outerHeight: window.outerHeight },
+    elements
+  };
+}
+"""
+
+
+class BrowserAdapterError(RuntimeError):
+    """Raised when browser attachment, perception or execution is unsafe."""
+
+
+def _screen_role(role: str, tag: str) -> str:
+    role = str(role or "").casefold()
+    tag = str(tag or "").casefold()
+    if role in {"textbox", "searchbox", "combobox"}:
+        return "input"
+    if role in {"button", "link", "checkbox", "radio", "option", "menuitem", "tab", "switch"}:
+        return "interactive_control"
+    if tag in {"input", "textarea", "select"}:
+        return "input"
+    return "text"
+
+
+def _screen_element_type(role: str, tag: str) -> str:
+    tag = str(tag or "").casefold()
+    if tag in {"input", "textarea"}:
+        return "edit"
+    if tag == "select" or str(role).casefold() == "combobox":
+        return "combobox"
+    if tag == "a":
+        return "hyperlink"
+    if tag in {"button", "summary"}:
+        return "button"
+    return tag or "text"
+
+
+class ChromeCdpAdapter:
+    """Attach to the user's running Chrome and expose semantic DOM observations."""
+
+    def __init__(self, *, playwright_factory=None, timeout_ms: int = 15000) -> None:
+        self._playwright_factory = playwright_factory
+        self.timeout_ms = max(1000, int(timeout_ms))
+        self._playwright = None
+        self._browser = None
+        self._page = None
+        self._locators: dict[str, Any] = {}
+        self._last_url = ""
+        self._last_dom: list[dict[str, Any]] = []
+
+    @property
+    def connected(self) -> bool:
+        return self._browser is not None
+
+    def connect(self) -> dict[str, Any]:
+        """Connect to the already-running Chrome channel; never launch a browser."""
+        if self.connected:
+            return self.list_tabs()
+        try:
+            if self._playwright_factory is not None:
+                self._playwright = self._playwright_factory()
+            else:
+                from playwright.sync_api import sync_playwright
+                self._playwright = sync_playwright().start()
+            self._browser = self._playwright.chromium.connect_over_cdp(
+                "chrome", timeout=self.timeout_ms
+            )
+            tabs = self.list_tabs()
+            logger.info("Attached to existing Chrome through user-approved CDP (%d tabs)", len(tabs))
+            return tabs
+        except Exception as exc:
+            self.disconnect()
+            raise BrowserAdapterError(
+                "Could not attach to the existing Chrome session. In Chrome, open "
+                "chrome://inspect/#remote-debugging and enable 'Allow remote debugging "
+                "for this browser instance', approve WAVE's connection prompt, then retry. "
+                f"Underlying error: {exc}"
+            ) from exc
+
+    def disconnect(self) -> None:
+        """Stop the Playwright client connection without issuing Browser.close."""
+        playwright, self._playwright = self._playwright, None
+        self._browser = None
+        self._page = None
+        self._locators = {}
+        self._last_dom = []
+        self._last_url = ""
+        if playwright is not None:
+            try:
+                playwright.stop()
+            except Exception:
+                logger.debug("Playwright client disconnect completed with an error", exc_info=True)
+
+    def _pages(self) -> list[Any]:
+        if self._browser is None:
+            raise BrowserAdapterError("Chrome is not connected.")
+        return [
+            page for context in self._browser.contexts
+            for page in context.pages
+            if not page.is_closed()
+        ]
+
+    def _active_page(self):
+        visible = []
+        for page in self._pages():
+            try:
+                state = page.evaluate("document.visibilityState")
+                if state == "visible" and not page.url.startswith("devtools://"):
+                    visible.append(page)
+            except Exception:
+                continue
+        if len(visible) != 1:
+            raise BrowserAdapterError(
+                f"Expected exactly one visible Chrome tab, found {len(visible)}. "
+                "Bring the intended tab to the foreground and retry."
+            )
+        self._page = visible[0]
+        return self._page
+
+    def list_tabs(self) -> list[dict[str, str]]:
+        """Return tab titles and URLs only; never expose cookies or page storage."""
+        tabs = []
+        for page in self._pages():
+            try:
+                tabs.append({
+                    "title": str(page.title())[:200],
+                    "url": str(page.url)[:500],
+                    "visibility": str(page.evaluate("document.visibilityState")),
+                })
+            except Exception:
+                continue
+        return tabs
+
+    def observe(self, snapshot: ScreenSnapshot) -> int:
+        """Append visible DOM elements to a desktop snapshot when Chrome is foreground."""
+        foreground = next(
+            (
+                item for item in (snapshot.application_windows or [])
+                if item.get("foreground")
+                and str(item.get("process_name") or "").casefold() == "chrome.exe"
+            ),
+            None,
+        )
+        if "chrome" not in str(snapshot.active_window or "").casefold() and foreground is None:
+            return 0
+        page = self._active_page()
+        try:
+            data = page.evaluate(_DOM_SNAPSHOT_SCRIPT)
+        except Exception as exc:
+            raise BrowserAdapterError(f"Could not read the current Chrome page: {exc}") from exc
+        if data.get("visibility") != "visible":
+            raise BrowserAdapterError("The attached Chrome tab is no longer the visible tab.")
+
+        self._locators = {}
+        self._last_dom = list(data.get("elements") or [])
+        self._last_url = str(data.get("url") or "")
+        viewport = data.get("viewport") or {}
+        dpr = float(viewport.get("dpr") or 1.0)
+        client = (foreground or {}).get("client_bounds") or {}
+        origin_x = int(client.get("x") or 0) + round(
+            max(0.0, (float(viewport.get("outerWidth") or 0) - float(viewport.get("width") or 0)) * dpr / 2)
+        )
+        origin_y = int(client.get("y") or 0) + round(
+            max(0.0, (float(viewport.get("outerHeight") or 0) - float(viewport.get("height") or 0)) * dpr)
+        )
+
+        snapshot.add_element(ScreenElement(
+            element_id="dom_browser_url",
+            element_type="text",
+            text=self._last_url[:500],
+            bounds=(origin_x, origin_y, 1, 1),
+            confidence=1.0,
+            source="dom",
+            clickable=False,
+        ))
+
+        count = 0
+        for index, item in enumerate(self._last_dom, start=1):
+            element_id = f"dom_{index:04d}"
+            try:
+                locator = page.locator(f"xpath={item['xpath']}")
+                self._locators[element_id] = locator
+                x = origin_x + round(float(item.get("x") or 0) * dpr)
+                y = origin_y + round(float(item.get("y") or 0) * dpr)
+                width = max(1, round(float(item.get("width") or 1) * dpr))
+                height = max(1, round(float(item.get("height") or 1) * dpr))
+                snapshot.add_element(ScreenElement(
+                    element_id=element_id,
+                    element_type=_screen_element_type(item.get("role"), item.get("tag")),
+                    text=str(item.get("name") or "")[:300],
+                    bounds=(x, y, width, height),
+                    confidence=1.0,
+                    source="dom",
+                    clickable=bool(item.get("clickable")),
+                    state=dict(item.get("state") or {}),
+                ))
+                count += 1
+            except Exception:
+                logger.debug("Skipping a DOM observation that could not be represented", exc_info=True)
+        logger.info("Chrome DOM perception: %d visible elements from %s", count, self._last_url)
+        return count
+
+    def execute_approved_step(
+        self,
+        step: dict[str, Any],
+        screen_model: dict[str, Any],
+        *,
+        approved: bool = False,
+    ) -> dict[str, Any]:
+        """Execute one semantic browser action after fresh local DOM revalidation."""
+        if not approved:
+            raise BrowserAdapterError("Explicit approval is required for browser execution.")
+        if self._page is None or not self.connected:
+            raise BrowserAdapterError("The Chrome browser adapter is not connected.")
+
+        target_id = str(step.get("target_element_id") or "")
+        elements = screen_model.get("elements") or []
+        target = next((item for item in elements if str(item.get("id")) == target_id), None)
+        if target is None:
+            raise BrowserAdapterError("The target element is absent from the supplied Screen Model.")
+        dom_evidence = [
+            item for item in (target.get("evidence") or [])
+            if item.get("source") == "dom" and item.get("id") != "dom_browser_url"
+        ]
+        if not dom_evidence:
+            raise BrowserAdapterError("The target has no direct DOM evidence; use the desktop provider.")
+        target_label = str(step.get("target_label") or target.get("text") or "").strip()
+        target_role = str(target.get("role") or "")
+        original_url = self._last_url
+
+        fresh_page = self._active_page()
+        fresh_data = fresh_page.evaluate(_DOM_SNAPSHOT_SCRIPT)
+        fresh_url = str(fresh_data.get("url") or "")
+        if fresh_url != original_url:
+            raise BrowserAdapterError("The active Chrome tab or URL changed after the screen capture.")
+        candidates = [
+            item for item in (fresh_data.get("elements") or [])
+            if str(item.get("name") or "").strip() == target_label
+            and _screen_role(item.get("role"), item.get("tag")) == target_role
+        ]
+        if len(candidates) != 1:
+            raise BrowserAdapterError(
+                f"Browser target '{target_label}' resolved to {len(candidates)} current DOM elements; "
+                "WAVE requires exactly one visible match."
+            )
+        item = candidates[0]
+        locator = fresh_page.locator(f"xpath={item['xpath']}")
+        if not locator.is_visible() or not locator.is_enabled():
+            raise BrowserAdapterError("The browser target is hidden or disabled.")
+        operation = str(step.get("operation") or "").casefold()
+        before_url = fresh_url
+        before_time = time.monotonic()
+
+        if operation == "type_text":
+            value = str(step.get("text_value") or "")
+            if not value or len(value) > 2000 or any(ord(ch) < 32 for ch in value):
+                raise BrowserAdapterError("Browser fill accepts non-empty, single-line text up to 2,000 characters.")
+            input_type = str((item.get("state") or {}).get("input_type") or "text")
+            if input_type in {"password", "file", "hidden"}:
+                raise BrowserAdapterError("This input type is not available for automated text entry.")
+            locator.fill(value, timeout=5000)
+            if locator.input_value(timeout=2000) != value:
+                raise BrowserAdapterError("The browser input did not retain the requested text.")
+            verified = True
+        elif operation == "select_option":
+            option_label = str(step.get("option_label") or step.get("value") or "").strip()
+            options = (item.get("state") or {}).get("option_labels") or []
+            if not option_label or option_label not in options:
+                raise BrowserAdapterError("The requested option is not present in the current visible select options.")
+            locator.select_option(label=option_label, timeout=5000)
+            selected = locator.locator("option:checked").text_content(timeout=2000)
+            verified = " ".join(str(selected or "").split()) == option_label
+            if not verified:
+                raise BrowserAdapterError("The native select value did not match the requested option.")
+        elif operation in {"click", "select_control"}:
+            locator.click(timeout=5000)
+            verified = True
+        elif operation == "double_click":
+            locator.dblclick(timeout=5000)
+            verified = True
+        elif operation == "press_key":
+            key = str(step.get("key") or "").strip()
+            allowed = {"ENTER", "TAB", "ESC", "SPACE", "UP", "DOWN", "HOME", "END", "PAGEUP", "PAGEDOWN", "LEFT", "RIGHT"}
+            if key.upper() not in allowed:
+                raise BrowserAdapterError("The requested browser key is outside the navigation-key allowlist.")
+            locator.press(key.title() if len(key) > 1 else key, timeout=5000)
+            verified = True
+        else:
+            raise BrowserAdapterError(f"Unsupported browser operation: {operation}")
+
+        return {
+            "executed": True,
+            "operation": operation,
+            "target_label": target_label,
+            "provider": "browser",
+            "verified": verified,
+            "postcondition": "input_value" if operation == "type_text" else "selected_option" if operation == "select_option" else "action_dispatched",
+            "url_before": before_url,
+            "url_after": str(fresh_page.url),
+            "elapsed_ms": round((time.monotonic() - before_time) * 1000, 1),
+            "input_text_sent": operation == "type_text",
+            "input_character_count": len(str(step.get("text_value") or "")) if operation == "type_text" else 0,
+            "batch_execution": False,
+        }
+
+    def read_pharmarag_answer(self) -> dict[str, Any]:
+        """Read only the visible answer and source region from the PharmaRAG page."""
+        page = self._active_page()
+        if "pharmarag.vercel.app" not in page.url.casefold():
+            raise BrowserAdapterError("The active page is not PharmaRAG.")
+        answer = page.locator("#answer-text")
+        sources = page.locator("#answer-documents")
+        if answer.count() == 0 or not answer.is_visible():
+            raise BrowserAdapterError("No visible PharmaRAG answer is available yet.")
+        return {
+            "answer": (answer.inner_text(timeout=3000) or "").strip(),
+            "sources": (sources.inner_text(timeout=3000) or "").strip() if sources.count() and sources.is_visible() else "",
+            "url": page.url,
+        }
