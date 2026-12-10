@@ -301,6 +301,7 @@ class ChromeCdpAdapter:
         screen_model: dict[str, Any],
         *,
         approved: bool = False,
+        foreground_title: str | None = None,
     ) -> dict[str, Any]:
         """Execute one semantic browser action after fresh local DOM revalidation."""
         if not approved:
@@ -308,6 +309,9 @@ class ChromeCdpAdapter:
         if self._page is None or not self.connected:
             raise BrowserAdapterError("The Chrome browser adapter is not connected.")
 
+        expected_window = str((screen_model.get("capture") or {}).get("active_window") or "")
+        if foreground_title is not None and foreground_title.casefold() != expected_window.casefold():
+            raise BrowserAdapterError("The foreground application changed after the screen capture.")
         target_id = str(step.get("target_element_id") or "")
         elements = screen_model.get("elements") or []
         target = next((item for item in elements if str(item.get("id")) == target_id), None)
