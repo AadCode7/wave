@@ -45,6 +45,28 @@ class DiagnosticRedactionTests(unittest.TestCase):
         self.assertNotIn("text_value", redacted)
         self.assertTrue(redacted["text_value_redacted"])
 
+    def test_redacts_question_from_pharmarag_ask_skill(self):
+        question = "Private clinical case details"
+        state = {
+            "actions": [{
+                "operation": "pharmarag_skill",
+                "skill": "ask",
+                "arguments": {"question": question},
+            }],
+            "current_plan": {
+                "steps": [{
+                    "operation": "pharmarag_skill",
+                    "skill": "ask",
+                    "arguments": {"question": question},
+                }],
+            },
+        }
+        redacted = redact_typed_values(state)
+        self.assertNotIn(question, str(redacted))
+        self.assertTrue(redacted["actions"][0]["arguments"]["question_redacted"])
+        self.assertTrue(redacted["current_plan"]["steps"][0]["arguments"]["question_redacted"])
+        self.assertEqual(state["actions"][0]["arguments"]["question"], question)
+
     def test_leaves_non_typing_action_payloads_unchanged(self):
         state = {
             "operation": "select_control",
