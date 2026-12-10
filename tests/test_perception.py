@@ -316,7 +316,7 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
         fake_dxcam = SimpleNamespace(create=Mock(return_value=fake_camera))
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
 
-        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \
              patch.dict("sys.modules", {"dxcam": fake_dxcam}):
             first, first_width, first_height = engine.capture()
             second, second_width, second_height = engine.capture()
@@ -345,7 +345,7 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
         fake_dxcam = SimpleNamespace(create=Mock(return_value=fake_camera))
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
 
-        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \
              patch.dict("sys.modules", {"dxcam": fake_dxcam}):
             with self.assertRaisesRegex(RuntimeError, "DXcam returned no frame"):
                 engine.capture()
@@ -361,7 +361,7 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
         fake_grabber.grab.return_value = screenshot
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
 
-        with patch("wave_app.perception.platform.system", return_value="Linux"), \\
+        with patch("wave_app.perception.platform.system", return_value="Linux"), \
              patch("wave_app.perception.mss.mss", return_value=fake_grabber) as create:
             captured, width, height = engine.capture()
 
