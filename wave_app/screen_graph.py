@@ -16,6 +16,7 @@ class ScreenElement:
     source: str
     clickable: bool = False
     parent: str | None = None
+    state: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
