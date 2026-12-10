@@ -1,8 +1,8 @@
 """PharmaRAG desktop application profile.
 
 This profile adds application-specific context to WAVE's existing desktop perception.
-It does not connect to PharmaRAG APIs, inspect hidden page state, or bypass the browser.
-All actions still require visible screen evidence and the normal WAVE approval path.
+It does not connect to PharmaRAG backend APIs, inspect hidden page state, or bypass the browser.
+All actions require visible evidence and local authorization; consequential actions require explicit approval.
 """
 from __future__ import annotations
 
