@@ -46,7 +46,9 @@ class AppConfig:
     log_level: str = "INFO"
     log_file: str = "logs/wave.log"
     max_ocr_items: int = 160
+    max_uia_items: int = 1500
     change_threshold: float = 3.0
+    auto_approve_pharmarag_low_risk: bool = True
 
     @classmethod
     def from_environment(cls) -> "AppConfig":
@@ -77,7 +79,9 @@ class AppConfig:
             log_level=os.getenv("WAVE_LOG_LEVEL", "INFO").upper(),
             log_file=os.getenv("WAVE_LOG_FILE", "logs/wave.log"),
             max_ocr_items=max(20, int(os.getenv("WAVE_MAX_OCR_ITEMS", "160"))),
+            max_uia_items=max(250, int(os.getenv("WAVE_MAX_UIA_ITEMS", "1500"))),
             change_threshold=max(0.5, float(os.getenv("WAVE_CHANGE_THRESHOLD", "3.0"))),
+            auto_approve_pharmarag_low_risk=_as_bool(os.getenv("WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK"), True),
         )
 
     @property
@@ -90,7 +94,9 @@ class AppConfig:
 
     def safe_summary(self) -> dict[str, object]:
         return {
-            "capture_interval_ms": self.capture_interval_ms,
+            "capture_mode": "event_driven",
+            "max_uia_items": self.max_uia_items,
+            "auto_approve_pharmarag_low_risk": self.auto_approve_pharmarag_low_risk,
             "ocr": self.enable_ocr,
             "windows_ui": self.enable_windows_ui,
             "model_provider": "gemini" if self.gemini_ready else "groq" if self.groq_ready else "local_fallback",
