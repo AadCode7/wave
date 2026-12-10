@@ -606,6 +606,7 @@ class GeminiTaskDecomposer:
                 "JSON with goal_summary, goal_complete and actions. actions must contain either "
                 "exactly ONE action or be empty only when goal_complete=true. Each action has "
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
+                "For pharmarag_skill also include skill and arguments; value is unused. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
                 "overall user goal has already been achieved. When an application profile is supplied, "
                 "use it as workflow guidance, not as proof that a control is currently present. "
