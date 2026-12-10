@@ -611,6 +611,9 @@ class PharmaRAGBrowserSkills:
             )
         except Exception as exc:
             raise BrowserAdapterError("The PharmaRAG navigation did not produce a URL change.") from exc
+        after = urlsplit(page.url)
+        if (after.scheme, after.netloc) != (current.scheme, current.netloc):
+            raise BrowserAdapterError("PharmaRAG navigation attempted to leave the current origin.")
         return {"section": allowed[wanted], "url": _safe_url(page.url), "verified": page.url != before}
 
     def set_strategies(
