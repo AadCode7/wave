@@ -165,7 +165,14 @@ def run_startup_diagnostics(config: AppConfig) -> list[Any]:
 
     checks: list[Check] = []
     checks.append(Check("Python", platform.python_version()))
-    checks.append(Check("MSS", f"available ({mss.__version__})"))
+    if platform.system() == "Windows":
+        try:
+            import dxcam
+            checks.append(Check("Screen capture", f"DXcam/DXGI available ({getattr(dxcam, '__version__', 'installed')})"))
+        except Exception as exc:
+            checks.append(Check("Screen capture", f"DXcam/DXGI unavailable: {exc}"))
+    else:
+        checks.append(Check("Screen capture", f"MSS available ({mss.__version__})"))
     checks.append(Check("OpenCV", f"available ({cv2.__version__})"))
     checks.append(Check("NumPy", f"available ({np.__version__})"))
 
