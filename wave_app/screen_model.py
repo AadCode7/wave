@@ -200,6 +200,7 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             "confidence": confidence,
             "clickable": bool(item.clickable),
             "actionable": role in {"interactive_control", "input"},
+            "state": dict(getattr(item, "state", {}) or {}),
             "sources": [item.source],
             "evidence": [_element_evidence(item)],
             "relationships": [],
