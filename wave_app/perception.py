@@ -219,36 +219,61 @@ class PerceptionEngine:
         self._last_uia_log = 0.0
         self._last_uia_warning = 0.0
         self.browser_adapter = None
-        # MSS owns native Windows GDI resources. Keep one capture backend for
-        # the lifetime of the perception worker instead of repeatedly creating
-        # and destroying device contexts on every scan.
+        # Windows uses DXcam's DXGI Desktop Duplication backend. This avoids
+        # the MSS/GDI capture path implicated in native access violations on
+        # some Windows desktop configurations. Other platforms retain MSS.
         self._grabber = None
+        self._capture_backend: str | None = None
         self._capture_lock = Lock()
 
     def capture(self) -> tuple[np.ndarray, int, int]:
         with self._capture_lock:
-            if self._grabber is None:
-                # Lazy construction ensures the MSS/GDI resources are created
-                # on the thread that performs screen capture.
-                self._grabber = mss.mss()
-            monitor = self._grabber.monitors[0]
-            screenshot = self._grabber.grab(monitor)
-            # Detach pixels from MSS' native screenshot buffer before the next
-            # grab or backend shutdown can release/reuse its backing storage.
-            shot = np.array(screenshot, copy=True)
-            frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
+            if platform.system() == "Windows":
+                if self._grabber is None:
+                    import dxcam
+
+                    self._grabber = dxcam.create(
+                        output_idx=0,
+                        output_color="BGR",
+                        backend="dxgi",
+                        processor_backend="cv2",
+                    )
+                    if self._grabber is None:
+                        raise RuntimeError("DXcam could not initialize the primary display.")
+                    self._capture_backend = "DXcam/DXGI"
+                    logger.info("Screen capture backend initialized: %s", self._capture_backend)
+
+                # WAVE captures on demand. Request the latest frame even when
+                # the display has not rendered a new frame since the prior scan.
+                captured = self._grabber.grab(new_frame_only=False)
+                if captured is None:
+                    raise RuntimeError("DXcam returned no frame for the primary display.")
+                frame = np.array(captured, copy=True)
+                if frame.ndim != 3 or frame.shape[2] != 3:
+                    raise RuntimeError(
+                        f"DXcam returned an unexpected frame shape: {frame.shape!r}"
+                    )
+            else:
+                # MSS remains the cross-platform fallback. Keep its GDI context
+                # scoped to a single capture instead of retaining native handles.
+                with mss.mss() as grabber:
+                    screenshot = grabber.grab(grabber.monitors[0])
+                    shot = np.array(screenshot, copy=True)
+                frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
+                self._capture_backend = "MSS"
+
             height, width = frame.shape[:2]
             return frame, width, height
 
     def close(self) -> None:
-        """Release the persistent MSS/GDI resources after the worker stops."""
+        """Release native capture resources after the perception worker stops."""
         with self._capture_lock:
             grabber, self._grabber = self._grabber, None
             if grabber is not None:
                 try:
-                    grabber.close()
+                    grabber.release()
                 except Exception:
-                    logger.exception("Could not close the MSS screen-capture backend")
+                    logger.exception("Could not release the DXcam capture backend")
 
     def _change_percent(self, frame: np.ndarray) -> float:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
