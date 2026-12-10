@@ -8,10 +8,6 @@ def _contains_pharmarag_ask(value: Any) -> bool:
     if isinstance(value, list):
         return any(_contains_pharmarag_ask(item) for item in value)
     if isinstance(value, dict):
-        if _contains_pharmarag_ask(value):
-            for key in ("original_instruction", "goal", "goal_summary", "user_goal", "instruction"):
-                if isinstance(result.get(key), str):
-                    result[key] = "[redacted PharmaRAG query content]"
         if (
             str(value.get("operation") or "").casefold() == "pharmarag_skill"
             and str(value.get("skill") or "").casefold() == "ask"
@@ -35,6 +31,10 @@ def redact_typed_values(value: Any) -> Any:
             key: redact_typed_values(item)
             for key, item in value.items()
         }
+        if _contains_pharmarag_ask(value):
+            for key in ("original_instruction", "goal", "goal_summary", "user_goal", "instruction"):
+                if isinstance(result.get(key), str):
+                    result[key] = "[redacted PharmaRAG query content]"
         if str(value.get("operation") or "").casefold() == "type_text":
             had_value = "text_value" in value or "value" in value
             result.pop("text_value", None)
