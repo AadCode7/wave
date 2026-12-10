@@ -35,6 +35,47 @@ class PharmaRAGProfileTests(unittest.TestCase):
             "query-input",
         )
 
+    def test_query_page_is_not_misclassified_by_persistent_knowledge_base_nav(self):
+        context = build_pharmarag_context("PharmaRAG - Google Chrome", [
+            {"text": "https://pharmarag.vercel.app/query"},
+            {"text": "Query"},
+            {"text": "Knowledge Base"},
+            {"text": "Question"},
+            {"text": "Retrieval strategy"},
+            {"text": "Reranking strategy"},
+        ])
+        self.assertEqual(context["page"], "query")
+
+    def test_login_page_is_reported_as_logged_out(self):
+        context = build_pharmarag_context("PharmaRAG Login", [
+            {"text": "Sign in"},
+            {"text": "Email"},
+            {"text": "Password"},
+        ])
+        self.assertEqual(context["page"], "authentication")
+        self.assertEqual(context["page_state"], "logged_out")
+
+    def test_manager_restriction_is_reported_as_access_denied(self):
+        context = build_pharmarag_context("PharmaRAG Knowledge Base", [
+            {"text": "https://pharmarag.vercel.app/admin"},
+            {"text": "Access denied"},
+            {"text": "Manager access required"},
+        ])
+        self.assertEqual(context["page"], "knowledge_base")
+        self.assertEqual(context["page_state"], "access_denied")
+
+    def test_unpopulated_dom_strategy_select_is_reported(self):
+        context = build_pharmarag_context("PharmaRAG", [
+            {"text": "https://pharmarag.vercel.app/query"},
+            {
+                "text": "Retrieval strategy",
+                "element_type": "combobox",
+                "sources": ["dom"],
+                "state": {"option_labels": []},
+            },
+        ])
+        self.assertEqual(context["page_state"], "selects_not_populated")
+
     def test_knowledge_base_page_receives_upload_constraints(self):
         context = build_pharmarag_context("PharmaRAG", [
             {"text": "Upload document"},
