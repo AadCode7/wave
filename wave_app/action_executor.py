@@ -412,6 +412,16 @@ def execute_approved_step(
     """Execute exactly one approved action after validating a fresh foreground capture."""
     if not approved:
         raise ActionExecutionError("Explicit user approval is required before execution.")
+    app_context = screen_model.get("app_context") or {}
+    page_state = str(app_context.get("page_state") or "unknown").casefold()
+    operation = str(step.get("operation") or "")
+    if str(app_context.get("application") or "").casefold() == "pharmarag":
+        if page_state in {"logged_out", "access_denied", "loading"}:
+            raise ActionExecutionError(
+                f"PharmaRAG is in the '{page_state}' state; desktop actions are blocked."
+            )
+        if page_state == "selects_not_populated" and operation == "select_option":
+            raise ActionExecutionError("PharmaRAG strategy options are not populated; rescan before selecting.")
     if platform.system() != "Windows":
         raise ActionExecutionError("Desktop execution is currently supported only on Windows.")
 
