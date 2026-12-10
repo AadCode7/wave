@@ -40,14 +40,14 @@ class HotkeyBridge(QObject):
                 "<f10>": self.save_diagnostics.emit,
                 "<ctrl>+<shift>+<space>": self.ask.emit,
                 "<ctrl>+i": self.plan_task.emit,
-                "<f6>": self.approve_action.emit,
-                "<f7>": self.manual_action.emit,
+                "<ctrl>+<alt>+<f6>": self.approve_action.emit,
+                "<ctrl>+<alt>+<f7>": self.manual_action.emit,
                 "<ctrl>+<shift>+x": self.stop_workflow.emit,
                 "<ctrl>+<shift>+q": self.quit_requested.emit,
             }
             self.listener = keyboard.GlobalHotKeys(hotkeys)
             self.listener.start()
-            logger.info("Global hotkeys registered (F6 approve, F7 manual, Ctrl+Shift+X stop workflow, F8/F9/F10/Ctrl+I/Ctrl+Shift+Q)")
+            logger.info("Global hotkeys registered (Ctrl+Alt+F6 approve, Ctrl+Alt+F7 manual, Ctrl+Shift+X stop workflow, F8/F9/F10/Ctrl+I/Ctrl+Shift+Q)")
         except Exception as exc:
             logger.warning("Global hotkeys unavailable: %s", exc)
 
