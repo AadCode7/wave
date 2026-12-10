@@ -27,6 +27,33 @@ class BrowserRoleMappingTests(unittest.TestCase):
         )
 
 
+class ActiveChromeTabSelectionTests(unittest.TestCase):
+    def test_observed_url_disambiguates_multiple_visible_chrome_windows(self):
+        from wave_app.browser_adapter import ChromeCdpAdapter
+
+        first = Mock()
+        first.is_closed.return_value = False
+        first.evaluate.return_value = "visible"
+        first.url = "https://example.com/"
+        first.title.return_value = "Example"
+        second = Mock()
+        second.is_closed.return_value = False
+        second.evaluate.return_value = "visible"
+        second.url = "https://pharmarag.vercel.app/query?session=secret"
+        second.title.return_value = "PharmaRAG"
+        context = Mock()
+        context.pages = [first, second]
+        browser = Mock()
+        browser.contexts = [context]
+        adapter = ChromeCdpAdapter()
+        adapter._browser = browser
+
+        selected = adapter._active_page(
+            expected_url="https://pharmarag.vercel.app/query"
+        )
+        self.assertIs(selected, second)
+
+
 class BrowserConnectionLifecycleTests(unittest.TestCase):
     def test_connect_uses_existing_chrome_channel_and_disconnects_client(self):
         from wave_app.browser_adapter import ChromeCdpAdapter
