@@ -34,6 +34,13 @@ class TaskPlannerTests(unittest.TestCase):
             ],
         }
 
+    def test_focus_input_verb_resolves_an_observed_input(self):
+        model = self.make_model()
+        plan = build_task_plan("focus input Email", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "focus_input")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0000")
+
     def test_notepad_canvas_is_a_valid_semantic_typing_target(self):
         model = self.make_model()
         model["elements"] = [{
