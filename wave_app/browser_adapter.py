@@ -95,6 +95,7 @@ _DOM_SNAPSHOT_SCRIPT = r"""
     title: document.title,
     url: location.href,
     visibility: document.visibilityState,
+    readyState: document.readyState,
     viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1,
       outerWidth: window.outerWidth, outerHeight: window.outerHeight },
     elements
@@ -281,6 +282,7 @@ class ChromeCdpAdapter:
             confidence=1.0,
             source="dom",
             clickable=False,
+            state={"document_ready_state": str(data.get("readyState") or "")},
         ))
 
         count = 0
