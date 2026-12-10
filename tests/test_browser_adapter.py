@@ -46,7 +46,7 @@ class BrowserConnectionLifecycleTests(unittest.TestCase):
         playwright.chromium = chromium
         adapter = ChromeCdpAdapter(playwright_factory=lambda: playwright)
         tabs = adapter.connect()
-        chromium.connect_over_cdp.assert_called_once_with("chrome", timeout=30000)
+        chromium.connect_over_cdp.assert_called_once_with("chrome", timeout=30000, no_defaults=True)
         self.assertEqual(tabs[0]["url"], "https://pharmarag.vercel.app/")
         adapter.disconnect()
         playwright.stop.assert_called_once()
