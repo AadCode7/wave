@@ -71,7 +71,7 @@
         "properties": {
           "step": {"type": "integer", "minimum": 1},
           "action_verb": {"type": "string"},
-          "operation": {"enum": ["focus_input", "select_control", "double_click", "click_text", "type_text", "press_key", "scroll", "inspect_element"]},
+          "operation": {"enum": ["focus_input", "select_control", "select_option", "double_click", "click_text", "type_text", "press_key", "scroll", "inspect_element"]},
           "description": {"type": "string"},
           "target_element_id": {"type": "string"},
           "target_label": {"type": "string"},
@@ -80,6 +80,7 @@
           "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 1}},
           "requires_user_approval": {"const": true},
           "text_value": {"type": "string"},
+          "option_label": {"type": "string"},
           "key": {"type": "string"},
           "direction": {"enum": ["", "up", "down", "left", "right"]},
           "amount": {"type": "integer", "minimum": 0, "maximum": 8},
