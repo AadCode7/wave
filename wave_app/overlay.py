@@ -757,6 +757,33 @@ class WaveOverlay(QWidget):
                 f"to the visible option '{step.get('option_label', '')}'."
             )
             approval_label = "Approve option selection"
+        elif operation == "pharmarag_skill":
+            skill = str(step.get("skill") or "")
+            arguments = step.get("arguments") or {}
+            if skill == "go_to":
+                execution_note = (
+                    f"WAVE will navigate to '{arguments.get('section', step['target_label'])}' "
+                    "using the currently visible same-origin navigation control."
+                )
+                approval_label = "Approve navigation"
+            elif skill == "set_strategies":
+                execution_note = (
+                    "WAVE will set the visible PharmaRAG strategies to "
+                    f"retrieval={arguments.get('retrieval', '')!r}, "
+                    f"reranking={arguments.get('reranking', '')!r}, then verify both selected values."
+                )
+                approval_label = "Approve strategy settings"
+            elif skill == "ask":
+                question = str(arguments.get("question") or "")
+                preview = question if len(question) <= 160 else question[:157] + "..."
+                execution_note = (
+                    f"WAVE will fill the question field and submit this PharmaRAG query: {preview!r}. "
+                    "This sends a request and requires explicit approval."
+                )
+                approval_label = "Approve PharmaRAG query"
+            else:
+                execution_note = "WAVE will execute a locally validated PharmaRAG browser skill."
+                approval_label = "Approve browser skill"
         elif operation == "press_key":
             execution_note = f"WAVE will send the keyboard shortcut: {step.get('key', '')}"
             approval_label = "Approve key press"
