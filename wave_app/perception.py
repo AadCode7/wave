@@ -516,7 +516,7 @@ class PerceptionWorker(QThread):
 
     def run(self) -> None:
         logger.info("Perception worker started")
-        self.status_changed.emit("Monitoring")
+        self.status_changed.emit("Ready for on-demand scan")
         initial_scan = True
         while self._running:
             requested = self._scan_requested.is_set()
