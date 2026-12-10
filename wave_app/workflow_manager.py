@@ -238,6 +238,8 @@ class ScreenTransitionManager:
             return f"double click {target}".strip()
         if operation == "type_text":
             return f"type into {target}".strip()
+        if operation == "select_option":
+            return f"select {target}".strip()
         if operation == "focus_input":
             return f"type into {target}".strip()
         if operation == "click":
@@ -334,6 +336,9 @@ class ScreenTransitionManager:
             step["amount"] = action.get("amount", 0)
             if operation == "type_text":
                 step["operation"] = "type_text"
+            elif operation == "select_option":
+                step["operation"] = "select_option"
+                step["option_label"] = action.get("option_label", action.get("value", ""))
             elif operation == "activate_window":
                 step["operation"] = "activate_window"
             self.current_plan["instruction"] = self.instruction
@@ -382,6 +387,7 @@ class ScreenTransitionManager:
             "depends_on": [step_number - 1] if step_number > 1 else [],
             "requires_user_approval": True,
             "text_value": action.get("text_value", action.get("value", "")),
+            "option_label": action.get("option_label", action.get("value", "")),
             "key": action.get("key", ""),
             "direction": action.get("direction", ""),
             "amount": action.get("amount", 0),
