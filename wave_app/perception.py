@@ -454,7 +454,7 @@ class PerceptionEngine:
                             "chrome" in str(snapshot.active_window or "").casefold()
                             or any(
                                 item.get("foreground")
-                                and str(item.get("process_name") or "").casefold() == "chrome.exe"
+                                and str(item.get("process_name") or "").casefold().startswith("chrome")
                                 for item in (snapshot.application_windows or [])
                             )
                         )
