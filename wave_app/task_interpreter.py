@@ -37,6 +37,12 @@ _CANONICAL_IGNORED_WORDS = {
 }
 
 
+def _implemented_options(state: dict[str, Any]) -> list[str]:
+    if "implemented_option_labels" in state:
+        return list(state.get("implemented_option_labels") or [])
+    return list(state.get("option_labels") or [])
+
+
 def _fallback_actions(
     instruction: str,
     screen_model: dict[str, Any] | None = None,
@@ -196,7 +202,7 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
         vertical = "upper" if y_centre < screen_height / 3 else "lower" if y_centre > screen_height * 2 / 3 else "middle"
         state = element.get("state") or {}
         options = (
-            list(state.get("implemented_option_labels") or state.get("option_labels") or [])[:60]
+            _implemented_options(state)[:60]
             if "dom" in (element.get("sources") or [])
             and str(element.get("element_type") or "").casefold() == "combobox"
             else []
@@ -406,7 +412,7 @@ def _normalise_actions(
                 reranking = str(skill_arguments.get("reranking") or "").strip()
                 if target_element.get("role") != "input" or target_element.get("element_type") != "combobox":
                     raise ValueError("set_strategies requires the visible Retrieval strategy select.")
-                if retrieval not in ((target_element.get("state") or {}).get("implemented_option_labels") or (target_element.get("state") or {}).get("option_labels") or []):
+                if retrieval not in _implemented_options(target_element.get("state") or {}):
                     raise ValueError("The requested retrieval option is not currently visible.")
                 rerank_matches = [
                     item for item in elements
@@ -416,7 +422,7 @@ def _normalise_actions(
                     and item.get("actionable")
                     and "dom" in (item.get("sources") or [])
                 ]
-                if len(rerank_matches) != 1 or reranking not in ((rerank_matches[0].get("state") or {}).get("implemented_option_labels") or (rerank_matches[0].get("state") or {}).get("option_labels") or []):
+                if len(rerank_matches) != 1 or reranking not in _implemented_options(rerank_matches[0].get("state") or {}):
                     raise ValueError("The requested reranking option is not currently visible.")
                 skill_arguments = {"retrieval": retrieval, "reranking": reranking}
             elif skill == "ask":
@@ -447,7 +453,7 @@ def _normalise_actions(
                 raise ValueError("select_option is supported only for one directly observed native DOM select.")
             option_label = value.strip()
             available_state = matches[0].get("state") or {}
-            available = available_state.get("implemented_option_labels") or available_state.get("option_labels") or []
+            available = _implemented_options(available_state)
             if option_label not in available:
                 raise ValueError("The requested option is not in the current DOM select option inventory.")
         if operation == "activate_window":
