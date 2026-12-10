@@ -73,6 +73,35 @@ class ScreenTransitionManager:
         self._automatic_target_retries = 0
         self.blockers: list[str] = []
         self.agent_graph_trace: dict[str, Any] = {}
+        self.trace: list[dict[str, Any]] = []
+
+    def _record_trace(self, event: str, **details: Any) -> None:
+        entry = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "event": event,
+            **details,
+        }
+        self.trace.append(entry)
+        if len(self.trace) > 200:
+            del self.trace[:-200]
+
+    def _record_observation(self, screen_model: dict[str, Any]) -> None:
+        elements = screen_model.get("elements") or []
+        self._record_trace(
+            "observation",
+            captured_at=(screen_model.get("capture") or {}).get("captured_at"),
+            active_window=(screen_model.get("capture") or {}).get("active_window"),
+            screen_kind=(screen_model.get("interpretation") or {}).get("screen_kind"),
+            element_count=len(elements),
+            actionable_count=sum(1 for item in elements if item.get("actionable")),
+            roles=sorted({
+                str(item.get("role") or "")
+                for item in elements if item.get("role")
+            }),
+            sources=sorted({
+                source for item in elements for source in (item.get("sources") or [])
+            }),
+        )
 
     def set_agent_graph_trace(self, trace: dict[str, Any] | None) -> None:
         """Attach the latest LangGraph reasoning trace to persisted workflow state."""
@@ -185,6 +214,8 @@ class ScreenTransitionManager:
         # The supervisor contract is one next action, even if a provider returns more.
         self.actions = completed_prefix + [dict(actions[0])]
         self.current_index = len(completed_prefix)
+        self._record_trace("task_started", plan_source=plan_source, action_count=len(self.actions))
+        self._record_observation(screen_model)
         self._plan_current(screen_model)
         self._arm_missing_target_retry(screen_model)
         return self.to_dict()
@@ -373,6 +404,20 @@ class ScreenTransitionManager:
         else:
             self.status = "blocked"
 
+        planned_step = (
+            (self.current_plan.get("steps") or [None])[0]
+            if self.current_plan else None
+        )
+        self._record_trace(
+            "decision",
+            action_index=self.current_index + 1,
+            operation=planned_step.get("operation") if planned_step else None,
+            target_label=planned_step.get("target_label") if planned_step else None,
+            status=self.status,
+            plan_source=self.plan_source,
+            blockers=list(self.blockers),
+        )
+
     def select_candidate(self, candidate_index: int) -> dict[str, Any]:
         """Resolve an ambiguous target using the user's explicit candidate choice."""
         if self.status != "blocked" or not self.current_plan:
@@ -436,6 +481,10 @@ class ScreenTransitionManager:
             "execution_result": None,
             "screen_capture_at": self.last_capture_at,
         })
+        self._record_trace(
+            "result", step=step["step"], operation=step["operation"],
+            target_label=step["target_label"], outcome="confirmed_manually",
+        )
         self.expected_capture_at = datetime.now(timezone.utc).isoformat()
         self._step_confirmed = True
         self.status = "awaiting_fresh_scan"
@@ -461,6 +510,12 @@ class ScreenTransitionManager:
             "execution_result": dict(execution_result),
             "screen_capture_at": self.last_capture_at,
         })
+        self._record_trace(
+            "result", step=step["step"], operation=step["operation"],
+            target_label=step["target_label"],
+            outcome="executed", verified=execution_result.get("verified"),
+            postcondition=execution_result.get("postcondition"),
+        )
         self.expected_capture_at = datetime.now(timezone.utc).isoformat()
         self._step_confirmed = True
         self.status = "awaiting_fresh_scan"
@@ -475,6 +530,7 @@ class ScreenTransitionManager:
         self._step_confirmed = False
         self.status = "awaiting_fresh_scan"
         self.blockers = [str(reason or "The target must be revalidated on a fresh screen.")]
+        self._record_trace("revalidation_requested", reason=self.blockers[0])
         return self.to_dict()
 
     def request_retry_scan(self) -> dict[str, Any]:
@@ -489,6 +545,7 @@ class ScreenTransitionManager:
         if not self.awaiting_fresh_scan:
             return self.to_dict()
 
+        self._record_observation(screen_model)
         fresh_capture = (screen_model.get("capture") or {}).get("captured_at")
         previous = _timestamp(self.expected_capture_at)
         current = _timestamp(fresh_capture)
@@ -518,6 +575,7 @@ class ScreenTransitionManager:
         return self.to_dict()
 
     def cancel(self) -> dict[str, Any]:
+        self._record_trace("workflow_stopped", completed_action_count=len(self.completed_steps))
         self.status = "cancelled"
         self.current_plan = None
         self._step_confirmed = False
@@ -538,6 +596,7 @@ class ScreenTransitionManager:
             "plan_source": self.plan_source,
             "plan_warning": self.plan_warning,
             "agent_graph": dict(self.agent_graph_trace),
+            "trace": list(self.trace),
             "status": self.status,
             "action_count": len(self.actions),
             "current_action_index": self.current_index,
@@ -554,8 +613,9 @@ class ScreenTransitionManager:
             "automatic_target_retries": self._automatic_target_retries,
             "blockers": list(self.blockers),
             "execution_policy": {
-                "user_approval_required_for_each_action": True,
-                "wave_executes_single_approved_action_per_approval": True,
+                "explicit_approval_required_outside_allowlist": True,
+                "automatic_approval_scope": "PharmaRAG low-risk allowlist only",
+                "wave_executes_single_action_per_authorization": True,
                 "batch_execution_permitted": False,
                 "fresh_screen_required_between_steps": True,
             },
