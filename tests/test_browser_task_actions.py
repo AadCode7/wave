@@ -70,6 +70,132 @@ class NativeSelectSupervisorActionTests(unittest.TestCase):
             }, model)
 
 
+    def _pharmarag_skill_model(self):
+        model = {
+            **self.model,
+            "app_context": {"application": "PharmaRAG", "page": "query", "page_state": "ready"},
+            "elements": [
+                {
+                    "id": "screen_retrieval",
+                    "role": "input",
+                    "element_type": "combobox",
+                    "text": "Retrieval strategy",
+                    "actionable": True,
+                    "sources": ["dom"],
+                    "state": {
+                        "option_labels": ["Hybrid", "GraphRAG — coming next"],
+                        "implemented_option_labels": ["Hybrid"],
+                    },
+                    "evidence": [{"id": "dom_retrieval", "source": "dom"}],
+                },
+                {
+                    "id": "screen_reranking",
+                    "role": "input",
+                    "element_type": "combobox",
+                    "text": "Reranking strategy",
+                    "actionable": True,
+                    "sources": ["dom"],
+                    "state": {
+                        "option_labels": ["None", "Cohere Rerank"],
+                        "implemented_option_labels": ["None"],
+                    },
+                    "evidence": [{"id": "dom_reranking", "source": "dom"}],
+                },
+                {
+                    "id": "screen_question",
+                    "role": "input",
+                    "element_type": "edit",
+                    "text": "Question",
+                    "actionable": True,
+                    "sources": ["dom"],
+                    "state": {"input_type": "text"},
+                    "evidence": [{"id": "dom_question", "source": "dom"}],
+                },
+                {
+                    "id": "screen_submit",
+                    "role": "interactive_control",
+                    "element_type": "button",
+                    "text": "Ask",
+                    "actionable": True,
+                    "sources": ["dom"],
+                    "state": {},
+                    "evidence": [{"id": "dom_submit", "source": "dom"}],
+                },
+                {
+                    "id": "screen_query_nav",
+                    "role": "interactive_control",
+                    "element_type": "hyperlink",
+                    "text": "Query",
+                    "actionable": True,
+                    "sources": ["dom"],
+                    "state": {"same_origin_link": True},
+                    "evidence": [{"id": "dom_query_nav", "source": "dom"}],
+                },
+            ],
+        }
+        return model
+
+    def test_set_strategies_skill_uses_exact_implemented_options(self):
+        model = self._pharmarag_skill_model()
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "pharmarag_skill",
+                "skill": "set_strategies",
+                "target": "Retrieval strategy",
+                "arguments": {"retrieval": "Hybrid", "reranking": "None"},
+            }],
+        }, model)
+        self.assertEqual(actions[0]["operation"], "pharmarag_skill")
+        self.assertEqual(actions[0]["skill"], "set_strategies")
+        self.assertEqual(actions[0]["arguments"], {"retrieval": "Hybrid", "reranking": "None"})
+
+    def test_set_strategies_skill_rejects_unimplemented_option(self):
+        model = self._pharmarag_skill_model()
+        with self.assertRaisesRegex(ValueError, "retrieval option is not currently visible"):
+            _normalise_actions({
+                "actions": [{
+                    "operation": "pharmarag_skill",
+                    "skill": "set_strategies",
+                    "target": "Retrieval strategy",
+                    "arguments": {"retrieval": "GraphRAG — coming next", "reranking": "None"},
+                }],
+            }, model)
+
+    def test_ask_skill_requires_visible_question_and_submit_controls(self):
+        model = self._pharmarag_skill_model()
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "pharmarag_skill",
+                "skill": "ask",
+                "target": "Question",
+                "arguments": {"question": "Explain the mechanism of action of metformin."},
+            }],
+        }, model)
+        self.assertEqual(actions[0]["skill"], "ask")
+        self.assertEqual(actions[0]["arguments"]["question"], "Explain the mechanism of action of metformin.")
+
+    def test_go_to_skill_requires_visible_same_origin_link(self):
+        model = self._pharmarag_skill_model()
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "pharmarag_skill",
+                "skill": "go_to",
+                "target": "Query",
+                "arguments": {"section": "Query"},
+            }],
+        }, model)
+        self.assertEqual(actions[0]["skill"], "go_to")
+        model["elements"][-1]["state"]["same_origin_link"] = False
+        with self.assertRaisesRegex(ValueError, "same-origin"):
+            _normalise_actions({
+                "actions": [{
+                    "operation": "pharmarag_skill",
+                    "skill": "go_to",
+                    "target": "Query",
+                    "arguments": {"section": "Query"},
+                }],
+            }, model)
+
     def test_logged_out_access_denied_and_loading_states_block_actions(self):
         for page_state in ("logged_out", "access_denied", "loading"):
             model = {**self.model, "app_context": {
