@@ -48,6 +48,7 @@ class DiagnosticRedactionTests(unittest.TestCase):
     def test_redacts_question_from_pharmarag_ask_skill(self):
         question = "Private clinical case details"
         state = {
+            "original_instruction": f"Ask PharmaRAG: {question}",
             "actions": [{
                 "operation": "pharmarag_skill",
                 "skill": "ask",
@@ -63,6 +64,7 @@ class DiagnosticRedactionTests(unittest.TestCase):
         }
         redacted = redact_typed_values(state)
         self.assertNotIn(question, str(redacted))
+        self.assertEqual(redacted["original_instruction"], "[redacted PharmaRAG query content]")
         self.assertTrue(redacted["actions"][0]["arguments"]["question_redacted"])
         self.assertTrue(redacted["current_plan"]["steps"][0]["arguments"]["question_redacted"])
         self.assertEqual(state["actions"][0]["arguments"]["question"], question)
