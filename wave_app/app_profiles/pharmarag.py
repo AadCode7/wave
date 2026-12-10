@@ -116,10 +116,11 @@ def build_pharmarag_context(active_window: str, elements: list[dict[str, Any]]) 
         },
         "workflows": {
             "ask_question": [
-                "On the query page, identify the question input from current visible UIA/OCR evidence.",
+                "On the query page, identify the question input and submit control from current visible DOM/UIA/OCR evidence.",
                 "Enter only the question supplied by the user.",
-                "If requested, choose a retrieval and reranking strategy only from options currently visible in the page.",
-                "Submit only after the user-approved action; wait for a fresh capture and inspect the answer and source documents.",
+                "If requested, choose a retrieval and reranking strategy only from currently visible implemented options.",
+                "A read-only ask skill may submit under the narrow local allowlist only when both question and submit controls are grounded; generic submit clicks require explicit approval.",
+                "After submission, wait for a fresh capture and inspect the visible answer and source documents.",
             ],
             "upload_document": [
                 "Use the knowledge-base page and inspect its currently visible fields.",
