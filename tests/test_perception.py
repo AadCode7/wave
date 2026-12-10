@@ -304,8 +304,53 @@ class ForcedScanRequestTests(unittest.TestCase):
         self.assertFalse(worker._scan_requested.is_set())
 
 
-class PersistentMssCaptureTests(unittest.TestCase):
-    def test_capture_reuses_backend_and_close_releases_it(self):
+class WindowsDxcamCaptureTests(unittest.TestCase):
+    def test_windows_capture_uses_dxgi_and_releases_camera(self):
+        import numpy as np
+
+        from wave_app.perception import PerceptionEngine
+
+        frame = np.zeros((12, 20, 3), dtype=np.uint8)
+        fake_camera = Mock()
+        fake_camera.grab.return_value = frame
+        fake_dxcam = SimpleNamespace(create=Mock(return_value=fake_camera))
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
+
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
+             patch.dict("sys.modules", {"dxcam": fake_dxcam}):
+            first, first_width, first_height = engine.capture()
+            second, second_width, second_height = engine.capture()
+            engine.close()
+
+        fake_dxcam.create.assert_called_once_with(
+            output_idx=0,
+            output_color="BGR",
+            backend="dxgi",
+            processor_backend="cv2",
+        )
+        self.assertEqual(fake_camera.grab.call_count, 2)
+        fake_camera.grab.assert_called_with(new_frame_only=False)
+        fake_camera.release.assert_called_once_with()
+        self.assertEqual((first_width, first_height), (20, 12))
+        self.assertEqual((second_width, second_height), (20, 12))
+        self.assertEqual(first.shape, (12, 20, 3))
+        self.assertEqual(second.shape, (12, 20, 3))
+        self.assertIsNone(engine._grabber)
+
+    def test_windows_capture_rejects_missing_dxcam_frame(self):
+        from wave_app.perception import PerceptionEngine
+
+        fake_camera = Mock()
+        fake_camera.grab.return_value = None
+        fake_dxcam = SimpleNamespace(create=Mock(return_value=fake_camera))
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
+
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \\
+             patch.dict("sys.modules", {"dxcam": fake_dxcam}):
+            with self.assertRaisesRegex(RuntimeError, "DXcam returned no frame"):
+                engine.capture()
+
+    def test_non_windows_capture_keeps_scoped_mss_backend(self):
         import numpy as np
 
         from wave_app.perception import PerceptionEngine
@@ -314,22 +359,17 @@ class PersistentMssCaptureTests(unittest.TestCase):
         fake_grabber = Mock()
         fake_grabber.monitors = [None, {"left": 0, "top": 0, "width": 20, "height": 12}]
         fake_grabber.grab.return_value = screenshot
-        config = SimpleNamespace(enable_windows_ui=False, enable_ocr=False)
-        engine = PerceptionEngine(config)
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
 
-        with patch("wave_app.perception.mss.mss", return_value=fake_grabber) as create:
-            first, first_width, first_height = engine.capture()
-            second, second_width, second_height = engine.capture()
-            engine.close()
+        with patch("wave_app.perception.platform.system", return_value="Linux"), \\
+             patch("wave_app.perception.mss.mss", return_value=fake_grabber) as create:
+            captured, width, height = engine.capture()
 
         create.assert_called_once_with()
-        self.assertEqual(fake_grabber.grab.call_count, 2)
+        fake_grabber.grab.assert_called_once_with(fake_grabber.monitors[0])
         fake_grabber.close.assert_called_once_with()
-        self.assertEqual((first_width, first_height), (20, 12))
-        self.assertEqual((second_width, second_height), (20, 12))
-        self.assertEqual(first.shape, (12, 20, 3))
-        self.assertEqual(second.shape, (12, 20, 3))
-        self.assertIsNone(engine._grabber)
+        self.assertEqual((width, height), (20, 12))
+        self.assertEqual(captured.shape, (12, 20, 3))
 
     def test_close_is_safe_before_first_capture(self):
         from wave_app.perception import PerceptionEngine
