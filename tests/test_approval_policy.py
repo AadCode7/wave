@@ -104,7 +104,7 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
             "target_label": "Query",
         }, model))
 
-    def test_ask_skill_auto_approves_only_with_visible_question_and_submit_controls(self):
+    def test_ask_skill_submission_always_requires_explicit_approval(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
         model = {**self.model, "elements": [dict(item) for item in self.model["elements"]]}
         model["elements"].extend([
@@ -134,8 +134,6 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
             "target_label": "Question",
             "arguments": {"question": "Explain metformin."},
         }
-        self.assertTrue(should_auto_approve_pharmarag_step(step, model))
-        model["elements"].pop()
         self.assertFalse(should_auto_approve_pharmarag_step(step, model))
 
     def test_set_strategies_skill_requires_both_visible_implemented_options(self):
