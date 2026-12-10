@@ -5,6 +5,7 @@ import ctypes
 import logging
 import platform
 import time
+from urllib.parse import urlsplit, urlunsplit
 from threading import Event
 from queue import Empty, Queue
 from datetime import datetime, timezone
@@ -57,6 +58,11 @@ def _pharmarag_address_value(control_type: str, control_name: str, value: str) -
         return ""
     if not candidate.casefold().startswith(("http://", "https://")):
         candidate = "https://" + candidate
+    try:
+        parts = urlsplit(candidate)
+        candidate = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    except ValueError:
+        return ""
     return candidate[:500]
 
 
