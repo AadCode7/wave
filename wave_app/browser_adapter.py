@@ -342,6 +342,8 @@ class ChromeCdpAdapter:
             raise BrowserAdapterError("The target has no direct DOM evidence; use the desktop provider.")
         target_label = str(step.get("target_label") or target.get("text") or "").strip()
         target_role = str(target.get("role") or "")
+        if not target.get("actionable"):
+            raise BrowserAdapterError("The Screen Model target is not marked actionable.")
         original_url = self._last_url
 
         fresh_page = self._active_page()
@@ -372,6 +374,8 @@ class ChromeCdpAdapter:
         ]
 
         if operation == "type_text":
+            if target_role != "input" or item.get("tag") not in {"input", "textarea"}:
+                raise BrowserAdapterError("Browser fill requires a directly observed text input or textarea.")
             value = str(step.get("text_value") or "")
             if not value or len(value) > 2000 or any(ord(ch) < 32 for ch in value):
                 raise BrowserAdapterError("Browser fill accepts non-empty, single-line text up to 2,000 characters.")
@@ -383,6 +387,8 @@ class ChromeCdpAdapter:
                 raise BrowserAdapterError("The browser input did not retain the requested text.")
             verified = True
         elif operation == "select_option":
+            if target_role != "input" or item.get("tag") != "select":
+                raise BrowserAdapterError("Native option selection requires a visible HTML select control.")
             option_label = str(step.get("option_label") or step.get("value") or "").strip()
             options = (item.get("state") or {}).get("option_labels") or []
             if not option_label or option_label not in options:
@@ -393,12 +399,18 @@ class ChromeCdpAdapter:
             if not verified:
                 raise BrowserAdapterError("The native select value did not match the requested option.")
         elif operation in {"click", "select_control"}:
+            if target_role not in {"interactive_control", "input"}:
+                raise BrowserAdapterError("Browser clicks require a directly observed actionable control.")
             locator.click(timeout=5000)
             verified = False
         elif operation == "double_click":
+            if target_role != "interactive_control":
+                raise BrowserAdapterError("Browser double-click requires an actionable interactive control.")
             locator.dblclick(timeout=5000)
             verified = False
         elif operation == "press_key":
+            if target_role not in {"input", "interactive_control"}:
+                raise BrowserAdapterError("Browser key navigation requires a grounded input or interactive control.")
             key = str(step.get("key") or "").strip()
             allowed = {"ENTER", "TAB", "ESC", "SPACE", "UP", "DOWN", "HOME", "END", "PAGEUP", "PAGEDOWN", "LEFT", "RIGHT"}
             if key.upper() not in allowed:
