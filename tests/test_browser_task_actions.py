@@ -135,6 +135,14 @@ class NativeSelectSupervisorActionTests(unittest.TestCase):
         }
         return model
 
+    def test_visible_target_inventory_exposes_only_implemented_options(self):
+        from wave_app.task_interpreter import visible_target_inventory
+        model = self._pharmarag_skill_model()
+        inventory = visible_target_inventory(model)
+        retrieval = next(item for item in inventory if item["label"] == "Retrieval strategy")
+        self.assertEqual(retrieval["options"], ["Hybrid"])
+        self.assertNotIn("GraphRAG — coming next", retrieval["options"])
+
     def test_set_strategies_skill_uses_exact_implemented_options(self):
         model = self._pharmarag_skill_model()
         actions, _, _ = _normalise_actions({
