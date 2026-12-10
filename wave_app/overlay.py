@@ -960,7 +960,7 @@ class WaveOverlay(QWidget):
     def toggle_pause(self) -> None:
         self.paused = not self.paused
         self.worker.set_paused(self.paused)
-        self.status = "Paused" if self.paused else "Monitoring"
+        self.status = "Paused" if self.paused else "Ready for on-demand scan"
         logger.info("Monitoring %s", self.status.lower())
         self.update()
 
