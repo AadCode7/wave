@@ -464,6 +464,66 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["target_element_id"], "screen_query_nav")
         self.assertEqual(step["arguments"], {"section": "Query"})
 
+    def test_high_level_pharmarag_strategy_skill_grounds_to_native_select(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model(include_continue=False)
+        model["app_context"] = {
+            "application": "PharmaRAG",
+            "page": "query",
+            "page_state": "ready",
+        }
+        model["elements"].extend([
+            {
+                "id": "screen_retrieval",
+                "role": "input",
+                "element_type": "combobox",
+                "text": "Retrieval strategy",
+                "bounds": {"x": 100, "y": 100, "width": 200, "height": 30},
+                "confidence": 1.0,
+                "actionable": True,
+                "sources": ["dom"],
+                "state": {"implemented_option_labels": ["Hybrid"]},
+                "relationships": [],
+                "evidence": [{"id": "dom_retrieval", "source": "dom", "text": "Retrieval strategy"}],
+            },
+            {
+                "id": "screen_reranking",
+                "role": "input",
+                "element_type": "combobox",
+                "text": "Reranking strategy",
+                "bounds": {"x": 100, "y": 150, "width": 200, "height": 30},
+                "confidence": 1.0,
+                "actionable": True,
+                "sources": ["dom"],
+                "state": {"implemented_option_labels": ["None"]},
+                "relationships": [],
+                "evidence": [{"id": "dom_reranking", "source": "dom", "text": "Reranking strategy"}],
+            },
+        ])
+        action = {
+            "operation": "pharmarag_skill",
+            "skill": "set_strategies",
+            "arguments": {"retrieval": "Hybrid", "reranking": "None"},
+            "target": "Retrieval strategy",
+            "target_phrase": "Retrieval strategy",
+            "verb": "run PharmaRAG set_strategies",
+            "required_role": "input",
+            "target_kind": "input",
+            "text_value": "",
+            "option_label": "",
+            "key": "",
+            "direction": "",
+            "amount": 0,
+            "description": "Set PharmaRAG strategies",
+            "expected_outcome": "Both selected strategies match the requested labels",
+        }
+        state = manager.start("set PharmaRAG strategies", model, actions=[action], plan_source="gemini_vision")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "pharmarag_skill")
+        self.assertEqual(step["skill"], "set_strategies")
+        self.assertEqual(step["target_element_id"], "screen_retrieval")
+        self.assertEqual(step["arguments"], {"retrieval": "Hybrid", "reranking": "None"})
+
     def test_high_level_pharmarag_ask_skill_grounds_to_question_input(self):
         manager = ScreenTransitionManager()
         model = self.make_model(include_continue=False)
