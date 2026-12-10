@@ -568,3 +568,9 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Added the global `Ctrl+Shift+X` stop shortcut and an always-visible overlay stop hint. It cancels future actions and discards queued browser actions; an input call already in progress cannot be interrupted.
 - Added explicit PharmaRAG page-state classification for logged-out, access-denied, loading and unpopulated strategy-select states. Fixed page classification so the persistent Knowledge Base navigation link does not misclassify the Query page.
 - Added same-origin enforcement to automatic navigation and URL redaction for browser diagnostics.
+
+
+### Phase 3 trace and authorization records
+- Added a bounded 200-event workflow trace for sanitized observations, decisions, user/policy authorization, execution results, revalidation and stop events.
+- Persisted the trace in `diagnostics/latest_workflow.json` without copying typed field values.
+- Updated task-plan schema and workflow state to distinguish explicit user authorization from PharmaRAG low-risk policy authorization, and to record execution separately.
