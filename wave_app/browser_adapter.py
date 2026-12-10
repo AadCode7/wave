@@ -364,6 +364,15 @@ class ChromeCdpAdapter:
         """Execute one semantic browser action after fresh local DOM revalidation."""
         if not approved:
             raise BrowserAdapterError("Explicit approval is required for browser execution.")
+        app_context = screen_model.get("app_context") or {}
+        if str(app_context.get("application") or "").casefold() == "pharmarag":
+            page_state = str(app_context.get("page_state") or "unknown").casefold()
+            if page_state in {"logged_out", "access_denied", "loading"}:
+                raise BrowserAdapterError(
+                    f"PharmaRAG is in the '{page_state}' state; browser actions are blocked."
+                )
+            if page_state == "selects_not_populated" and step.get("operation") == "select_option":
+                raise BrowserAdapterError("PharmaRAG strategy options are not populated; rescan before selecting.")
         if self._page is None or not self.connected:
             raise BrowserAdapterError("The Chrome browser adapter is not connected.")
 
