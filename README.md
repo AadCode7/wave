@@ -62,8 +62,8 @@ python run.py
 
 | Shortcut | Action |
 |---|---|
-| F8 | Pause / resume monitoring |
-| F9 | Request an immediate scan (queued safely even if a scan is already running) |
+| F8 | Pause / resume perception requests |
+| F9 | Request an immediate scan (queued safely even if a scan is already running) |\n| F6 | Approve the pending action without switching focus to WAVE |\n| F7 | Mark the pending action as completed manually |\n| Esc | Cancel the pending approval (only while an approval prompt is open) |
 | F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
 | Ctrl + Shift + Space | Ask a question about the screen (Gemini required) |
 | Ctrl + I | Run an instruction as a multi-screen workflow (each click requires approval) |
@@ -94,7 +94,7 @@ Press Ctrl+I or choose **Plan a task / execute approved steps** from the system 
 
 After the instruction dialog closes, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
 
-Each proposed step has an operation-specific approval dialog. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
+Each proposed step has an operation-specific approval prompt. The prompt is non-modal and does not accept keyboard focus; F6 approves, F7 records manual completion and Esc cancels. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
 
 A click can target a visible UI Automation control, OCR text, or a non-actionable UI Automation text node. The matcher tolerates generic descriptor typos such as `buttton`. It does not require OCR confidence to cross a fixed threshold; instead, it requires directly observed text, valid coordinates and explicit approval. If multiple occurrences match, WAVE displays their labels, positions and roles so you can choose the intended occurrence. Text clicks are coordinate clicks, not proof that the text is a hyperlink. Focusing an input only places the cursor. WAVE can type exact user-supplied, single-line text into a directly observed input using the Windows Unicode keyboard-input API, send allowlisted keyboard shortcuts and perform bounded scrolling. Production typing uses Unicode scan-code events rather than depending on the active keyboard layout; the input click is followed by a short focus-settle delay. A successful SendInput call confirms that Windows accepted the keyboard events, not that the application committed the value. If typing still fails in a particular app, inspect the post-action screen and `logs/wave.log`. Typing is limited to 2,000 characters, inserts at the current caret, and does not clear existing field contents. Newlines and tabs must be sent as separate, explicitly approved key actions. It does not drag, submit forms or run unattended batches. Double-click is supported only for directly observed actionable controls, including folder/list items. Each action requires separate approval and is followed by a fresh screen capture.
 
@@ -119,7 +119,7 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.8-flash
 GEMINI_TIMEOUT_SECONDS=35
 ```
-Use a Gemini model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Gemini only for user-initiated task supervision/replanning or screen questions; ordinary background monitoring remains local. Replanning occurs at workflow decision points, not on every background scan.
+Use a Gemini model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables the existing screen-question feature. Screenshots and visible text are sent to Gemini only for user-initiated task supervision/replanning or screen questions; passive idle time does not trigger repeated screen scans; the worker captures once at startup and then waits for F9 or workflow-driven scan requests. Replanning occurs at workflow decision points, not on every background scan.
 
 ### Current approved action vocabulary
 
@@ -146,7 +146,7 @@ WAVE_ENABLE_WINDOWS_UI=true
 WAVE_MAX_OCR_ITEMS=160
 WAVE_OCR_LANGUAGE=eng
 ```
-Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. F9 requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the F9 request, both OCR passes, detected text-region count and UI Automation count.
+Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. F9 requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the F9 request, both OCR passes, detected text-region count and UI Automation count. After the startup capture, perception is event-driven rather than polling every 1.2 seconds.
 
 The planner understands `double-click DSP`, `click DSP twice`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the approval dialog closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
 
@@ -238,3 +238,12 @@ For `Type ... into Notepad`, WAVE activates Notepad first if needed, captures it
 
 This app profile is intentionally limited to Notepad. It does not infer that an arbitrary blank rectangle in another application is editable. General visual region detection and segmentation are future work; they will still need to be grounded against application context and local validation.
 
+
+
+## Event-driven scanning and PharmaRAG approval policy
+
+WAVE performs one startup capture, then waits for explicit scan requests. F9 remains the manual refresh key. Task start, approval handoff, post-action verification, target recovery and screen-aware replanning request their own captures. OCR and UI Automation are not run continuously while the desktop is idle.
+
+Chrome's page-level UIA `Document` node is retained as document text, not converted into an editable input. Only directly observed UIA `Edit` controls and the narrowly scoped Notepad canvas profile can become desktop typing targets. The default UIA traversal ceiling is now 1,500 elements and can be adjusted with `WAVE_MAX_UIA_ITEMS`.
+
+PharmaRAG low-risk auto-approval is enabled by default but tightly scoped to the observed `pharmarag.vercel.app` host. It covers navigation to the Query/Knowledge Base sections, visible retrieval/reranking strategy controls and typing into the question field. Query submission, publishing, deletion, re-embedding, sign-out and all actions outside this exact allowlist still require explicit approval. Set `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=false` to disable the policy.
