@@ -173,6 +173,7 @@ class WaveOverlay(QWidget):
         menu.addAction("Disconnect Chrome (leave Chrome open)", self.worker.disconnect_browser)
         menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
         menu.addAction("Plan a task / execute approved steps", self.plan_task)
+        menu.addAction("Stop current workflow (Ctrl+Shift+X)", self.stop_workflow)
         menu.addAction("Ask about screen", self.ask_about_screen)
         menu.addAction("Pause / Resume", self.toggle_pause)
         menu.addSeparator()
@@ -207,6 +208,7 @@ class WaveOverlay(QWidget):
         self.hotkeys.approve_action.connect(lambda: self._resolve_approval("approve"))
         self.hotkeys.manual_action.connect(lambda: self._resolve_approval("manual"))
         self.hotkeys.cancel_approval.connect(lambda: self._resolve_approval("cancel"))
+        self.hotkeys.stop_workflow.connect(self.stop_workflow)
         self._answer_ready.connect(self._show_answer)
         self._task_plan_ready.connect(self._on_task_plan_ready)
 
@@ -1011,6 +1013,28 @@ class WaveOverlay(QWidget):
         self.status = "Scan error"
         logger.error("Perception status: %s", message)
 
+    def stop_workflow(self) -> None:
+        """Stop future workflow actions and discard actions not yet dispatched."""
+        self._pending_instruction = None
+        self._pending_instruction_after = None
+        self._pending_approved_step = None
+        self._pending_approved_after = None
+        self._planning_request_id += 1
+        self._task_planning_active = False
+        if self._approval_dialog is not None:
+            dialog, self._approval_dialog = self._approval_dialog, None
+            self._approval_buttons = {}
+            dialog.close()
+        cancelled = self.worker.cancel_pending_browser_actions()
+        try:
+            self.workflow_manager.cancel()
+            self._persist_workflow_state()
+        except Exception:
+            logger.exception("Could not persist workflow stop")
+        self.status = "Workflow stopped by user"
+        logger.warning("Workflow stop requested; discarded %d queued browser action(s)", cancelled)
+        self.update()
+
     def toggle_pause(self) -> None:
         self.paused = not self.paused
         self.worker.set_paused(self.paused)
@@ -1117,7 +1141,7 @@ class WaveOverlay(QWidget):
         painter.drawEllipse(QPointF(fx, fy), 4.0, 4.0)
         painter.setPen(QColor(160, 225, 235, 190))
         painter.setFont(QFont("Segoe UI", 9))
-        painter.drawText(18, 28, f"WAVE  |  {self.status.upper()}  |  ELEMENTS {len(self.element_points)}")
+        painter.drawText(18, 28, f"WAVE  |  {self.status.upper()}  |  ELEMENTS {len(self.element_points)}  |  F9 SCAN  |  CTRL+SHIFT+X STOP")
         painter.end()
 
     def closeEvent(self, event) -> None:
