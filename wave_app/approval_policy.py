@@ -27,8 +27,9 @@ def should_auto_approve_pharmarag_step(
 ) -> bool:
     """Approve only low-risk, directly observed PharmaRAG navigation/form actions.
 
-    Query submission and all data-mutating operations intentionally remain
-    approval-gated. The policy is tied to the exact allowlisted host and a
+    Generic query-submit clicks and all data-mutating operations intentionally
+    remain approval-gated. The bounded read-only ask skill has its own visible-
+    control checks. The policy is tied to the exact allowlisted host and a
     currently observed actionable element.
     """
     if not enabled:
