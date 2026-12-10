@@ -19,7 +19,7 @@ from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "select_option", "press_key", "scroll", "activate_window"}
+_ALLOWED_OPERATIONS = {"click", "double_click", "type_text", "select_option", "pharmarag_skill", "press_key", "scroll", "activate_window"}
 _MAX_ACTIONS = 1
 _MAX_FALLBACK_ACTIONS = 15
 _MAX_VISIBLE_TARGETS = 120
@@ -310,7 +310,13 @@ def _normalise_actions(
                 f"PharmaRAG is in the '{page_state}' state. WAVE will not execute actions until the page is ready."
             )
         if page_state == "selects_not_populated" and any(
-            isinstance(action, dict) and action.get("operation") == "select_option"
+            isinstance(action, dict) and (
+                action.get("operation") == "select_option"
+                or (
+                    action.get("operation") == "pharmarag_skill"
+                    and str(action.get("skill") or "").casefold() == "set_strategies"
+                )
+            )
             for action in raw_actions
         ):
             raise ValueError("PharmaRAG strategy options are not populated yet; rescan before selecting an option.")
@@ -327,6 +333,8 @@ def _normalise_actions(
             raise ValueError(f"Action {index} uses unsupported operation '{operation}'.")
         target = " ".join(str(raw.get("target") or "").split())[:160]
         value = str(raw.get("value") or "")
+        skill = str(raw.get("skill") or "").strip().casefold()
+        skill_arguments = raw.get("arguments") if isinstance(raw.get("arguments"), dict) else {}
         key = " ".join(str(raw.get("key") or "").split()).upper()
         direction = str(raw.get("direction") or "").strip().casefold()
         try:
@@ -334,7 +342,7 @@ def _normalise_actions(
         except (TypeError, ValueError):
             amount = 0
 
-        if operation in {"click", "double_click", "type_text", "select_option", "activate_window"} and not target:
+        if operation in {"click", "double_click", "type_text", "select_option", "activate_window", "pharmarag_skill"} and not target:
             raise ValueError(f"Action {index} requires a visible target label.")
         if operation in {"type_text", "select_option"} and not value:
             raise ValueError(f"Action {index} requires an exact text or option value.")
@@ -359,9 +367,74 @@ def _normalise_actions(
         if len(value) > 2000:
             raise ValueError(f"Action {index} contains text longer than 2000 characters.")
 
+        grounding_operation = operation
+        if operation == "pharmarag_skill":
+            if str(app_context.get("application") or "").casefold() != "pharmarag":
+                raise ValueError("PharmaRAG skills can only be used on a recognized PharmaRAG page.")
+            if skill not in {"go_to", "set_strategies", "ask"}:
+                raise ValueError(f"Unsupported PharmaRAG skill '{skill}'.")
+            grounding_operation = {
+                "go_to": "click",
+                "set_strategies": "select_option",
+                "ask": "type_text",
+            }[skill]
         if operation != "activate_window":
-            target = _canonical_visible_target(target, operation, screen_model)
+            target = _canonical_visible_target(target, grounding_operation, screen_model)
         option_label = ""
+        if operation == "pharmarag_skill":
+            elements = (screen_model or {}).get("elements", [])
+            target_matches = [
+                item for item in elements
+                if _normalise_label(item.get("text")) == _normalise_label(target)
+                and item.get("actionable")
+                and "dom" in (item.get("sources") or [])
+            ]
+            if len(target_matches) != 1:
+                raise ValueError("A PharmaRAG skill requires one unique visible DOM target.")
+            target_element = target_matches[0]
+            if skill == "go_to":
+                section = str(skill_arguments.get("section") or target).strip()
+                if section.casefold() not in {"query", "knowledge base"} or _normalise_label(section) != _normalise_label(target):
+                    raise ValueError("go_to must target the visible Query or Knowledge Base navigation link.")
+                if target_element.get("role") != "interactive_control" or target_element.get("element_type") not in {"hyperlink", "button"}:
+                    raise ValueError("go_to requires a visible navigation link or button.")
+                if target_element.get("element_type") == "hyperlink" and (target_element.get("state") or {}).get("same_origin_link") is not True:
+                    raise ValueError("go_to only accepts a same-origin navigation link.")
+                skill_arguments = {"section": section}
+            elif skill == "set_strategies":
+                retrieval = str(skill_arguments.get("retrieval") or "").strip()
+                reranking = str(skill_arguments.get("reranking") or "").strip()
+                if target_element.get("role") != "input" or target_element.get("element_type") != "combobox":
+                    raise ValueError("set_strategies requires the visible Retrieval strategy select.")
+                if retrieval not in ((target_element.get("state") or {}).get("option_labels") or []):
+                    raise ValueError("The requested retrieval option is not currently visible.")
+                rerank_matches = [
+                    item for item in elements
+                    if _normalise_label(item.get("text")) == "reranking strategy"
+                    and item.get("role") == "input"
+                    and item.get("element_type") == "combobox"
+                    and item.get("actionable")
+                    and "dom" in (item.get("sources") or [])
+                ]
+                if len(rerank_matches) != 1 or reranking not in ((rerank_matches[0].get("state") or {}).get("option_labels") or []):
+                    raise ValueError("The requested reranking option is not currently visible.")
+                skill_arguments = {"retrieval": retrieval, "reranking": reranking}
+            elif skill == "ask":
+                question = str(skill_arguments.get("question") or "")
+                if not question.strip() or len(question) > 2000 or any(ord(ch) < 32 for ch in question):
+                    raise ValueError("ask requires a non-empty single-line question of at most 2,000 characters.")
+                if target_element.get("role") != "input" or target_element.get("element_type") not in {"edit", "input"}:
+                    raise ValueError("ask requires the visible PharmaRAG question input.")
+                submit_targets = [
+                    item for item in elements
+                    if _normalise_label(item.get("text")) in {"ask", "submit", "run query"}
+                    and item.get("role") == "interactive_control"
+                    and item.get("actionable")
+                    and "dom" in (item.get("sources") or [])
+                ]
+                if len(submit_targets) != 1:
+                    raise ValueError("ask requires one visible PharmaRAG query-submit control.")
+                skill_arguments = {"question": question}
         if operation == "select_option":
             matches = [
                 item for item in (screen_model or {}).get("elements", [])
@@ -378,6 +451,10 @@ def _normalise_actions(
                 raise ValueError("The requested option is not in the current DOM select option inventory.")
         if operation == "activate_window":
             verb, role = "activate window", "application_window"
+        elif operation == "pharmarag_skill":
+            verb, role = f"run PharmaRAG {skill}", (
+                "interactive_control" if skill == "go_to" else "input"
+            )
         elif operation == "click":
             verb, role = "click", "any"
         elif operation == "double_click":
@@ -398,6 +475,8 @@ def _normalise_actions(
             "value": value,
             "text_value": value if operation == "type_text" else "",
             "option_label": option_label,
+            "skill": skill,
+            "arguments": skill_arguments,
             "key": key,
             "direction": direction,
             "amount": amount,
