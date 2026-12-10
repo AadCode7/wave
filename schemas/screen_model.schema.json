@@ -289,6 +289,16 @@
                 "unknown"
               ]
             },
+            "page_state": {
+              "enum": [
+                "ready",
+                "loading",
+                "logged_out",
+                "access_denied",
+                "selects_not_populated",
+                "unknown"
+              ]
+            },
             "controls_reference": {
               "type": "object"
             },
