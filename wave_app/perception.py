@@ -398,7 +398,7 @@ class PerceptionEngine:
                     continue
 
                 for control in descendants:
-                    if added >= 250:
+                    if added >= self.config.max_uia_items:
                         break
                     try:
                         text = (control.window_text() or "").strip()
@@ -445,7 +445,7 @@ class PerceptionEngine:
                         }
                         snapshot.add_element(ScreenElement(
                             element_id=f"uia_{added:03d}",
-                            element_type=("edit" if control_type == "Document" else control_type.lower()),
+                            element_type=control_type.casefold(),
                             text=text[:300],
                             bounds=(rect.left, rect.top, width, height),
                             confidence=1.0,
@@ -517,22 +517,24 @@ class PerceptionWorker(QThread):
     def run(self) -> None:
         logger.info("Perception worker started")
         self.status_changed.emit("Monitoring")
+        initial_scan = True
         while self._running:
             requested = self._scan_requested.is_set()
-            if self._paused and not requested:
-                self.msleep(100)
+            if not initial_scan and not requested:
+                # Event-driven perception: after the startup capture, do not
+                # repeatedly OCR/UIA-scan an unchanged desktop. F9, task
+                # transitions and explicit refresh requests wake this worker.
+                self._scan_requested.wait(0.2)
+                requested = self._scan_requested.is_set()
+            if self._paused and not requested and not initial_scan:
                 continue
             if requested:
                 self._scan_requested.clear()
+            initial_scan = False
             try:
                 snapshot, frame = self.engine.scan_once()
                 self.snapshot_ready.emit(snapshot, frame)
             except Exception as exc:
                 logger.exception("Screen scan failed")
                 self.scan_failed.emit(str(exc))
-            # Do not add the normal polling delay when F9/tray requested a
-            # scan while the current capture was still running.
-            if self._scan_requested.is_set():
-                continue
-            self.msleep(self.config.capture_interval_ms)
         logger.info("Perception worker stopped")
