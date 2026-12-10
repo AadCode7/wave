@@ -25,6 +25,7 @@ from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
 from wave_app.action_executor import ActionExecutionError, execute_approved_step
+from wave_app.approval_policy import should_auto_approve_pharmarag_step
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,8 @@ class WaveOverlay(QWidget):
         self._pending_instruction_after: datetime | None = None
         self._pending_approved_step: dict | None = None
         self._pending_approved_after: datetime | None = None
+        self._approval_dialog = None
+        self._approval_buttons: dict[object, str] = {}
         self._planning_request_id = 0
         self._task_planning_active = False
         self._gemini_retry_not_before = 0.0
@@ -197,6 +200,9 @@ class WaveOverlay(QWidget):
         self.hotkeys.plan_task.connect(self.plan_task)
         self.hotkeys.save_diagnostics.connect(self.save_capture_diagnostics)
         self.hotkeys.quit_requested.connect(QApplication.quit)
+        self.hotkeys.approve_action.connect(lambda: self._resolve_approval("approve"))
+        self.hotkeys.manual_action.connect(lambda: self._resolve_approval("manual"))
+        self.hotkeys.cancel_approval.connect(lambda: self._resolve_approval("cancel"))
         self._answer_ready.connect(self._show_answer)
         self._task_plan_ready.connect(self._on_task_plan_ready)
 
@@ -761,45 +767,94 @@ class WaveOverlay(QWidget):
                 "WAVE cannot verify that it is a hyperlink or clickable element. "
                 "Approve only if this exact text is where you intend to click."
             )
+        # PharmaRAG's narrowly scoped policy can skip the prompt for safe
+        # navigation, strategy selection and question-field entry. The action
+        # still waits for a new capture and is re-grounded by the executor.
+        if self.config.auto_approve_pharmarag_low_risk and self.snapshot is not None:
+            current_model = build_screen_model(self.snapshot)
+            if should_auto_approve_pharmarag_step(
+                step, current_model, enabled=self.config.auto_approve_pharmarag_low_risk
+            ):
+                self._queue_approved_step(step, "PharmaRAG low-risk policy")
+                return
+
         dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
+        dialog.setWindowModality(Qt.WindowModality.NonModal)
+        dialog.setWindowFlags(
+            dialog.windowFlags()
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+        )
+        dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         execute_button = dialog.addButton(
             approval_label, QMessageBox.ButtonRole.AcceptRole
         )
         manual_button = dialog.addButton(
-            "I'll perform it manually", QMessageBox.ButtonRole.ActionRole
+            "I'll perform it manually (F7)", QMessageBox.ButtonRole.ActionRole
         )
         cancel_button = dialog.addButton(
-            "Cancel workflow", QMessageBox.ButtonRole.RejectRole
+            "Cancel workflow (Esc)", QMessageBox.ButtonRole.RejectRole
         )
-        dialog.exec()
-        if dialog.clickedButton() is execute_button:
-            # QMessageBox is the foreground window while its modal loop is
-            # open. Close it first, then validate against a capture that began
-            # afterward so the executor sees the real application foreground.
-            self._pending_approved_step = json.loads(json.dumps(step))
-            self._pending_approved_after = datetime.now(timezone.utc)
-            self.status = "Approval received; revalidating target"
-            logger.info(
-                "User approved %s; waiting for post-dialog capture: step=%d target=%s",
-                step["operation"], step["step"], step["target_element_id"],
-            )
-            self.worker.request_scan()
-            self.update()
-        elif dialog.clickedButton() is manual_button:
+        for button in (execute_button, manual_button, cancel_button):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._approval_dialog = dialog
+        self._approval_buttons = {
+            execute_button: "approve",
+            manual_button: "manual",
+            cancel_button: "cancel",
+        }
+        dialog.buttonClicked.connect(self._on_approval_button_clicked)
+        dialog.setText(
+            message + "\\n\\nHotkeys: F6 approve | F7 mark manually completed | Esc cancel"
+        )
+        self.status = "Waiting for approval (F6) without switching away from the application"
+        dialog.open()
+        self.update()
+
+    def _on_approval_button_clicked(self, button) -> None:
+        choice = self._approval_buttons.get(button)
+        if choice:
+            self._resolve_approval(choice)
+
+    def _queue_approved_step(self, step: dict, reason: str) -> None:
+        self._pending_approved_step = json.loads(json.dumps(step))
+        self._pending_approved_after = datetime.now(timezone.utc)
+        self.status = "Approval received; revalidating target"
+        logger.info(
+            "Action approved (%s); waiting for post-approval capture: step=%d target=%s",
+            reason, step["step"], step.get("target_element_id", ""),
+        )
+        self.worker.request_scan()
+        self.update()
+
+    def _resolve_approval(self, choice: str) -> None:
+        """Resolve the visible non-modal approval prompt or its global hotkey."""
+        dialog = self._approval_dialog
+        if dialog is None:
+            return
+        self._approval_dialog = None
+        self._approval_buttons = {}
+        dialog.close()
+
+        state = self.workflow_manager.to_dict()
+        plan = state.get("current_plan") or {}
+        steps = plan.get("steps") or []
+        step = steps[0] if steps else None
+        if choice == "approve" and step is not None:
+            self._queue_approved_step(step, "explicit user approval")
+        elif choice == "manual":
             try:
                 self.workflow_manager.confirm_step_completed()
                 self._persist_workflow_state()
                 self.status = "Waiting for fresh screen"
                 self.worker.request_scan()
-                logger.info(
-                    "User performed workflow step %d manually; requesting a fresh capture",
-                    step["step"],
-                )
+                logger.info("User performed workflow step manually; requesting a fresh capture")
                 self.update()
             except Exception as exc:
                 logger.exception("Could not advance workflow")
                 QMessageBox.warning(None, "WAVE workflow", str(exc))
-        elif dialog.clickedButton() is cancel_button:
+        elif choice == "cancel":
             self.workflow_manager.cancel()
             self._persist_workflow_state()
             self.status = "Workflow cancelled"
