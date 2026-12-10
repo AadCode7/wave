@@ -581,3 +581,5 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Escape is no longer intercepted globally, so it continues to close native Chrome dropdowns. Ctrl+Shift+X is the explicit workflow stop shortcut.
 
 - Added local gates in the supervisor normalizer and both desktop/browser executors: logged-out, access-denied and loading pages block actions; unpopulated strategy selects block option selection.
+
+- Integrated high-level `pharmarag_skill` actions into the supervisor, workflow planner, approval policy and browser executor: `go_to`, `set_strategies` and `ask`. They are accepted only when visible DOM targets and exact implemented options are grounded in the current Screen Model. The ask skill requires explicit approval and verifies the request trace ID/result before reporting completion.
