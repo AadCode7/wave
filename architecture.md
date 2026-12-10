@@ -191,7 +191,7 @@ The PerceptionWorker no longer polls the desktop at a fixed interval. It perform
 
 Chrome UIA `Document` elements remain document/text observations and are not mapped to the `input` role. Empty UIA `Edit` controls remain eligible input targets. The UIA traversal limit is configurable through `WAVE_MAX_UIA_ITEMS` and defaults to 1,500, replacing the former hard 250-element ceiling.
 
-The approval surface is a non-modal Qt tool window with `WindowDoesNotAcceptFocus` and `WA_ShowWithoutActivating`. F6 approves, F7 records manual completion and Esc cancels the pending approval. The action still waits for a new capture and passes the same foreground and target validation before execution.
+The approval surface is a non-modal Qt tool window with `WindowDoesNotAcceptFocus` and `WA_ShowWithoutActivating`. F6 approves, F7 records manual completion and Ctrl+Shift+X stops the workflow. Escape is deliberately not intercepted, so Chrome dropdowns continue to receive it. The action still waits for a new capture and passes the same foreground and target validation before execution.
 
 The PharmaRAG low-risk policy is a local allowlist, not a general unattended mode. It requires the current Screen Model to recognize PharmaRAG, direct UIA/DOM evidence for the target, and a visible `pharmarag.vercel.app` URL. It permits only Query/Knowledge Base navigation, visible retrieval/reranking strategy controls and question-field entry. Query submission and knowledge-base mutations remain approval-gated. The policy can be disabled with `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=false`.
 
