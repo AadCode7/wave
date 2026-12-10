@@ -78,7 +78,7 @@
           "target_bounds": {"$ref": "#/$defs/rect"},
           "evidence_ids": {"type": "array", "items": {"type": "string"}},
           "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 1}},
-          "requires_user_approval": {"const": true},
+          "requires_user_approval": {"type": "boolean"},
           "text_value": {"type": "string"},
           "option_label": {"type": "string"},
           "key": {"type": "string"},
@@ -95,9 +95,10 @@
       "type": "object",
       "required": ["required", "granted", "execution_performed"],
       "properties": {
-        "required": {"const": true},
-        "granted": {"const": false},
-        "execution_performed": {"const": false}
+        "required": {"type": "boolean"},
+        "granted": {"type": "boolean"},
+        "execution_performed": {"type": "boolean"},
+        "authorization_source": {"enum": ["user", "policy", "manual_user_action"]}
       },
       "additionalProperties": false
     },
