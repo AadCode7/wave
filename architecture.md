@@ -194,3 +194,14 @@ Chrome UIA `Document` elements remain document/text observations and are not map
 The approval surface is a non-modal Qt tool window with `WindowDoesNotAcceptFocus` and `WA_ShowWithoutActivating`. F6 approves, F7 records manual completion and Esc cancels the pending approval. The action still waits for a new capture and passes the same foreground and target validation before execution.
 
 The PharmaRAG low-risk policy is a local allowlist, not a general unattended mode. It requires the current Screen Model to recognize PharmaRAG, direct UIA/DOM evidence for the target, and a visible `pharmarag.vercel.app` URL. It permits only Query/Knowledge Base navigation, visible retrieval/reranking strategy controls and question-field entry. Query submission and knowledge-base mutations remain approval-gated. The policy can be disabled with `WAVE_AUTO_APPROVE_PHARMARAG_LOW_RISK=false`.
+
+
+## Browser perception and execution provider
+
+`browser_adapter.py` is an opt-in Playwright/CDP provider. The user explicitly connects from the tray menu after enabling Chrome's per-instance remote-debugging permission. The adapter connects through the existing Chrome channel and does not launch a browser or create a profile. The connection lives on the perception worker thread; observation and approved actions are serialized through that worker.
+
+When Chrome is foreground, the adapter contributes visible DOM observations to the same `ScreenSnapshot` used by OCR/UIA. DOM elements carry `source=dom`, semantic role, accessible name, visible/enabled/selected state, option labels and bounding boxes. Private XPath locators remain in the adapter's local map; the Screen Model contains only semantic labels and opaque evidence references. Browser URL evidence is redacted before entering the model or logs.
+
+The browser execution path is selected only when the approved target has direct DOM evidence. It verifies the current foreground window, re-reads the active visible tab, requires the URL to match the observed URL, and resolves exactly one current visible element with the same accessible name and semantic role. It supports click, double-click, fill, native select-option and allowlisted key actions. Text fill and native option selection have explicit value postconditions; clicks are recorded as dispatched, while a fresh Screen Model and supervisor decision verify the resulting page state.
+
+The tray offers explicit connect/disconnect actions. Disconnect stops the Playwright client and leaves Chrome open. If CDP is unavailable, the existing desktop OCR/UIA path remains in use. The standalone `python -m wave_app.browser_probe` command verifies attachment and lists only tab titles and redacted URLs. No PharmaRAG source files or APIs are modified.
