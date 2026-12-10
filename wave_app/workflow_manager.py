@@ -291,6 +291,14 @@ class ScreenTransitionManager:
             return f"type into {target}".strip()
         if operation == "select_option":
             return f"select {target}".strip()
+        if operation == "pharmarag_skill":
+            skill = action.get("skill")
+            if skill == "go_to":
+                return f"click {target}".strip()
+            if skill == "set_strategies":
+                return f"select {target}".strip()
+            if skill == "ask":
+                return f"type into {target}".strip()
         if operation == "focus_input":
             return f"type into {target}".strip()
         if operation == "click":
@@ -390,6 +398,10 @@ class ScreenTransitionManager:
             elif operation == "select_option":
                 step["operation"] = "select_option"
                 step["option_label"] = action.get("option_label", action.get("value", ""))
+            elif operation == "pharmarag_skill":
+                step["operation"] = "pharmarag_skill"
+                step["skill"] = action.get("skill", "")
+                step["arguments"] = dict(action.get("arguments") or {})
             elif operation == "activate_window":
                 step["operation"] = "activate_window"
             self.current_plan["instruction"] = self.instruction
