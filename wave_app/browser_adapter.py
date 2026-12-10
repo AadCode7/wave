@@ -749,7 +749,7 @@ class PharmaRAGBrowserSkills:
     def ask(self, question: str, *, approved: bool = False) -> dict[str, Any]:
         """Prepare and submit one query as a single explicitly approved skill."""
         if not approved:
-            raise BrowserAdapterError("The PharmaRAG ask skill requires explicit approval because it submits a query.")
+            raise BrowserAdapterError("The PharmaRAG ask skill requires local policy authorization or explicit approval.")
         self.prepare_question(question, approved=True)
         return self.submit_question(approved=True)
 
