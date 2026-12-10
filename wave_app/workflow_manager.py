@@ -1,8 +1,6 @@
 """Stateful workflow orchestration across user-approved actions and fresh captures.
 
-WAVE can execute one explicitly approved, validated desktop action per step. The
-manager itself never performs desktop I/O and always requires a newer screen
-capture before planning the next action.
+WAVE can execute one explicitly approved, validated desktop action per step. The manager itself never performs desktop I/O. It authorizes only one action at a time, records whether authorization came from the user or the narrow local policy, and requires a newer screen capture before planning the next action.
 """
 from __future__ import annotations
 
