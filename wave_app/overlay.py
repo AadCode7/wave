@@ -207,7 +207,6 @@ class WaveOverlay(QWidget):
         self.hotkeys.quit_requested.connect(QApplication.quit)
         self.hotkeys.approve_action.connect(lambda: self._resolve_approval("approve"))
         self.hotkeys.manual_action.connect(lambda: self._resolve_approval("manual"))
-        self.hotkeys.cancel_approval.connect(lambda: self._resolve_approval("cancel"))
         self.hotkeys.stop_workflow.connect(self.stop_workflow)
         self._answer_ready.connect(self._show_answer)
         self._task_plan_ready.connect(self._on_task_plan_ready)
@@ -818,7 +817,7 @@ class WaveOverlay(QWidget):
             "I'll perform it manually (F7)", QMessageBox.ButtonRole.ActionRole
         )
         cancel_button = dialog.addButton(
-            "Cancel workflow (Esc)", QMessageBox.ButtonRole.RejectRole
+            "Cancel workflow (Ctrl+Shift+X)", QMessageBox.ButtonRole.RejectRole
         )
         for button in (execute_button, manual_button, cancel_button):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -830,7 +829,7 @@ class WaveOverlay(QWidget):
         }
         dialog.buttonClicked.connect(self._on_approval_button_clicked)
         dialog.setText(
-            message + "\\n\\nHotkeys: F6 approve | F7 mark manually completed | Esc cancel"
+            message + "\\n\\nHotkeys: F6 approve | F7 mark manually completed | Ctrl+Shift+X stop"
         )
         self.status = "Waiting for approval (F6) without switching away from the application"
         dialog.open()
@@ -882,10 +881,7 @@ class WaveOverlay(QWidget):
                 logger.exception("Could not advance workflow")
                 QMessageBox.warning(None, "WAVE workflow", str(exc))
         elif choice == "cancel":
-            self.workflow_manager.cancel()
-            self._persist_workflow_state()
-            self.status = "Workflow cancelled"
-            self.update()
+            self.stop_workflow()
 
     def _show_workflow_blocker(self) -> None:
         state = self.workflow_manager.to_dict()
