@@ -254,7 +254,7 @@ class ChromeCdpAdapter:
             (
                 item for item in (snapshot.application_windows or [])
                 if item.get("foreground")
-                and str(item.get("process_name") or "").casefold() == "chrome.exe"
+                and str(item.get("process_name") or "").casefold().startswith("chrome")
             ),
             None,
         )
