@@ -84,8 +84,8 @@ def should_auto_approve_pharmarag_step(
         return (
             label in _ALLOWED_PHARMARAG_NAVIGATION
             and role == "interactive_control"
-            and element_type in {"hyperlink", "button", "tabitem"}
-            and (element_type != "hyperlink" or (target.get("state") or {}).get("same_origin_link") is True)
+            and element_type == "hyperlink"
+            and (target.get("state") or {}).get("same_origin_link") is True
         )
 
     return False
