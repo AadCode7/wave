@@ -301,6 +301,19 @@ def _normalise_actions(
         raise ValueError("The task interpreter returned no action without confirming completion.")
     if goal_complete and raw_actions:
         raise ValueError("A goal-complete response must not also contain a next action.")
+
+    app_context = (screen_model or {}).get("app_context") or {}
+    if str(app_context.get("application") or "").casefold() == "pharmarag":
+        page_state = str(app_context.get("page_state") or "unknown").casefold()
+        if page_state in {"logged_out", "access_denied", "loading"} and raw_actions:
+            raise ValueError(
+                f"PharmaRAG is in the '{page_state}' state. WAVE will not execute actions until the page is ready."
+            )
+        if page_state == "selects_not_populated" and any(
+            isinstance(action, dict) and action.get("operation") == "select_option"
+            for action in raw_actions
+        ):
+            raise ValueError("PharmaRAG strategy options are not populated yet; rescan before selecting an option.")
     if len(raw_actions) > _MAX_ACTIONS:
         logger.warning("Task supervisor returned %d actions; only the first will be considered.", len(raw_actions))
         raw_actions = raw_actions[:_MAX_ACTIONS]
