@@ -261,7 +261,7 @@ WAVE includes an opt-in Playwright/CDP browser provider. It attaches to the Chro
 
 To verify CDP attachment before using the workflow, run `python -m wave_app.browser_probe` from the repository directory. It prints tab titles and redacted URLs only. Disconnect from the tray menu with **Disconnect Chrome (leave Chrome open)**; this stops WAVE's Playwright client without closing Chrome.
 
-The browser provider adds visible DOM controls to the same Screen Model with `source=dom`, accessible names, roles, state and bounding boxes. Its XPath locators stay in the local adapter and are never sent to Gemini. Browser actions recheck the foreground window, current tab URL, unique visible label/role and enabled state immediately before execution. `fill` and native `select_option` verify the resulting input/selected option. Clicks report dispatch separately from a verified page postcondition.
+The browser provider adds visible DOM controls to the same Screen Model with `source=dom`, accessible names, roles, state and bounding boxes. It connects with Playwright's `no_defaults=True` option so it does not apply Playwright's default context overrides to your everyday Chrome session. Its XPath locators stay in the local adapter and are never sent to Gemini. Browser actions recheck the foreground window, current tab URL, unique visible label/role and enabled state immediately before execution. `fill` and native `select_option` verify the resulting input/selected option. Clicks report dispatch separately from a verified page postcondition.
 
 Chrome's CDP connection grants powerful access to the authenticated browser session, including page contents and session state. Connect only from a trusted local WAVE process and disconnect when browser automation is finished. The desktop OCR/UIA provider remains available when CDP is disconnected or the foreground application is not Chrome.
 
@@ -269,3 +269,6 @@ Chrome's CDP connection grants powerful access to the authenticated browser sess
 ## Workflow stop and hard step limit
 
 Every workflow is capped at 30 actions, including actions introduced during screen-aware replanning. The overlay always displays `Ctrl+Shift+X STOP`; the same shortcut is registered globally. It cancels future workflow actions, closes the pending approval prompt and discards browser actions that have not yet been dispatched. An input event already being sent by Windows or Chrome cannot be interrupted mid-call. Start a new task after the cap or stop is reached.
+
+
+Workflow diagnostics now retain a bounded, privacy-conscious trace of observations, decisions, authorizations and results in `diagnostics/latest_workflow.json`. The trace records screen timestamps, active window, element counts, roles, sources, selected target labels, operation outcomes and whether a postcondition was verified. It does not store typed field values.
