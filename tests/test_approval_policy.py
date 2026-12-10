@@ -65,6 +65,45 @@ class PharmaRAGApprovalPolicyTests(unittest.TestCase):
         step["option_label"] = "GraphRAG++"
         self.assertFalse(should_auto_approve_pharmarag_step(step, model))
 
+    def test_navigation_auto_approval_requires_same_origin_link_evidence(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": self.model["elements"] + [{
+            "id": "screen_0005",
+            "role": "interactive_control",
+            "element_type": "hyperlink",
+            "text": "Query",
+            "actionable": True,
+            "sources": ["dom"],
+            "state": {"same_origin_link": True},
+            "evidence": [{"source": "dom", "id": "dom_5"}],
+        }]}
+        step = {
+            "operation": "click",
+            "target_element_id": "screen_0005",
+            "target_label": "Query",
+        }
+        self.assertTrue(should_auto_approve_pharmarag_step(step, model))
+        model["elements"][-1]["state"]["same_origin_link"] = False
+        self.assertFalse(should_auto_approve_pharmarag_step(step, model))
+
+    def test_navigation_buttons_are_not_auto_approved(self):
+        from wave_app.approval_policy import should_auto_approve_pharmarag_step
+        model = {**self.model, "elements": self.model["elements"] + [{
+            "id": "screen_0005",
+            "role": "interactive_control",
+            "element_type": "button",
+            "text": "Query",
+            "actionable": True,
+            "sources": ["dom"],
+            "state": {},
+            "evidence": [{"source": "dom", "id": "dom_5"}],
+        }]}
+        self.assertFalse(should_auto_approve_pharmarag_step({
+            "operation": "click",
+            "target_element_id": "screen_0005",
+            "target_label": "Query",
+        }, model))
+
     def test_query_submission_is_never_auto_approved(self):
         from wave_app.approval_policy import should_auto_approve_pharmarag_step
         self.assertFalse(should_auto_approve_pharmarag_step({
