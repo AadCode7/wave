@@ -39,7 +39,7 @@ _DOM_SNAPSHOT_SCRIPT = r"""
     return "/" + parts.join("/");
   };
   const candidates = Array.from(document.querySelectorAll(
-    'input:not([type="password"]):not([type="file"]),textarea,select,button,a,[role],[contenteditable="true"],h1,h2,h3,label,p,li,th,td,summary'
+    'input:not([type="password"]):not([type="file"]),textarea,select,button,a,[role],[contenteditable="true"],h1,h2,h3,label,p,li,th,td,summary,#answer-text,#answer-documents,#query-result,#graph-context-panel,#upload-status,#upload-strategy-status,#selected-upload-config'
   ));
   const elements = [];
   for (const el of candidates) {
