@@ -603,4 +603,5 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 ### Deliberate scope
 - This phase does not enable typing, double-clicking, keyboard actions, scrolling, dropdown selection, submission or multi-action execution through the specialist graph.
 - A target being resolved means only that WAVE found a unique, directly evidenced clickable target. It does not mean the click has been executed or that the application completed the requested task.
-- Live Windows testing is still required. CI results must be checked before treating the implementation as verified.
+- GitHub Actions run [48726352785](https://github.com/AadCode7/wave/actions/runs/48726352785) passed: Python compilation succeeded and all 221 unit tests passed.
+- Live Windows testing is still required; CI does not validate real desktop clickability or the native capture backend.
