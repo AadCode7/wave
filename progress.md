@@ -544,4 +544,4 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Replaced modal per-step approval dialogs with a persistent panel action card. Separated the displayed proposal from the approved pending action so an unapproved proposal cannot trigger the execution handoff.
 - Added repeated explicit double-click regression cases for double click, double-click on, click twice and click twice on instructions.
 - Updated README and architecture documentation to describe text-only model requests and the right-side panel.
-- Automated validation: the repeated double-click parser regression and the full suite passed on the earlier code checkpoint. Re-run CI after the final focus-handoff changes; live-test repeated double-clicks, panel typing, approval/cancellation and rescan on Windows.
+- Automated validation after the final focus-handoff code: Python compilation passed and all 175 unit tests passed in GitHub Actions run 48771340027. The workflow used a Windows runner. Live desktop interaction still needs confirmation: repeated double-clicks, panel typing, approval/cancellation and rescan.
