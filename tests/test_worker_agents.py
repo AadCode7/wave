@@ -190,13 +190,15 @@ class ClickTargetWorkerTests(unittest.TestCase):
 
     def test_scroll_is_target_free_and_bounded(self):
         result = resolve_pointer_action(
-            {"operation": "scroll", "direction": "down", "amount": 20},
+            {"operation": "scroll", "target": "unneeded target", "target_phrase": "unneeded target", "direction": "down", "amount": 20},
             "Scroll down",
             self.make_model(),
         )
         self.assertEqual(result["status"], "resolved")
         self.assertEqual(result["action"]["direction"], "down")
         self.assertEqual(result["action"]["amount"], 8)
+        self.assertEqual(result["action"]["target"], "")
+        self.assertEqual(result["action"]["target_phrase"], "")
         self.assertEqual(result["target_label"], "")
         self.assertEqual(result["target_role"], "scroll_region")
 
