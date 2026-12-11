@@ -75,18 +75,6 @@ def _activate_application_window(title: str) -> str:
     return actual
 
 
-def _parse_capture_time(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
-
-
 def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     if screen_model.get("schema", {}).get("name") != "wave.screen_model":
         raise ActionExecutionError("The current capture is not a recognized WAVE Screen Model.")
