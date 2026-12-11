@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QLineEdit,
-    QPushButton, QFrame, QSizePolicy,
+    QPushButton, QFrame, QScrollArea,
 )
 
 
@@ -117,6 +117,11 @@ class WaveControlPanel(QWidget):
         ask_button = QPushButton("Ask WAVE")
         ask_button.clicked.connect(self._submit_question)
         body_layout.addWidget(ask_button)
+        self.answer_label = QLabel("")
+        self.answer_label.setObjectName("muted")
+        self.answer_label.setWordWrap(True)
+        self.answer_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        body_layout.addWidget(self.answer_label)
 
         body_layout.addWidget(self._separator())
         controls = QHBoxLayout()
@@ -163,8 +168,8 @@ class WaveControlPanel(QWidget):
         self.status_label.setText(text)
 
     def set_message(self, text: str) -> None:
-        self.step_label.setText(str(text))
-        self.step_label.setWordWrap(True)
+        self.answer_label.setText(str(text))
+        self.answer_label.setWordWrap(True)
 
     def set_step(self, step: dict | None, goal: str = "") -> None:
         if not step:
@@ -172,6 +177,7 @@ class WaveControlPanel(QWidget):
             self.approve_button.setEnabled(False)
             self.manual_button.setEnabled(False)
             self.cancel_button.setEnabled(False)
+            self.retry_button.setEnabled(False)
             return
         operation = str(step.get("operation") or "action").replace("_", " ")
         target = step.get("target_label") or "foreground application"
