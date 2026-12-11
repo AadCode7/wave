@@ -140,6 +140,7 @@ def prepare_text_entry_action(
     prepared["target_phrase"] = label
     prepared["value"] = value
     prepared["text_value"] = value
+    prepared["clear_before_type"] = True
     prepared["worker_role"] = "text_entry"
     prepared["worker_target_element_id"] = str(element.get("id") or "")
     return prepared, ""
