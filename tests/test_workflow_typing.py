@@ -19,6 +19,14 @@ class FakeMouse:
 class FakeKeyboard:
     def __init__(self):
         self.typed = []
+        self.pressed = []
+        self.released = []
+
+    def press(self, key):
+        self.pressed.append(key)
+
+    def release(self, key):
+        self.released.append(key)
 
     def type(self, value):
         self.typed.append(value)
@@ -119,6 +127,7 @@ class WorkflowTypingIntegrationTests(unittest.TestCase):
         self.assertEqual(step["target_element_id"], "email_input")
         self.assertEqual(step["target_label"], "Email")
         self.assertEqual(step["text_value"], typed_value)
+        self.assertTrue(step["clear_before_type"])
         self.assertTrue(step["requires_user_approval"])
 
         mouse, keyboard = FakeMouse(), FakeKeyboard()
@@ -137,6 +146,9 @@ class WorkflowTypingIntegrationTests(unittest.TestCase):
         self.assertEqual(keyboard.typed, [typed_value])
         self.assertEqual(result["mouse_click_count"], 1)
         self.assertTrue(result["input_text_sent"])
+        self.assertTrue(result["input_cleared"])
+        self.assertEqual(len(keyboard.pressed), 3)
+        self.assertEqual(len(keyboard.released), 3)
         self.assertEqual(result["input_character_count"], len(typed_value))
         self.assertNotIn("text_value", result)
 
