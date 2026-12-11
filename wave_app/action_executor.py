@@ -102,7 +102,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     expected_roles = {
         "focus_input": {"input"},
         "type_text": {"input"},
-        "select_control": {"interactive_control"},
+        "select_control": {"interactive_control", "input"},
         "double_click": {"interactive_control"},
         # A user-selected text hit can originate from OCR or a non-actionable
         # UIA node. The click is still a coordinate click on directly observed
