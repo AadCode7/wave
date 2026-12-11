@@ -9,7 +9,8 @@ from typing import Any
 from wave_app.config import AppConfig
 from wave_app.gemini_http import GeminiRateLimitError, build_gemini_request, open_gemini_url
 from wave_app.screen_graph import ScreenSnapshot
-from wave_app.screen_model import build_screen_model, concise_model_summary
+from wave_app.screen_model import build_screen_model
+from wave_app.task_interpreter import concise_screen_summary
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ class GeminiInterpreter:
                 "screen model only. Describe uncertainty when details are unclear. Do not claim "
                 "that an action was performed.\n\n"
                 f"User question: {str(question)[:1200]}\n\n"
-                f"Screen map:\n{concise_model_summary(build_screen_model(snapshot))[:7000]}"
+                f"Screen map:\n{concise_screen_summary(build_screen_model(snapshot), question, max_targets=24)[:7000]}"
             )
             payload = {
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
