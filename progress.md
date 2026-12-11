@@ -585,3 +585,22 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Integrated high-level `pharmarag_skill` actions into the supervisor, workflow planner, approval policy and browser executor: `go_to`, `set_strategies` and `ask`. They are accepted only when visible DOM targets and exact implemented options are grounded in the current Screen Model. The ask skill requires explicit user approval before submission, and verifies the visible result and request trace ID before reporting completion.
 
 - Added bounded retries for Gemini 502/503/504 responses. Persistent service outages now defer the workflow without invoking local fallback actions; retry-after delays beyond the short safety window are surfaced immediately.
+
+
+## 2026-12-11 - Supervisor-worker specialist orchestration
+
+### Implemented
+- Created `checkpoint_no_worker` from the exact pre-worker `main` commit `d8190b95a135355a7b045429c0976767a6916a4e`.
+- Added specialist worker contracts for Navigator, Text Entry, Option Selector, Submitter, Reader and Guard.
+- Added explicit LangGraph routing from Supervisor through Guard and the selected specialist, then through local target grounding and finalization.
+- Text Entry now inspects actionable input-role elements rather than treating arbitrary OCR text as a field. It rejects window-caption targets such as `Untitled`, resolves a unique blank UIA Edit or unlabelled DOM textarea through semantic labels, preserves the exact user text, and blocks when multiple plausible fields remain.
+- Extended the visible target inventory and deterministic task planner to represent unlabelled textareas and text inputs. Extended executor revalidation to recognize those semantic labels while still requiring direct UIA/DOM evidence, actionable state, valid bounds and a fresh Screen Model.
+- Option Selector validates the exact option against the current observed option inventory. Submitter requires a unique visible primary control or the approved PharmaRAG ask skill. Navigator cannot submit.
+- Added a read-only Gemini Reader path for screen-answer/source/trace extraction. It has no action interface.
+- Guard retains PharmaRAG logged-out, access-denied, loading and unpopulated-select gates. Existing workflow approval and ActionExecutor boundaries are unchanged.
+- Added worker and graph regression tests, including blank Notepad editor versus `Untitled`, unlabelled textarea, ambiguous fields, password/file input exclusion, exact option validation and Reader read-only delegation.
+- Fixed the non-Windows MSS test double to implement the context-manager protocol. The prior CI run had failed only this test after compilation succeeded.
+
+### Verification and limitations
+- GitHub Actions validation is running for this implementation.
+- No live Windows interaction has been executed by the repository update. The DXcam native access-violation crash remains a separate known issue and is not claimed fixed by this orchestration work.
