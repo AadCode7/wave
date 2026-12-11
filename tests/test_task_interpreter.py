@@ -152,6 +152,7 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(inventory[0]["label"], "Screen, sleep, & hibernate")
         self.assertTrue(inventory[0]["actionable"])
         self.assertIn("position", inventory[0])
+        self.assertEqual(inventory[0]["bounds"], {"x": 300, "y": 240, "width": 420, "height": 42})
 
     def test_rejects_application_window_title_as_click_target(self):
         model = self.make_screen_model()
