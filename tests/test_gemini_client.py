@@ -24,14 +24,15 @@ class GeminiInterpreterTests(unittest.TestCase):
         response.__enter__.return_value.read.return_value = json.dumps(response_payload).encode("utf-8")
         response.__exit__.return_value = False
         with (
-            patch("wave_app.gemini_client._encode_supervisor_image", return_value="encoded-image"),
             patch("wave_app.gemini_client.build_gemini_request", return_value=object()) as build_request,
             patch("wave_app.gemini_client.open_gemini_url", return_value=response),
         ):
-            answer = GeminiInterpreter(config).interpret("What is on screen?", snapshot, object())
+            answer = GeminiInterpreter(config).interpret("What is on screen?", snapshot)
         self.assertEqual(answer, "The screen shows a blank Notepad document.")
         payload = build_request.call_args.args[0]
-        self.assertIn("inlineData", payload["contents"][0]["parts"][1])
+        self.assertEqual(len(payload["contents"][0]["parts"]), 1)
+        self.assertIn("text", payload["contents"][0]["parts"][0])
+        self.assertNotIn("inlineData", json.dumps(payload))
 
     def test_screen_question_explains_missing_gemini_configuration(self):
         answer = GeminiInterpreter(AppConfig()).interpret(
