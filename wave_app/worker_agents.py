@@ -13,14 +13,14 @@ from wave_app.task_planner import build_task_plan
 
 _CLICKABLE_ROLES = {"interactive_control", "ui_control", "text"}
 _DIRECT_SOURCES = {"uia", "dom"}
-_DOUBLE_CLICK_INTENT = re.compile(r"\\bdouble[\\s-]+click\\b|\\bclick\\s+(?:it\\s+)?(?:twice|two\\s+times)\\b", re.I)
-_RIGHT_CLICK_INTENT = re.compile(r"\\bright[\\s-]+click\\b|\\bcontext[\\s-]+click\\b", re.I)
-_SCROLL_INTENT = re.compile(r"\\bscroll\\s+(up|down|left|right)\\b", re.I)
+_DOUBLE_CLICK_INTENT = re.compile(r"\bdouble[\s-]+click\b|\bclick\s+(?:it\s+)?(?:twice|two\s+times)\b", re.I)
+_RIGHT_CLICK_INTENT = re.compile(r"\bright[\s-]+click\b|\bcontext[\s-]+click\b", re.I)
+_SCROLL_INTENT = re.compile(r"\bscroll\s+(up|down|left|right)\b", re.I)
 _OPEN_FOLDER_INTENT = re.compile(
-    r"\\bopen\\b.{0,100}\\b(?:folder|directory)\\b|\\bopen\\s+(?:the\\s+)?(?:folder|directory)\\b",
+    r"\bopen\b.{0,100}\b(?:folder|directory)\b|\bopen\s+(?:the\s+)?(?:folder|directory)\b",
     re.I,
 )
-_OPEN_INTENT = re.compile(r"\\b(?:open|launch)\\b", re.I)
+_OPEN_INTENT = re.compile(r"\b(?:open|launch)\b", re.I)
 _DESKTOP_TITLES = {"desktop", "program manager", "windows desktop"}
 _DESKTOP_ITEM_TYPES = {"listitem", "treeitem", "shortcut", "application", "folder", "directory"}
 
