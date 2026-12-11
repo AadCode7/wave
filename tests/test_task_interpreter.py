@@ -271,11 +271,11 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["target"], "Continue")
 
 
-    def test_gemini_413_retries_once_without_screenshot(self):
+    def test_gemini_supervisor_sends_only_decoded_screen_text(self):
         config = AppConfig(
             enable_gemini=True,
             gemini_api_key="test-key",
-            gemini_model="test-vision-model",
+            gemini_model="test-text-model",
         )
         response_payload = {
             "candidates": [{
@@ -295,17 +295,9 @@ class TaskInterpreterTests(unittest.TestCase):
             response_payload
         ).encode("utf-8")
         response.__exit__.return_value = False
-        too_large = urllib.error.HTTPError(
-            "https://generativelanguage.googleapis.com/v1/models/test-vision-model:generateContent",
-            413,
-            "Payload Too Large",
-            {},
-            io.BytesIO(b"request too large"),
-        )
         with (
-            patch("wave_app.task_interpreter._encode_supervisor_image", return_value="encoded-image"),
             patch("wave_app.task_interpreter.build_gemini_request") as build_request,
-            patch("wave_app.task_interpreter.open_gemini_url", side_effect=[too_large, response]),
+            patch("wave_app.task_interpreter.open_gemini_url", return_value=response),
         ):
             build_request.side_effect = lambda payload, key, model: payload
             result = GeminiTaskDecomposer(config).decompose(
@@ -314,12 +306,12 @@ class TaskInterpreterTests(unittest.TestCase):
                 frame_bgr=object(),
             )
 
-        self.assertEqual(result["source"], "gemini_vision")
+        self.assertEqual(result["source"], "gemini_text")
         self.assertEqual(result["actions"][0]["target"], "Continue")
-        self.assertEqual(build_request.call_count, 2)
-        retry_content = build_request.call_args.args[0]["contents"][0]["parts"]
-        self.assertEqual(len(retry_content), 1)
-        self.assertIn("text", retry_content[0])
+        self.assertEqual(build_request.call_count, 1)
+        payload = build_request.call_args.args[0]
+        self.assertEqual(len(payload["contents"][0]["parts"]), 1)
+        self.assertNotIn("inlineData", json.dumps(payload))
 
     def test_gemini_rate_limit_defers_workflow_without_using_local_actions(self):
         from wave_app.gemini_http import GeminiRateLimitError
