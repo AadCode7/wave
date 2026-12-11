@@ -227,12 +227,7 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
             "trace": _trace(state, "ground", "rejected", feedback),
         }
 
-    if operation == "double_click":
-        instruction = f"double click {target}"
-    elif operation == "type_text":
-        instruction = f"type into {target}"
-    else:
-        instruction = f"click {target}"
+    instruction = f"click {target}"
 
     try:
         plan = build_task_plan(
@@ -296,6 +291,8 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
         "framework": "langgraph",
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
+        "worker_report": dict(state.get("worker_report") or {}),
+        "scope": "click_only",
         "grounded": (
             not bool(state.get("grounding_feedback"))
             and not bool(state.get("worker_feedback"))
