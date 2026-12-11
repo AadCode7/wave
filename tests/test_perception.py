@@ -369,7 +369,7 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
 
         create.assert_called_once_with()
         fake_grabber.grab.assert_called_once_with(fake_grabber.monitors[0])
-        fake_grabber.close.assert_called_once_with()
+        fake_grabber.__exit__.assert_called_once()
         self.assertEqual((width, height), (20, 12))
         self.assertEqual(captured.shape, (12, 20, 3))
 
