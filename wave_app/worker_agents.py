@@ -147,7 +147,16 @@ def resolve_pointer_action(
         except (TypeError, ValueError):
             amount = 3
         amount = min(8, max(1, amount))
-        normalized = {**action, "operation": "scroll", "direction": direction, "amount": amount}
+        normalized = {
+            **action,
+            "operation": "scroll",
+            "target": "",
+            "target_phrase": "",
+            "verb": "scroll",
+            "required_role": "any",
+            "direction": direction,
+            "amount": amount,
+        }
         return {
             "status": "resolved",
             "reason": "",
