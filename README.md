@@ -58,18 +58,11 @@ Wave now checks that the configured file exists before starting OCR and reports 
 python run.py
 ```
 
-## Hotkeys
+## Control panel
 
-| Shortcut | Action |
-|---|---|
-| F8 | Pause / resume monitoring |
-| F9 | Request an immediate scan (queued safely even if a scan is already running) |
-| F10 | Save latest screenshot and Screen Graph to `diagnostics/` |
-| Ctrl + Shift + Space | Ask a question about the screen (Gemini required) |
-| Ctrl + I | Run an instruction as a multi-screen workflow (each click requires approval) |
-| Ctrl + Shift + Q | Quit |
+WAVE opens a slightly transparent panel on the right side of the desktop. Enter a task and choose **Understand task**. Each proposed action appears in the panel with its operation, target and screen position. Choose **Approve** to execute one action, **I'll do this step manually** to advance after performing it yourself, or **Cancel workflow** to stop. **Rescan now**, **Pause/Resume**, **Ask WAVE**, **Save local diagnostics** and **Quit WAVE** replace the previous global hotkeys. The panel does not take foreground focus when clicked, so it should not replace the application WAVE is inspecting.
 
-The local audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` (raw observations) and `diagnostics/latest_screen_model.json` (normalized interpretation), replacing the previous files. The task planner writes `diagnostics/latest_task_plan.json`. These may contain private on-screen content. Inspect them locally and do not share them unless you are comfortable exposing the contents.
+The local diagnostic audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` and `diagnostics/latest_screen_model.json`. These files may contain private on-screen content and stay local unless you choose to share them.
 
 ## Understanding capture and recognition
 
@@ -77,7 +70,7 @@ There are three separate stages:
 
 1. **Capture:** MSS obtains a desktop image. Successful `SCAN #...` entries with dimensions and elapsed time confirm that the capture call returned an image.
 2. **Recognition:** Windows UI Automation and OCR turn the image/window into elements with text and bounding boxes. Look for `Windows UI Automation: N controls detected` and `OCR complete: N text regions detected`.
-3. **Visual verification:** Press F10. Open the saved PNG and JSON. The PNG should match the desktop (excluding the overlay where Windows capture exclusion works). The raw graph contains extracted observations. The screen model adds canonical elements, evidence links, normalized coordinates, role counts and cautious label-to-input relationships marked as inferred. Compare a few coordinates with visible buttons or text. A high element count alone does not prove accuracy.
+3. **Visual verification:** Use **Save local diagnostics** in the control panel. Open the saved PNG and JSON. The PNG should match the desktop (excluding the overlay where Windows capture exclusion works). The raw graph contains extracted observations. The screen model adds canonical elements, evidence links, normalized coordinates, role counts and cautious label-to-input relationships marked as inferred. Compare a few coordinates with visible buttons or text. A high element count alone does not prove accuracy.
 
 The normalized Screen Model is deterministic and local. Its concise `interpretation` section classifies the screen, lists the most relevant actionable controls, summarizes visible text and records uncertainties. Full evidence remains in `elements`. Its formal JSON Schema is maintained at `schemas/screen_model.schema.json`. It does not call an LLM. OCR/UIA evidence is retained, likely OCR/UIA duplicates are combined into one canonical element with both evidence records, and spatial label relationships are marked as inferred. The model schema is versioned (`wave.screen_model`, version `1.1`).
 
@@ -92,7 +85,7 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 Enter a goal in the right-side control panel and choose **Understand task**. Describe the outcome you want; you do not need to specify every click in advance. The configured supervisor proposes exactly one next action from task-relevant decoded screen text, UI roles and exact element bounds. No screenshot is attached. WAVE maps the proposed wording to labels actually observed on screen, grounds the target locally against Screen Model v1.1, and asks for approval. After the action, WAVE captures a new screen and asks the supervisor what to do next. It does not build a long, fixed action list or predict future coordinates.
 
-After the instruction dialog closes, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
+After you submit the instruction in the panel, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
 
 Each proposed step appears in the control panel with an operation-specific approval button. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
 
@@ -119,7 +112,7 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.8-flash
 GEMINI_TIMEOUT_SECONDS=35
 ```
-Use a Gemini model that supports image input and JSON response formatting in your account. WAVE does not choose or silently substitute a model. The same configuration also enables text-only screen questions. Screenshots and visible text are sent to Gemini only for user-initiated task supervision/replanning or screen questions; ordinary background monitoring remains local. Replanning occurs at workflow decision points, not on every background scan.
+Use a Gemini model that supports text input and JSON response formatting. WAVE sends only task-relevant decoded labels, UI roles, actionable flags and exact element bounds. No screenshot, JPEG, PNG or other image data is sent. Ordinary background monitoring remains local.
 
 ### Current approved action vocabulary
 
@@ -146,13 +139,13 @@ WAVE_ENABLE_WINDOWS_UI=true
 WAVE_MAX_OCR_ITEMS=160
 WAVE_OCR_LANGUAGE=eng
 ```
-Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. The panel's **Rescan now** button requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the F9 request, both OCR passes, detected text-region count and UI Automation count.
+Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. The panel's **Rescan now** button requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the panel rescan request, both OCR passes, detected text-region count and UI Automation count.
 
-The planner understands `double-click DSP`, `click DSP twice`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the approval dialog closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
+The planner understands `double-click DSP`, `click DSP twice`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the control panel closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
 
 ## Optional Gemini text reasoning
 
-Configure `WAVE_ENABLE_GROQ=true`, `GROQ_API_KEY`, and `GROQ_MODEL` in `.env`. Choose a vision model currently available to your Gemini account. Gemini is called only for user-initiated screen questions or task supervision/replanning. Screenshots and visible screen text leave the computer for those requests; do not use this feature on confidential screens unless you intend to share that content with the provider.
+Groq screen interpretation, if enabled, also receives decoded screen text and positions only. Neither provider receives screenshot or image payloads.
 
 Gemini HTTP 429 responses are retried up to two times using Retry-After or the provider's token/request reset headers. If the reset window is long, WAVE defers the request instead of blocking the desktop. A rate-limited response does not advance or mark a workflow step complete.
 
@@ -169,7 +162,7 @@ WAVE executes one explicitly approved action at a time: click, double-click, ver
 
 ## Controlled action execution
 
-WAVE's executor supports one explicitly approved left-click or double-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named visible text, or focus a visible input. When multiple same-label occurrences are present, WAVE asks you to select one before showing the approval dialog. OCR text is not guaranteed to be interactive; the approval dialog calls this out. It supports verified-input typing, allowlisted key presses and bounded scrolling. It does **not** submit forms or execute unattended batches. Double-clicks are supported for actionable controls.
+WAVE's executor supports one explicitly approved left-click or double-click at the centre of a directly observed target. This can select a semantic UI control, click explicitly named visible text, or focus a visible input. When multiple same-label occurrences are present, WAVE asks you to select one before showing the control panel. OCR text is not guaranteed to be interactive; the control panel calls this out. It supports verified-input typing, allowlisted key presses and bounded scrolling. It does **not** submit forms or execute unattended batches. Double-clicks are supported for actionable controls.
 
 For every step, WAVE displays the target and requires an explicit approval for that click. Before sending it, WAVE checks that the capture is no more than five seconds old, the foreground window still matches the captured application, the target's directly observed label, role and original position still identify the same control, and the click point is inside the captured screen. If UI Automation generated a different element ID, WAVE re-identifies the target by exact label and position rather than trusting the ID alone. Inferred labels are not executable. After a successful click, WAVE records the result and requires a fresh capture before planning the next step.
 
@@ -177,14 +170,14 @@ A click can have consequences inside the target application. Review the target a
 
 ### Approved-click handoff and target matching
 
-After you approve an action, WAVE closes the approval dialog and waits for a new capture before executing. This matters because the modal approval dialog temporarily becomes the foreground window; validating the old capture while that dialog is active would incorrectly identify WAVE rather than the target application as foreground. The fresh capture is revalidated for capture age and foreground application; target-based actions are also checked for label, role, original position and screen bounds. If any check fails, WAVE sends no new input and replans the same step.
+After you approve an action, WAVE closes the control panel and waits for a new capture before executing. This matters because the control panel does not take foreground focus; validating the old capture while that dialog is active would incorrectly identify WAVE rather than the target application as foreground. The fresh capture is revalidated for capture age and foreground application; target-based actions are also checked for label, role, original position and screen bounds. If any check fails, WAVE sends no new input and replans the same step.
 
 When the requested label exactly matches a visible target, exact matches take precedence over longer labels such as Sign In using Google. OCR and UI Automation records for the same exact-labelled, overlapping physical target are consolidated, with the semantic actionable control preferred. Separate controls at different positions remain ambiguous and require your selection.
 
 The completion dialog reports how many approved mouse clicks WAVE actually sent and how many steps you completed manually. A sent click is not proof that the application accepted it or completed the intended operation.
 
 
-### Gemini vision and task reasoning
+### Gemini text reasoning and task supervision
 
 Gemini is WAVE's primary cloud supervisor. It receives the current task, compact Screen Model and completed-action context as text only. It does not receive screenshots or image data. It returns one JSON action at a time. The local planner still reconciles labels against observed targets, the LangGraph grounding node checks the proposal, and the existing approval and ActionExecutor boundaries remain unchanged.
 
@@ -196,7 +189,7 @@ To configure Gemini:
 4. Leave `WAVE_ENABLE_GEMINI=true` and use `GEMINI_MODEL=gemini-3.8-flash` initially.
 5. Install/update dependencies and restart WAVE.
 
-The Gemini Developer API is called directly over HTTPS using the stable `generateContent` endpoint. This avoids adding a large client SDK dependency. The API key is sent in the `x-goog-api-key` header, not in the URL. Screenshots are bounded before upload. If a provider payload-size error occurs, WAVE retries once without the image while retaining the structured Screen Model. Short 429 waits are retried according to provider metadata; longer quota resets defer the workflow without sending an ungrounded action. No action is executed when supervision is rate-limited.
+The Gemini Developer API is called directly over HTTPS using the stable `generateContent` endpoint. This avoids adding a large client SDK dependency. The API key is sent in the `x-goog-api-key` header, not in the URL. Requests contain structured text only; no screenshots are encoded or uploaded. Short 429 waits are retried according to provider metadata; longer quota resets defer the workflow without sending an ungrounded action.
 
 The old Groq environment variables remain in the sample configuration for migration compatibility. WAVE no longer uses Groq for task supervision or screen questions; if Gemini is not configured, task planning uses the local explicit-command parser.
 
