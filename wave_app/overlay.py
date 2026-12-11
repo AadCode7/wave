@@ -121,6 +121,9 @@ class WaveOverlay(QWidget):
         self.workflow_manager = ScreenTransitionManager()
         self._pending_instruction: str | None = None
         self._pending_instruction_after: datetime | None = None
+        self._pending_question: str | None = None
+        self._pending_question_after: datetime | None = None
+        self._panel_restore_after: datetime | None = None
         self._pending_approved_step: dict | None = None
         self._displayed_step: dict | None = None
         self._pending_approved_after: datetime | None = None
@@ -166,7 +169,7 @@ class WaveOverlay(QWidget):
         self.tray = QSystemTrayIcon(self)
         self.tray.setToolTip("Wave Screen Crawler")
         menu = QMenu()
-        menu.addAction("Scan now", self.worker.request_scan)
+        menu.addAction("Scan now", self.request_immediate_scan)
         menu.addAction("Save local diagnostics", self.save_capture_diagnostics)
         menu.addAction("Show WAVE controls", self.control_panel.show_panel)
         menu.addAction("Pause / Resume", self.toggle_pause)
@@ -197,7 +200,7 @@ class WaveOverlay(QWidget):
         self.control_panel.manual_requested.connect(self.confirm_step_manually)
         self.control_panel.cancel_requested.connect(self.cancel_workflow)
         self.control_panel.retry_requested.connect(self.retry_workflow)
-        self.control_panel.scan_requested.connect(self.worker.request_scan)
+        self.control_panel.scan_requested.connect(self.request_immediate_scan)
         self.control_panel.pause_requested.connect(self.toggle_pause)
         self.control_panel.diagnostics_requested.connect(self.save_capture_diagnostics)
         self.control_panel.quit_requested.connect(QApplication.quit)
@@ -209,6 +212,13 @@ class WaveOverlay(QWidget):
         self.raise_()
         self.control_panel.show_panel()
         logger.info("Transparent scan overlay and right-side control panel shown")
+
+    def request_immediate_scan(self) -> None:
+        self.control_panel.hide()
+        self._panel_restore_after = datetime.now(timezone.utc)
+        self.status = "Rescanning the foreground application"
+        self.worker.request_scan()
+        self.update()
 
     def _advance_animation(self) -> None:
         if not self.paused:
@@ -249,6 +259,7 @@ class WaveOverlay(QWidget):
             self._pending_approved_step = None
             self._pending_approved_after = None
             self._displayed_step = None
+            self.control_panel.show_panel()
             self.control_panel.set_idle(cancel_enabled=True)
             self.control_panel.set_status("Approved action executed; waiting for the next screen.")
             try:
@@ -307,6 +318,7 @@ class WaveOverlay(QWidget):
             instruction = self._pending_instruction
             self._pending_instruction = None
             self._pending_instruction_after = None
+            self.control_panel.show_panel()
             self._gemini_retry_not_before = 0.0
             self._semantic_replan_attempted_action_index = None
             model = build_screen_model(snapshot)
@@ -344,6 +356,23 @@ class WaveOverlay(QWidget):
                 request_id, snapshot.active_window, snapshot.captured_at,
             )
             return
+
+        if self._pending_question is not None:
+            threshold = self._pending_question_after
+            if threshold is None or not _capture_is_newer_than(snapshot, threshold):
+                self.worker.request_scan()
+                return
+            question = self._pending_question
+            self._pending_question = None
+            self._pending_question_after = None
+            self.control_panel.show_panel()
+            self._answer_question(question)
+            return
+
+        if self._panel_restore_after is not None:
+            if _capture_is_newer_than(snapshot, self._panel_restore_after):
+                self._panel_restore_after = None
+                self.control_panel.show_panel()
 
         # The supervisor is called only at workflow decision points, never on every
         # background scan. It chooses one next action from the latest screen.
@@ -682,6 +711,7 @@ class WaveOverlay(QWidget):
         if self.workflow_manager.to_dict().get("status") not in {"idle", "completed", "cancelled"}:
             self.cancel_workflow()
         self._pending_instruction = " ".join(instruction.split())
+        self.control_panel.hide()
         self._pending_instruction_after = datetime.now(timezone.utc)
         self.status = "Waiting for a fresh application capture"
         self.control_panel.cancel_button.setEnabled(True)
@@ -734,6 +764,7 @@ class WaveOverlay(QWidget):
             self.control_panel.set_status("There is no action awaiting approval.")
             return
         self._pending_approved_step = json.loads(json.dumps(self._displayed_step))
+        self.control_panel.hide()
         self._pending_approved_after = datetime.now(timezone.utc)
         self.control_panel.set_approval_pending()
         self.status = "Approval received; revalidating target"
@@ -753,6 +784,8 @@ class WaveOverlay(QWidget):
         self._displayed_step = None
         self._pending_approved_step = None
         self._pending_approved_after = None
+        self.control_panel.hide()
+        self._panel_restore_after = datetime.now(timezone.utc)
         try:
             self.workflow_manager.confirm_step_completed()
             self._persist_workflow_state()
@@ -791,6 +824,8 @@ class WaveOverlay(QWidget):
             self.status = "Waiting for fresh screen"
             self.control_panel.set_idle(cancel_enabled=True)
             self.control_panel.set_status("Rescanning and retrying the blocked step.")
+            self.control_panel.hide()
+            self._panel_restore_after = datetime.now(timezone.utc)
             self.worker.request_scan()
         except Exception as exc:
             logger.exception("Could not retry workflow scan")
@@ -862,6 +897,7 @@ class WaveOverlay(QWidget):
 
     def _on_scan_failed(self, message: str) -> None:
         self.status = "Scan error"
+        self.control_panel.show_panel()
         self.control_panel.set_status(f"Scan error: {message}")
         logger.error("Perception status: %s", message)
 
@@ -875,7 +911,7 @@ class WaveOverlay(QWidget):
         self.update()
 
     def ask_about_screen(self, question: str) -> None:
-        """Answer from the latest decoded Screen Model; never capture or upload an image."""
+        """Answer from decoded screen text after temporarily hiding the control panel."""
         question = " ".join(str(question or "").split())
         if not question:
             return
@@ -887,10 +923,12 @@ class WaveOverlay(QWidget):
                 "Screen questions require Gemini. Configure GEMINI_API_KEY and WAVE_ENABLE_GEMINI=true."
             )
             return
+        self._pending_question = question
+        self.control_panel.hide()
+        self._pending_question_after = datetime.now(timezone.utc)
         self.status = "Analysing decoded screen text"
-        self.control_panel.set_status(self.status)
         self.worker.request_scan()
-        QTimer.singleShot(150, lambda: self._answer_question(question))
+        self.update()
 
     def _answer_question(self, question: str) -> None:
         from threading import Thread
