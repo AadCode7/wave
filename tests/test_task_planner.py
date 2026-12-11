@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from wave_app.task_planner import build_task_plan
+from wave_app.task_planner import build_task_plan, _parse_actions
 
 
 class TaskPlannerTests(unittest.TestCase):
@@ -68,6 +68,37 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertTrue(plan["approval"]["required"])
         self.assertFalse(plan["approval"]["granted"])
         self.assertFalse(plan["approval"]["execution_performed"])
+
+    def test_right_click_targets_only_actionable_control(self):
+        plan = build_task_plan("right click Continue", self.make_model())
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "right_click")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0001")
+
+    def test_open_folder_suffix_is_parsed_as_double_click(self):
+        model = self.make_model()
+        model["elements"] = [{
+            "id": "dsp_folder",
+            "role": "interactive_control",
+            "element_type": "listitem",
+            "text": "DSP",
+            "bounds": {"x": 120, "y": 140, "width": 90, "height": 80},
+            "confidence": 1.0,
+            "actionable": True,
+            "relationships": [],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP", "confidence": 1.0}],
+        }]
+        plan = build_task_plan("open DSP folder", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "double_click")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "dsp_folder")
+
+    def test_scroll_command_is_parsed_without_a_target(self):
+        action = _parse_actions("scroll down by 4")[0]
+        self.assertEqual(action["operation"], "scroll")
+        self.assertEqual(action["target_phrase"], "")
+        self.assertEqual(action["direction"], "down")
+        self.assertEqual(action["amount"], "4")
 
     def test_input_task_only_targets_input_role(self):
         plan = build_task_plan("type into Email", self.make_model())
