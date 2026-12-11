@@ -113,7 +113,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
             "source": "gemini_vision", "goal_summary": "Read the answer",
             "worker_role": "reader", "actions": [], "warning": "", "goal_complete": False,
         }
-        with patch("wave_app.agent_graph.decompose_task", return_value=expected), \\
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected), \
              patch("wave_app.agent_graph.read_screen_with_gemini", return_value="The visible answer is 42."):
             result = run_agent_graph(object(), "Read the answer", self.make_model())
         self.assertEqual(result["reader_report"], "The visible answer is 42.")
