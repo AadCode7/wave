@@ -451,7 +451,7 @@ class GeminiTaskDecomposer:
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
                 "overall user goal has already been achieved. "
-                "The Pointer Worker supports only click, double_click, right_click and scroll in this phase. "
+                "The Pointer Worker handles click, double_click, right_click and scroll. The Text Entry Worker handles type_text only when the target is a directly observed editable input. "
                 "For all targeted mouse actions, choose a labelled target marked actionable=true in the "
                 "visible-target inventory. Do not treat ordinary OCR text as clickable. "
                 "For scroll, use only the requested direction and a bounded amount; do not invent a target. "
