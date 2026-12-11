@@ -2,7 +2,7 @@ import unittest
 import time
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from wave_app.perception import _get_active_window, _pharmarag_address_value
 
@@ -356,7 +356,9 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
         from wave_app.perception import PerceptionEngine
 
         screenshot = np.zeros((12, 20, 4), dtype=np.uint8)
-        fake_grabber = Mock()
+        fake_grabber = MagicMock()
+        fake_grabber.__enter__.return_value = fake_grabber
+        fake_grabber.__exit__.side_effect = lambda *_args: fake_grabber.close()
         fake_grabber.monitors = [None, {"left": 0, "top": 0, "width": 20, "height": 12}]
         fake_grabber.grab.return_value = screenshot
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
