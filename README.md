@@ -85,7 +85,7 @@ The overlay whirlpool is a visual representation of traversal priority, not a se
 
 Enter a goal in the right-side control panel and choose **Understand task**. Describe the outcome you want; you do not need to specify every click in advance. The configured supervisor proposes exactly one next action from task-relevant decoded screen text, UI roles and exact element bounds. No screenshot is attached. WAVE maps the proposed wording to labels actually observed on screen, grounds the target locally against Screen Model v1.1, and asks for approval. After the action, WAVE captures a new screen and asks the supervisor what to do next. It does not build a long, fixed action list or predict future coordinates.
 
-After you submit the instruction in the panel, WAVE waits for a screen capture that started afterwards before planning. Captures that began while the dialog was open are discarded, so the typed instruction and dialog do not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
+After you submit the instruction in the panel, WAVE waits for a screen capture that started afterwards before planning. Captures that began before the instruction was submitted are discarded, so the panel does not become the target application's screen context. If a requested target is not detected, WAVE automatically takes up to two additional fresh scans. When Gemini is configured, it can then request one replacement action using the latest screen rather than repeatedly trying the same wording. Ambiguous or inferred targets still require user review.
 
 Each proposed step appears in the control panel with an operation-specific approval button. Approval applies to one action only. The executor revalidates the capture age (maximum five seconds) and foreground-window title before sending input. Targeted actions also require the semantic role, directly observed label, original screen position and screen bounds to match. UI Automation element IDs may change between scans, so WAVE can re-identify the same control by exact label and nearby original position; it never uses label-only matching. Inferred labels are not executable. If validation fails, no new input is sent; WAVE captures again and replans the same step.
 
@@ -103,7 +103,7 @@ If Gemini is configured, WAVE sends the user's goal and a compact text-only Scre
 
 Without Gemini configuration, WAVE falls back to the local deterministic parser. That fallback understands a smaller set of explicit commands and is not equivalent to natural-language task decomposition.
 
-### Enable vision-based task decomposition
+### Enable text-based task decomposition
 
 In your local `.env`, set:
 ```dotenv
@@ -141,7 +141,7 @@ WAVE_OCR_LANGUAGE=eng
 ```
 Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. The panel's **Rescan now** button requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the panel rescan request, both OCR passes, detected text-region count and UI Automation count.
 
-The planner understands `double-click DSP`, `click DSP twice`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the control panel closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
+The planner understands `double-click DSP`, `click DSP twice`, `click twice on DSP`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the control panel closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
 
 ## Optional Gemini text reasoning
 
