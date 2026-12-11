@@ -117,6 +117,27 @@ class SpecialistWorkerTests(unittest.TestCase):
         self.assertIn("not present", blocker)
 
 
+
+    def test_option_selector_preserves_pharmarag_strategy_skill(self):
+        retrieval = make_input(
+            "retrieval", kind="combobox", text="Retrieval strategy", source="dom",
+            state={"implemented_option_labels": ["Hybrid"]},
+        )
+        reranking = make_input(
+            "reranking", kind="combobox", text="Reranking strategy", source="dom",
+            state={"implemented_option_labels": ["Cohere"]},
+            bounds={"x": 100, "y": 180, "width": 300, "height": 36},
+        )
+        action, blocker = validate_option_action({
+            "operation": "pharmarag_skill", "skill": "set_strategies",
+            "target": "Retrieval strategy", "target_phrase": "Retrieval strategy",
+            "arguments": {"retrieval": "Hybrid", "reranking": "Cohere"},
+        }, make_model([retrieval, reranking], {
+            "application": "PharmaRAG", "page": "query", "page_state": "ready",
+        }))
+        self.assertEqual(blocker, "")
+        self.assertEqual(action["worker_role"], "option_selector")
+
     def test_option_selector_accepts_unselected_checkbox_only(self):
         checkbox = make_input(
             "graph_checkbox", kind="checkbox", text="Enable Graph Index",
