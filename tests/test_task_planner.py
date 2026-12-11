@@ -310,7 +310,8 @@ class TaskPlannerTests(unittest.TestCase):
 
     def test_stale_model_is_rejected(self):
         old = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
-        plan = build_task_plan("click Continue", self.make_model(old))
+        with patch.dict("os.environ", {"WAVE_SKIP_SCREEN_FRESHNESS_CHECKS": ""}):
+            plan = build_task_plan("click Continue", self.make_model(old))
         self.assertEqual(plan["status"], "blocked")
         self.assertIn("stale", plan["blockers"][0])
 
