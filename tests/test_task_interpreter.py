@@ -11,6 +11,7 @@ from wave_app.task_interpreter import (
     _normalise_actions,
     _fallback_actions,
     visible_target_inventory,
+    _canonical_visible_target,
 )
 
 
@@ -85,6 +86,21 @@ class TaskInterpreterTests(unittest.TestCase):
             }],
         }, model)
         self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
+
+    def test_click_canonicalization_ignores_non_actionable_text(self):
+        model = self.make_screen_model()
+        model["elements"].append({
+            "id": "ocr_power",
+            "role": "text",
+            "text": "Power",
+            "bounds": {"x": 800, "y": 500, "width": 80, "height": 24},
+            "actionable": False,
+            "evidence": [{"id": "ocr_power_text", "source": "ocr", "text": "Power"}],
+        })
+        self.assertEqual(
+            _canonical_visible_target("Power", "click", model),
+            "Power & battery",
+        )
 
     def test_visible_inventory_prioritises_observed_targets(self):
         inventory = visible_target_inventory(self.make_screen_model())
