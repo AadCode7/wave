@@ -795,6 +795,7 @@ class WaveOverlay(QWidget):
             self.worker.request_scan()
         except Exception as exc:
             logger.exception("Could not advance workflow after manual confirmation")
+            self.control_panel.show_panel()
             self.control_panel.set_status(f"Could not advance workflow: {exc}")
         self.update()
 
