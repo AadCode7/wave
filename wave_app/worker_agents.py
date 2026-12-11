@@ -149,26 +149,55 @@ def validate_option_action(
     action: dict[str, Any],
     screen_model: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, str]:
-    """Require the requested option to exist on one currently observed input."""
+    """Validate a native dropdown choice or a visible checkbox/radio/list option."""
     prepared = dict(action)
     target = _normalise(prepared.get("target_phrase") or prepared.get("target"))
     value = str(prepared.get("value") or "")
-    matches = []
-    for element in screen_model.get("elements") or []:
-        if element.get("role") != "input" or not element.get("actionable"):
-            continue
-        if _normalise(element.get("text")) != target:
-            continue
-        state = element.get("state") or {}
-        options = state.get("implemented_option_labels")
-        if options is None:
-            options = state.get("option_labels")
-        if isinstance(options, list):
-            matches.append((element, options))
-    if len(matches) != 1:
-        return None, "Option Selector requires one unique, directly observed option control."
-    if not value or value not in matches[0][1]:
-        return None, "The requested option is not present in the current visible option inventory."
+    operation = _normalise(prepared.get("operation"))
+    elements = screen_model.get("elements") or []
+    if operation == "select_option":
+        matches = []
+        for element in elements:
+            if element.get("role") != "input" or not element.get("actionable"):
+                continue
+            if _normalise(element.get("text")) != target:
+                continue
+            if _normalise(element.get("element_type")) != "combobox":
+                continue
+            state = element.get("state") or {}
+            options = state.get("implemented_option_labels")
+            if options is None:
+                options = state.get("option_labels")
+            if isinstance(options, list):
+                matches.append(options)
+        if len(matches) != 1:
+            return None, "Option Selector requires one unique, directly observed dropdown."
+        if not value or value not in matches[0]:
+            return None, "The requested option is not present in the current visible option inventory."
+    elif operation == "click":
+        matches = [
+            element for element in elements
+            if element.get("actionable")
+            and _normalise(element.get("text")) == target
+            and (
+                (element.get("role") == "input"
+                 and _normalise(element.get("element_type")) in {"checkbox", "radio"})
+                or (element.get("role") == "interactive_control"
+                    and _normalise(element.get("element_type")) in {"checkbox", "radio", "option", "list_item"})
+            )
+        ]
+        if len(matches) != 1:
+            return None, "Option Selector requires one unique visible checkbox, radio or list option."
+        state = matches[0].get("state") or {}
+        selected = state.get("checked")
+        if selected is None:
+            selected = state.get("selected")
+        if selected is None:
+            return None, "The option's current selected state is unknown; WAVE will not toggle it blindly."
+        if selected is True:
+            return None, "The requested option is already selected; no toggle was sent."
+    else:
+        return None, "Option Selector only accepts a grounded dropdown choice or option-control click."
     prepared["worker_role"] = "option_selector"
     return prepared, ""
 
