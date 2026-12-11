@@ -315,7 +315,7 @@ def _normalise_actions(
     goal_complete = payload.get("goal_complete") is True
     if not isinstance(raw_actions, list):
         raise ValueError("The task interpreter did not return an action list.")
-    if not raw_actions and not goal_complete and str(payload.get("worker_role") or "").casefold() != "reader":
+    if not raw_actions and not goal_complete and str(payload.get("worker_role") or "").casefold() not in {"reader", "guard"}:
         raise ValueError("The task interpreter returned no action without delegating to the Reader or confirming completion.")
     if goal_complete and raw_actions:
         raise ValueError("A goal-complete response must not also contain a next action.")
