@@ -102,6 +102,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         "type_text": {"input"},
         "select_control": {"interactive_control"},
         "double_click": {"interactive_control"},
+        "right_click": {"interactive_control"},
         # A user-selected text hit can originate from OCR or a non-actionable
         # UIA node. The click is still a coordinate click on directly observed
         # text, not a claim that the text is a semantic hyperlink.
@@ -110,7 +111,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     if expected_roles is None:
         raise ActionExecutionError(
             "This executor supports focusing an input, selecting a UI control, "
-            "double-clicking a UI control, or clicking explicitly named visible text."
+            "double-clicking or right-clicking a UI control, or clicking explicitly named visible text."
         )
     proposed_label = " ".join(str(step.get("target_label") or "").split())
     planned_bounds = step.get("target_bounds") or {}
@@ -415,7 +416,7 @@ def execute_approved_step(
 
     operation = str(step.get("operation") or "")
     supported = {
-        "focus_input", "select_control", "double_click", "click_text",
+        "focus_input", "select_control", "double_click", "right_click", "click_text",
         "type_text", "press_key", "scroll", "activate_window",
     }
     if operation not in supported:
@@ -469,7 +470,7 @@ def execute_approved_step(
         }
 
     target = None
-    if operation in {"focus_input", "select_control", "double_click", "click_text", "type_text"}:
+    if operation in {"focus_input", "select_control", "double_click", "right_click", "click_text", "type_text"}:
         target = _resolve_target(step, screen_model)
 
     text_value = ""
@@ -536,16 +537,16 @@ def execute_approved_step(
     if mouse_controller is None:
         try:
             from pynput.mouse import Button, Controller
-            button = Button.left
+            button = Button.right if operation == "right_click" else Button.left
             mouse_controller = Controller()
         except Exception as exc:
             raise ActionExecutionError(f"Mouse control is unavailable: {exc}") from exc
     else:
         try:
             from pynput.mouse import Button
-            button = Button.left
+            button = Button.right if operation == "right_click" else Button.left
         except Exception:
-            button = "left"
+            button = "right" if operation == "right_click" else "left"
 
     if operation == "type_text":
         mouse_controller.position = (target["x"], target["y"])
