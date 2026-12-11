@@ -227,6 +227,12 @@ def resolve_pointer_action(
     normalized = {
         **action,
         "operation": operation,
+        "verb": {
+            "click": "click",
+            "double_click": "double click",
+            "right_click": "right click",
+        }[operation],
+        "required_role": "any" if operation == "click" else "interactive_control",
         "target": outcome["target_label"],
         "target_phrase": outcome["target_label"],
     }
