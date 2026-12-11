@@ -184,3 +184,21 @@ The graph sequence is Observe, Screen Analyst, Supervisor, Click Target Worker, 
 The worker accepts labelled, actionable buttons, links and text elements only when they have direct UI Automation or DOM evidence. OCR-only text is not proof of clickability. Input fields, window titles, unlabelled regions and inferred targets are excluded.
 
 The worker performs no desktop I/O and does not bypass the existing approval, freshness or ActionExecutor checks. Typing, double-clicking, keyboard actions, scrolling, selection, submission and multi-action execution are deferred until the click workflow is validated on real Windows applications.
+
+
+## Pointer Worker: bounded mouse actions
+
+The initial Click Target Worker has been extended into a Pointer Worker. It still reasons over one proposed action at a time and never sends desktop input itself.
+
+Supported operations in this phase:
+
+- `click`: one left-click on a uniquely resolved actionable control or directly evidenced clickable text.
+- `double_click`: accepted when the user explicitly requests a double-click, asks to open a folder/directory, or asks to open an identified shell item from the desktop. An ordinary `open` request on an application page remains a single click.
+- `right_click`: accepted only when the user's instruction explicitly requests a right-click. The target must be a labelled, actionable UI Automation or DOM control.
+- `scroll`: requires an explicit direction (up/down/left/right), has a bounded wheel amount of 1-8, and does not require a target label.
+
+Desktop open detection uses the Screen Model's desktop classification or a known Windows desktop foreground title. Implicit desktop double-clicks are limited to directly observed shell item types such as ListItem and TreeItem. If the target is not identified as a shell item, the worker refuses to infer a double-click.
+
+The current scroll executor sends the wheel event at the centre of the captured screen. Selecting a particular scrollable pane is not yet supported.
+
+All operations continue through the existing approval prompt and ActionExecutor. The executor independently revalidates capture age, foreground application, target role, exact label, evidence and position. The worker cannot execute actions or bypass approval.
