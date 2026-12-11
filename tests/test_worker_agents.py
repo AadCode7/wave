@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from wave_app.worker_agents import resolve_click_target
+from wave_app.worker_agents import resolve_click_target, resolve_pointer_action
 
 
 class ClickTargetWorkerTests(unittest.TestCase):
@@ -97,13 +97,125 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("ambiguous", result["reason"])
 
+    def test_explicit_double_click_is_preserved(self):
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "Continue", "target_phrase": "Continue"},
+            "Double click Continue",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "double_click")
+        self.assertEqual(result["step"]["operation"], "double_click")
+
+    def test_open_folder_is_promoted_to_double_click(self):
+        model = self.make_model()
+        folder = {
+            "id": "dsp_folder",
+            "role": "interactive_control",
+            "element_type": "listitem",
+            "text": "DSP",
+            "bounds": {"x": 220, "y": 180, "width": 90, "height": 80},
+            "actionable": True,
+            "sources": ["uia"],
+            "evidence": [{"id": "uia_dsp", "source": "uia", "text": "DSP"}],
+        }
+        model["elements"] = [folder]
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "DSP", "target_phrase": "DSP"},
+            "Open DSP folder",
+            model,
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "double_click")
+        self.assertEqual(result["target_element_id"], "dsp_folder")
+
+    def test_open_desktop_application_shortcut_uses_double_click(self):
+        model = self.make_model()
+        model["capture"]["active_window"] = "Program Manager"
+        model["interpretation"] = {"screen_kind": "desktop"}
+        model["elements"] = [{
+            "id": "notepad_shortcut",
+            "role": "interactive_control",
+            "element_type": "listitem",
+            "text": "Notepad",
+            "bounds": {"x": 80, "y": 120, "width": 80, "height": 90},
+            "actionable": True,
+            "sources": ["uia"],
+            "evidence": [{"id": "uia_notepad", "source": "uia", "text": "Notepad"}],
+        }]
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "Notepad", "target_phrase": "Notepad"},
+            "Open Notepad",
+            model,
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "double_click")
+
+    def test_open_in_an_application_remains_single_click(self):
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "Continue", "target_phrase": "Continue"},
+            "Open Continue",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "click")
+
+    def test_unrequested_double_click_is_rejected(self):
+        result = resolve_pointer_action(
+            {"operation": "double_click", "target": "Continue", "target_phrase": "Continue"},
+            "Open Continue",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("without explicit double-click intent", result["reason"])
+
+    def test_explicit_right_click_resolves_actionable_control(self):
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "Continue", "target_phrase": "Continue"},
+            "Right-click Continue",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "right_click")
+        self.assertEqual(result["step"]["operation"], "right_click")
+
+    def test_right_click_is_not_inferred_without_user_request(self):
+        result = resolve_pointer_action(
+            {"operation": "right_click", "target": "Continue", "target_phrase": "Continue"},
+            "Click Continue",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("only when explicitly requested", result["reason"])
+
+    def test_scroll_is_target_free_and_bounded(self):
+        result = resolve_pointer_action(
+            {"operation": "scroll", "direction": "down", "amount": 20},
+            "Scroll down",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["direction"], "down")
+        self.assertEqual(result["action"]["amount"], 8)
+        self.assertEqual(result["target_label"], "")
+        self.assertEqual(result["target_role"], "scroll_region")
+
+    def test_scroll_requires_a_valid_direction(self):
+        result = resolve_pointer_action(
+            {"operation": "scroll", "direction": "diagonal", "amount": 3},
+            "Scroll",
+            self.make_model(),
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("explicit up, down, left or right", result["reason"])
+
     def test_rejects_non_click_operations(self):
         result = resolve_click_target(
             {"operation": "type_text", "target": "Name"},
             self.make_model(),
         )
         self.assertEqual(result["status"], "blocked")
-        self.assertIn("supports click actions only", result["reason"])
+        self.assertIn("supports click, double-click", result["reason"])
 
 
 if __name__ == "__main__":
