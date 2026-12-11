@@ -58,6 +58,38 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
 
+    def test_normalises_right_click_on_a_visible_actionable_control(self):
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "right_click",
+                "target": "Power & battery",
+            }],
+        }, self.make_screen_model())
+        self.assertEqual(actions[0]["operation"], "right_click")
+        self.assertEqual(actions[0]["target_phrase"], "Power & battery")
+
+    def test_normalises_target_free_scroll_action(self):
+        actions, _, _ = _normalise_actions({
+            "actions": [{
+                "operation": "scroll",
+                "target": "",
+                "direction": "down",
+                "amount": 20,
+            }],
+        }, self.make_screen_model())
+        self.assertEqual(actions[0]["operation"], "scroll")
+        self.assertEqual(actions[0]["target_phrase"], "")
+        self.assertEqual(actions[0]["direction"], "down")
+        self.assertEqual(actions[0]["amount"], 8)
+
+    def test_local_fallback_parses_scroll_direction_and_amount(self):
+        actions = _fallback_actions("scroll down by 4", self.make_screen_model())
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "scroll")
+        self.assertEqual(actions[0]["direction"], "down")
+        self.assertEqual(actions[0]["amount"], 4)
+        self.assertEqual(actions[0]["target_phrase"], "")
+
     def test_model_paraphrase_is_reconciled_to_exact_visible_label(self):
         actions, _, _ = _normalise_actions({
             "actions": [{
