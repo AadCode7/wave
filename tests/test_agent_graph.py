@@ -67,7 +67,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         trace = result["agent_graph"]["trace"]
         self.assertEqual([item["node"] for item in trace], ["observe", "screen_analyst", "supervisor", "click_target_worker", "ground"])
         self.assertTrue(result["agent_graph"]["grounded"])
-        self.assertEqual(result["agent_graph"]["scope"], "pointer_actions_and_scroll")
+        self.assertEqual(result["agent_graph"]["scope"], "pointer_actions_text_entry_and_scroll")
         self.assertEqual(result["agent_graph"]["worker_report"]["target_label"], "Continue")
         self.assertEqual(trace[-1]["status"], "ok")
 
@@ -156,7 +156,19 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["agent_graph"]["worker_report"]["status"], "resolved")
         self.assertTrue(result["agent_graph"]["grounded"])
 
-    def test_graph_blocks_non_click_actions_in_the_first_worker_phase(self):
+    def test_graph_routes_typing_through_text_entry_worker(self):
+        model = self.make_model()
+        model["elements"].append({
+            "id": "name_input",
+            "role": "input",
+            "element_type": "Edit",
+            "text": "Name",
+            "bounds": {"x": 100, "y": 180, "width": 220, "height": 32},
+            "actionable": True,
+            "sources": ["uia"],
+            "evidence": [{"id": "uia_name", "source": "uia", "text": "Name"}],
+            "relationships": [],
+        })
         expected = {
             "source": "local_fallback",
             "goal_summary": "Type hello into Name",
@@ -165,19 +177,21 @@ class LangGraphOrchestrationTests(unittest.TestCase):
                 "target": "Name",
                 "target_phrase": "Name",
                 "value": "hello",
+                "text_value": "hello",
             }],
             "warning": "",
             "goal_complete": False,
         }
         with patch("wave_app.agent_graph.decompose_task", return_value=expected):
-            result = run_agent_graph(
-                object(), "Type hello into Name", self.make_model(), mode="initial"
-            )
-
-        self.assertEqual(result["actions"], [])
-        self.assertFalse(result["goal_complete"])
-        self.assertIn("supports click, double-click", result["warning"])
-        self.assertFalse(result["agent_graph"]["grounded"])
+            result = run_agent_graph(object(), "Type hello into Name", model, mode="initial")
+        self.assertEqual(result["actions"][0]["operation"], "type_text")
+        self.assertEqual(result["actions"][0]["text_value"], "hello")
+        self.assertTrue(result["agent_graph"]["grounded"])
+        self.assertEqual(result["agent_graph"]["worker_report"]["target_label"], "Name")
+        self.assertEqual(
+            [item["node"] for item in result["agent_graph"]["trace"]],
+            ["observe", "screen_analyst", "supervisor", "text_entry_worker", "ground"],
+        )
 
     def test_graph_fails_closed_without_a_valid_screen_capture(self):
         result = run_agent_graph(
