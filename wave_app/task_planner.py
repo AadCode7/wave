@@ -8,7 +8,6 @@ from typing import Any
 
 SCHEMA_NAME = "wave.task_plan"
 SCHEMA_VERSION = "1.2"
-_DEFAULT_MAX_AGE_SECONDS = 30
 _STOP_WORDS = {
     "a", "an", "the", "to", "on", "in", "at", "for", "from", "with",
     "please", "could", "would", "can", "me", "my", "i", "and", "then",
@@ -48,16 +47,6 @@ _MATCH_IGNORED_WORDS = (_STOP_WORDS - {"in"}) | {
 
 def _tokens(value: str) -> set[str]:
     return {token.casefold() for token in _TOKEN_RE.findall(value or "")}
-
-
-def _parse_timestamp(value: str) -> datetime | None:
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
-    except (TypeError, ValueError):
-        return None
 
 
 def _display_label(element: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> tuple[str, bool]:
@@ -416,7 +405,6 @@ def build_task_plan(
     screen_model: dict[str, Any],
     *,
     now: datetime | None = None,
-    max_age_seconds: int = _DEFAULT_MAX_AGE_SECONDS,
 ) -> dict[str, Any]:
     """Build an ordered proposal from visible elements; never execute or invent targets."""
     requested_at = now or datetime.now(timezone.utc)
@@ -425,7 +413,6 @@ def build_task_plan(
     requested_at = requested_at.astimezone(timezone.utc)
     instruction = " ".join((instruction or "").split())
     capture = screen_model.get("capture") or {}
-    captured_at = _parse_timestamp(str(capture.get("captured_at") or ""))
     elements = screen_model.get("elements") or []
     ids = {str(item.get("id")) for item in elements if item.get("id")}
     blockers: list[str] = []
@@ -440,14 +427,6 @@ def build_task_plan(
         blockers.append("The supplied document is not a recognized WAVE Screen Model.")
     if screen_model.get("schema", {}).get("version") != "1.1":
         blockers.append("Only Screen Model version 1.1 is supported by this planner.")
-    if captured_at is None:
-        blockers.append("The Screen Model has no valid capture timestamp.")
-    elif (requested_at - captured_at).total_seconds() > max_age_seconds:
-        blockers.append(
-            f"The Screen Model is stale (older than {max_age_seconds} seconds); scan the screen again."
-        )
-    elif (captured_at - requested_at).total_seconds() > 5:
-        blockers.append("The Screen Model capture timestamp is in the future; capture a fresh screen.")
 
     if not blockers:
         by_id = {str(item.get("id")): item for item in elements if item.get("id")}
@@ -530,9 +509,8 @@ def build_task_plan(
         "steps": steps,
         "blockers": blockers,
         "continuation_policy": (
-            "Only controls present in this capture can be planned. After an action changes "
-            "the visible UI, capture a fresh Screen Model and create a new plan; future-screen "
-            "controls are never inferred or fabricated."
+            "Only controls present in the supplied Screen Model can be planned; "
+            "future-screen controls are never inferred or fabricated."
         ),
         "approval": {
             "required": True,
