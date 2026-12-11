@@ -78,7 +78,7 @@ class ClickTargetWorkerTests(unittest.TestCase):
         model["elements"] = [model["elements"][2]]
         result = resolve_click_target(self.click("Terms and conditions"), model)
         self.assertEqual(result["status"], "blocked")
-        self.assertIn("OCR text alone", result["reason"])
+        self.assertIn("OCR-only text", result["reason"])
 
     def test_rejects_input_fields_as_click_targets(self):
         model = self.make_model()
