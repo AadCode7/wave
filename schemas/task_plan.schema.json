@@ -80,6 +80,7 @@
           "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 1}},
           "requires_user_approval": {"type": "boolean"},
           "text_value": {"type": "string"},
+          "clear_before_type": {"type": "boolean"},
           "option_label": {"type": "string"},
           "skill": {"enum": ["go_to", "set_strategies", "ask"]},
           "arguments": {"type": "object", "additionalProperties": {"type": "string"}},
