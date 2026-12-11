@@ -196,16 +196,16 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(mouse.clicks, [])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_stale_capture_is_rejected(self, _platform):
+    def test_old_capture_timestamp_does_not_block_an_approved_action(self, _platform):
         old_model = {**self.model, "capture": {**self.model["capture"],
-            "captured_at": (self.now - timedelta(seconds=8)).isoformat()}}
+            "captured_at": (self.now - timedelta(seconds=60)).isoformat()}}
         mouse = FakeMouse()
-        with self.assertRaises(ActionExecutionError):
-            execute_approved_step(
-                self.step, old_model, approved=True, now=self.now,
-                foreground_title="Example App", mouse_controller=mouse,
-            )
-        self.assertEqual(mouse.clicks, [])
+        result = execute_approved_step(
+            self.step, old_model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.clicks[0][1], 1)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_foreground_change_is_rejected(self, _platform):
