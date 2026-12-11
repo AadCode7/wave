@@ -17,10 +17,11 @@ from wave_app.task_interpreter import (
     visible_target_inventory,
 )
 from wave_app.task_planner import build_task_plan
+from wave_app.worker_agents import resolve_click_target
 
 logger = logging.getLogger(__name__)
 
-_GROUNDABLE_OPERATIONS = {"click", "double_click", "type_text"}
+_GROUNDABLE_OPERATIONS = {"click"}
 _MAX_GROUNDING_REPAIRS = 1
 
 
@@ -39,6 +40,9 @@ class WaveAgentState(TypedDict, total=False):
     screen_context: str
     grounding_feedback: str
     grounding_attempts: int
+    clickable_screen_model: dict[str, Any]
+    worker_feedback: str
+    worker_report: dict[str, Any]
     trace: list[dict[str, Any]]
     fatal_error: str
 
@@ -138,10 +142,69 @@ def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
     }
 
 
+def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
+    """Resolve a click using only semantically clickable evidence."""
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if not actions or result.get("goal_complete") or result.get("deferred"):
+        return {
+            "worker_feedback": "",
+            "worker_report": {"status": "skipped", "reason": "No click action to resolve."},
+            "trace": _trace(state, "click_target_worker", "skipped", "No executable click proposal."),
+        }
+
+    action = dict(actions[0])
+    outcome = resolve_click_target(action, state["screen_model"])
+    if outcome.get("status") != "resolved":
+        feedback = (
+            "The proposed click target is not grounded by the Click Target Worker. "
+            + str(outcome.get("reason") or "The target is not safely clickable.")
+            + " Do not use OCR-only text or a non-actionable label as a click target. "
+            "Choose another directly evidenced clickable control or explain what is missing."
+        )
+        return {
+            "worker_feedback": feedback,
+            "worker_report": {
+                "status": "blocked",
+                "candidate_count": int(outcome.get("candidate_count") or 0),
+                "reason": str(outcome.get("reason") or "")[:500],
+            },
+            "trace": _trace(state, "click_target_worker", "rejected", feedback),
+        }
+
+    action["target"] = outcome["target_label"]
+    action["target_phrase"] = outcome["target_label"]
+    result["actions"] = [action]
+    report = {
+        "status": "resolved",
+        "candidate_count": int(outcome.get("candidate_count") or 0),
+        "target_element_id": outcome["target_element_id"],
+        "target_label": outcome["target_label"],
+        "target_role": outcome["target_role"],
+    }
+    return {
+        "result": result,
+        "clickable_screen_model": outcome["screen_model"],
+        "worker_feedback": "",
+        "worker_report": report,
+        "trace": _trace(
+            state, "click_target_worker", "resolved",
+            f"{report['target_role']} '{report['target_label']}' "
+            f"from {report['candidate_count']} clickable candidates",
+        ),
+    }
+
+
 def ground_node(state: WaveAgentState) -> dict[str, Any]:
     """Preflight the proposed target against the exact current Screen Model."""
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
+    if state.get("worker_feedback"):
+        return {
+            "grounding_feedback": state["worker_feedback"],
+            "trace": _trace(state, "ground", "rejected", state["worker_feedback"]),
+        }
+
     if not actions or result.get("goal_complete") or result.get("deferred"):
         return {
             "grounding_feedback": "",
@@ -172,7 +235,10 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
         instruction = f"click {target}"
 
     try:
-        plan = build_task_plan(instruction, state["screen_model"])
+        plan = build_task_plan(
+            instruction,
+            state.get("clickable_screen_model") or state["screen_model"],
+        )
     except Exception as exc:
         plan = {"status": "blocked", "blockers": [str(exc)]}
 
@@ -220,11 +286,21 @@ def recovery_supervisor_node(state: WaveAgentState) -> dict[str, Any]:
 def finalize_node(state: WaveAgentState) -> dict[str, Any]:
     """Attach an auditable orchestration trace to the supervisor result."""
     result = dict(state.get("result") or {})
+    if state.get("worker_feedback"):
+        result.update({
+            "actions": [],
+            "goal_complete": False,
+            "warning": str(state["worker_feedback"])[:900],
+        })
     result["agent_graph"] = {
         "framework": "langgraph",
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
-        "grounded": not bool(state.get("grounding_feedback")) and not bool(state.get("fatal_error")),
+        "grounded": (
+            not bool(state.get("grounding_feedback"))
+            and not bool(state.get("worker_feedback"))
+            and not bool(state.get("fatal_error"))
+        ),
     }
     if state.get("fatal_error"):
         result.update({
@@ -234,6 +310,13 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
             "warning": state["fatal_error"],
         })
     return {"result": result}
+
+
+def _after_supervisor(state: WaveAgentState) -> str:
+    result = state.get("result") or {}
+    if not result.get("actions") or result.get("goal_complete") or result.get("deferred"):
+        return "finalize"
+    return "click_target_worker"
 
 
 def _after_observe(state: WaveAgentState) -> str:
@@ -257,6 +340,7 @@ def _build_graph():
     graph.add_node("observe", observe_node)
     graph.add_node("screen_analyst", screen_analyst_node)
     graph.add_node("supervisor", supervisor_node)
+    graph.add_node("click_target_worker", click_target_worker_node)
     graph.add_node("ground", ground_node)
     graph.add_node("recovery_supervisor", recovery_supervisor_node)
     graph.add_node("finalize", finalize_node)
@@ -267,12 +351,16 @@ def _build_graph():
         "finalize": "finalize",
     })
     graph.add_edge("screen_analyst", "supervisor")
-    graph.add_edge("supervisor", "ground")
+    graph.add_conditional_edges("supervisor", _after_supervisor, {
+        "click_target_worker": "click_target_worker",
+        "finalize": "finalize",
+    })
+    graph.add_edge("click_target_worker", "ground")
     graph.add_conditional_edges("ground", _after_ground, {
         "recovery_supervisor": "recovery_supervisor",
         "finalize": "finalize",
     })
-    graph.add_edge("recovery_supervisor", "ground")
+    graph.add_edge("recovery_supervisor", "click_target_worker")
     graph.add_edge("finalize", END)
     return graph.compile()
 
