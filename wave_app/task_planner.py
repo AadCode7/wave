@@ -279,7 +279,13 @@ def _match_action(
         is_input_target = (
             role == "input"
             and bool(element.get("actionable"))
-            and action["operation"] in {"focus_input", "type_text", "inspect_element"}
+            and (
+                action["operation"] in {"focus_input", "type_text", "inspect_element"}
+                or (
+                    action["operation"] == "select_control"
+                    and str(element.get("element_type") or "").casefold() in {"checkbox", "radio"}
+                )
+            )
         )
         is_visible_text_target = (
             action["operation"] in {"select_control", "click_text"}
