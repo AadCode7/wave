@@ -501,4 +501,15 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Deliberate scope
 - Typing, double-clicking, keyboard input, scrolling, dropdown selection, submission and multi-action execution are not enabled through this specialist graph phase.
 - A resolved target means WAVE found a unique, directly evidenced clickable element. It does not mean the click was executed or that the application completed the user's goal.
-- GitHub Actions verification and live Windows testing are required before extending the worker's responsibilities.
+- GitHub Actions run [48727616634](https://github.com/AadCode7/wave/actions/runs/48727616634) passed: Python compilation succeeded and all 152 unit tests passed.
+- Live Windows testing is still required before extending the worker's responsibilities.
+
+
+## 2026-12-11 - Reset main to the smaller stable foundation
+
+- Reset `main` to the exact starting commit of the existing `local` branch: `a9e8a9d19e28274840b9c1a090b6ed773e8ff4b0`.
+- Left `local` and `checkpoint_no_worker` untouched.
+- Preserved the original pre-reset main on `backup_main_before_reset_20261211`.
+- Preserved the interim worker implementation based on the larger checkpoint on `backup_click_worker_on_checkpoint_20261211`.
+- This foundation uses the earlier MSS capture backend rather than DXcam and keeps the core Screen Model, Gemini supervisor, task planner, workflow manager, approval policy and ActionExecutor.
+- Later browser CDP and PharmaRAG-specific additions were intentionally left out so they can be reintroduced only when needed and tested incrementally.
