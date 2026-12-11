@@ -185,8 +185,23 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         )
         self.assertEqual(result["actions"], [])
         self.assertFalse(result["goal_complete"])
-        self.assertIn("capture timestamp", result["warning"])
+        self.assertIn("Screen Model v1.1", result["warning"])
         self.assertEqual(result["agent_graph"]["trace"][0]["node"], "observe")
+
+    def test_graph_accepts_screen_model_without_capture_timestamp(self):
+        model = self.make_model()
+        model["capture"].pop("captured_at")
+        expected = {
+            "source": "gemini_vision",
+            "goal_summary": "Continue",
+            "actions": [self.action("Continue")],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(object(), "Click Continue", model, mode="initial")
+        self.assertEqual(result["actions"][0]["target"], "Continue")
+        self.assertTrue(result["agent_graph"]["grounded"])
 
     def test_graph_does_not_claim_completion_when_supervisor_is_deferred(self):
         expected = {
