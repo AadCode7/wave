@@ -176,6 +176,23 @@ def _screen_element_type(role: str, tag: str) -> str:
     return tag or "text"
 
 
+def _browser_target_name_matches(item: dict[str, Any], target_label: str) -> bool:
+    """Match semantic labels for blank editable DOM controls without guessing."""
+    name = str(item.get("name") or "").strip()
+    if name:
+        return name == target_label
+    if target_label.casefold() not in {"editable text area", "unlabelled text area", "unlabelled input field"}:
+        return False
+    tag = str(item.get("tag") or "").casefold()
+    state = item.get("state") or {}
+    input_type = str(state.get("input_type") or "text").casefold()
+    if tag == "textarea":
+        return target_label.casefold() in {"editable text area", "unlabelled text area"}
+    if tag == "input":
+        return input_type not in {"password", "file", "hidden", "checkbox", "radio", "button", "submit"}
+    return False
+
+
 class ChromeCdpAdapter:
     """Attach to the user's running Chrome and expose semantic DOM observations."""
 
@@ -438,7 +455,7 @@ class ChromeCdpAdapter:
             raise BrowserAdapterError("The active Chrome tab or URL changed after the screen capture.")
         candidates = [
             item for item in (fresh_data.get("elements") or [])
-            if str(item.get("name") or "").strip() == target_label
+            if _browser_target_name_matches(item, target_label)
             and _screen_role(item.get("role"), item.get("tag")) == target_role
         ]
         if len(candidates) != 1:
