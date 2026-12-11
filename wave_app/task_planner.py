@@ -19,16 +19,16 @@ _STOP_WORDS = {
     "textbox", "text", "box", "control", "folder", "directory", "file", "document",
 }
 _ACTION_PATTERN = re.compile(
-    r"\b(?P<verb>double\s+click|double-click|go\s+to|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
+    r"\b(?P<verb>double\s+click|double-click|right\s+click|right-click|go\s+to|scroll|type|enter|fill|write|click|tap|press|select|choose|open|launch)\b",
     re.IGNORECASE,
 )
 _INPUT_VERBS = {"type", "enter", "fill", "write"}
 _SELECT_VERBS = {"click", "tap", "press", "select", "choose", "open", "launch", "go to"}
 _DOUBLE_CLICK_VERBS = {"double click", "double-click"}
 _RIGHT_CLICK_VERBS = {"right click", "right-click"}
-_TARGET_KIND_SUFFIX = re.compile(r"\\s+(?P<kind>folder|directory)$", re.IGNORECASE)
-_SCROLL_DIRECTION = re.compile(r"^(up|down|left|right)\\b", re.IGNORECASE)
-_SCROLL_AMOUNT = re.compile(r"\\b(?:by|for)\\s+(\\d+)\\b", re.IGNORECASE)
+_TARGET_KIND_SUFFIX = re.compile(r"\s+(?P<kind>folder|directory)$", re.IGNORECASE)
+_SCROLL_DIRECTION = re.compile(r"^(up|down|left|right)\b", re.IGNORECASE)
+_SCROLL_AMOUNT = re.compile(r"\b(?:by|for)\s+(\d+)\b", re.IGNORECASE)
 _TARGET_KIND_PREFIX = re.compile(r"^(?:the\s+)?(?P<kind>folder|directory|file|document)\s+", re.IGNORECASE)
 _DOUBLE_CLICK_SUFFIX = re.compile(r"\s+(?:twice|two\s+times)$", re.IGNORECASE)
 _DOUBLE_CLICK_PREFIX = re.compile(r"^(?:twice|two\s+times)\s+(?:(?:on|at|the)\s+)*", re.IGNORECASE)
@@ -112,7 +112,7 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         if kind_match:
             phrase = phrase[kind_match.end():].strip()
         else:
-            suffix_match = _TARGET_KIND_SUFFIX.search(phrase)
+_TARGET_KIND_SUFFIX = re.compile(r"\s+(?P<kind>folder|directory)$", re.IGNORECASE)
             if suffix_match:
                 target_kind = suffix_match.group("kind").casefold()
                 phrase = phrase[:suffix_match.start()].strip()
@@ -124,9 +124,9 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         scroll_direction = ""
         scroll_amount = 3
         if verb == "scroll":
-            direction_match = _SCROLL_DIRECTION.match(phrase)
+_SCROLL_DIRECTION = re.compile(r"^(up|down|left|right)\b", re.IGNORECASE)
             scroll_direction = direction_match.group(1).casefold() if direction_match else ""
-            amount_match = _SCROLL_AMOUNT.search(phrase)
+_SCROLL_AMOUNT = re.compile(r"\b(?:by|for)\s+(\d+)\b", re.IGNORECASE)
             if amount_match:
                 scroll_amount = min(8, max(1, int(amount_match.group(1))))
             phrase = ""
