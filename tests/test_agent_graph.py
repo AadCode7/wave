@@ -65,9 +65,47 @@ class LangGraphOrchestrationTests(unittest.TestCase):
 
         self.assertEqual(result["actions"][0]["target"], "Continue")
         trace = result["agent_graph"]["trace"]
-        self.assertEqual([item["node"] for item in trace], ["observe", "screen_analyst", "supervisor", "ground"])
+        self.assertEqual(
+            [item["node"] for item in trace],
+            ["observe", "screen_analyst", "supervisor", "guard", "navigator", "ground"],
+        )
+        self.assertEqual(result["worker_role"], "navigator")
+        self.assertEqual(result["worker_report"]["status"], "prepared")
         self.assertTrue(result["agent_graph"]["grounded"])
         self.assertEqual(trace[-1]["status"], "ok")
+
+
+    def test_text_entry_worker_replaces_caption_target_with_blank_editor(self):
+        model = self.make_model()
+        model["elements"] = [
+            {
+                "id": "blank_editor", "role": "input", "element_type": "edit", "text": "",
+                "bounds": {"x": 100, "y": 150, "width": 700, "height": 500},
+                "confidence": 1.0, "actionable": True, "relationships": [],
+                "evidence": [{"id": "editor_evidence", "source": "uia", "text": ""}],
+                "sources": ["uia"],
+            },
+            {
+                "id": "caption", "role": "text", "element_type": "text", "text": "Untitled",
+                "bounds": {"x": 300, "y": 10, "width": 100, "height": 20},
+                "confidence": 1.0, "actionable": False, "relationships": [],
+                "evidence": [{"id": "caption_evidence", "source": "ocr", "text": "Untitled"}],
+                "sources": ["ocr"],
+            },
+        ]
+        expected_action = {
+            "operation": "type_text", "target": "Untitled", "target_phrase": "Untitled",
+            "value": "hello typing test", "text_value": "hello typing test",
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value={
+            "source": "gemini_vision", "goal_summary": "Type into Notepad",
+            "actions": [expected_action], "warning": "", "goal_complete": False,
+        }):
+            result = run_agent_graph(object(), "Type hello typing test into Notepad", model)
+        self.assertEqual(result["actions"][0]["target_phrase"], "Editable text area")
+        self.assertEqual(result["actions"][0]["value"], "hello typing test")
+        self.assertEqual(result["worker_role"], "text_entry")
+        self.assertTrue(result["agent_graph"]["grounded"])
 
     def test_graph_requests_replacement_after_grounding_failure(self):
         calls = []
