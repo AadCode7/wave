@@ -122,6 +122,7 @@ class WaveOverlay(QWidget):
         self._pending_instruction: str | None = None
         self._pending_instruction_after: datetime | None = None
         self._pending_approved_step: dict | None = None
+        self._displayed_step: dict | None = None
         self._pending_approved_after: datetime | None = None
         self._planning_request_id = 0
         self._task_planning_active = False
@@ -246,6 +247,9 @@ class WaveOverlay(QWidget):
             step = self._pending_approved_step
             self._pending_approved_step = None
             self._pending_approved_after = None
+            self._displayed_step = None
+            self.control_panel.set_idle()
+            self.control_panel.set_status("Approved action executed; waiting for the next screen.")
             try:
                 model = build_screen_model(snapshot)
                 result = execute_approved_step(step, model, approved=True)
@@ -714,7 +718,8 @@ class WaveOverlay(QWidget):
             self._show_workflow_blocker()
             return
         step = steps[0]
-        self._pending_approved_step = json.loads(json.dumps(step))
+        self._displayed_step = json.loads(json.dumps(step))
+        self._pending_approved_step = None
         self._pending_approved_after = None
         self.control_panel.set_step(step, state.get("goal_summary") or state.get("instruction", ""))
         self.control_panel.set_status("Review the proposed action and approve it when ready.")
@@ -724,9 +729,10 @@ class WaveOverlay(QWidget):
 
     def approve_pending_step(self) -> None:
         """Approve the displayed action, then revalidate it against a post-panel capture."""
-        if self._pending_approved_step is None:
+        if self._displayed_step is None:
             self.control_panel.set_status("There is no action awaiting approval.")
             return
+        self._pending_approved_step = json.loads(json.dumps(self._displayed_step))
         self._pending_approved_after = datetime.now(timezone.utc)
         self.status = "Approval received; revalidating target"
         self.control_panel.set_status(self.status)
@@ -740,8 +746,9 @@ class WaveOverlay(QWidget):
         self.update()
 
     def confirm_step_manually(self) -> None:
-        if self._pending_approved_step is None:
+        if self._displayed_step is None:
             return
+        self._displayed_step = None
         self._pending_approved_step = None
         self._pending_approved_after = None
         try:
@@ -763,6 +770,7 @@ class WaveOverlay(QWidget):
         self._pending_instruction_after = None
         self._pending_approved_step = None
         self._pending_approved_after = None
+        self._displayed_step = None
         try:
             self.workflow_manager.cancel()
             self._persist_workflow_state()
@@ -812,6 +820,7 @@ class WaveOverlay(QWidget):
         )
         self._pending_approved_step = None
         self._pending_approved_after = None
+        self._displayed_step = None
         self.control_panel.set_idle()
         self.control_panel.set_status(
             "Goal appears complete.\\n"
