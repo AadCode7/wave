@@ -154,6 +154,7 @@ class WaveOverlay(QWidget):
             return
         try:
             result = ctypes.windll.user32.SetWindowDisplayAffinity(int(self.winId()), 0x00000011)
+            panel_result = ctypes.windll.user32.SetWindowDisplayAffinity(int(self.control_panel.winId()), 0x00000011)
             if result:
                 logger.info("Overlay excluded from screen capture (WDA_EXCLUDEFROMCAPTURE)")
             else:
@@ -248,7 +249,7 @@ class WaveOverlay(QWidget):
             self._pending_approved_step = None
             self._pending_approved_after = None
             self._displayed_step = None
-            self.control_panel.set_idle()
+            self.control_panel.set_idle(cancel_enabled=True)
             self.control_panel.set_status("Approved action executed; waiting for the next screen.")
             try:
                 model = build_screen_model(snapshot)
@@ -753,7 +754,7 @@ class WaveOverlay(QWidget):
             self.workflow_manager.confirm_step_completed()
             self._persist_workflow_state()
             self.status = "Waiting for fresh screen"
-            self.control_panel.set_idle()
+            self.control_panel.set_idle(cancel_enabled=True)
             self.control_panel.set_status("Step marked as completed manually. Waiting for a fresh screen.")
             self.worker.request_scan()
         except Exception as exc:
@@ -785,7 +786,7 @@ class WaveOverlay(QWidget):
             self.workflow_manager.request_retry_scan()
             self._persist_workflow_state()
             self.status = "Waiting for fresh screen"
-            self.control_panel.set_idle()
+            self.control_panel.set_idle(cancel_enabled=True)
             self.control_panel.set_status("Rescanning and retrying the blocked step.")
             self.worker.request_scan()
         except Exception as exc:
