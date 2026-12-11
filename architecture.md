@@ -245,3 +245,5 @@ This is a one-decision graph invocation. The workflow manager obtains a fresh sc
 - The Text Entry worker exposes semantic labels for blank editable surfaces. In the existing-Chrome CDP path, the browser adapter can re-identify one unique blank textarea or ordinary text input from a fresh DOM snapshot; password, file, hidden and other non-text inputs are excluded.
 - Option Selector supports exact native DOM select values and visible checkbox/radio/list-item controls. A checkbox/radio click is permitted only when the current Screen Model explicitly reports it as unselected. Unknown or already-selected state is not toggled.
 - The deterministic task planner and ActionExecutor accept checkbox/radio input controls for the existing `select_control` operation. The same local grounding, approval, foreground and freshness checks remain in force.
+
+- Text Entry marks its action as `clear_before_type`. ActionExecutor focuses the grounded field, sends Ctrl+A and Backspace, then types the exact user value as one approved operation. This avoids appending to stale field contents; callers can explicitly set `clear_before_type=false` when append semantics are intended.
