@@ -67,7 +67,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         trace = result["agent_graph"]["trace"]
         self.assertEqual([item["node"] for item in trace], ["observe", "screen_analyst", "supervisor", "click_target_worker", "ground"])
         self.assertTrue(result["agent_graph"]["grounded"])
-        self.assertEqual(result["agent_graph"]["scope"], "click_only")
+        self.assertEqual(result["agent_graph"]["scope"], "pointer_actions_and_scroll")
         self.assertEqual(result["agent_graph"]["worker_report"]["target_label"], "Continue")
         self.assertEqual(trace[-1]["status"], "ok")
 
@@ -96,6 +96,50 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["agent_graph"]["grounding_attempts"], 1)
         self.assertTrue(result["agent_graph"]["grounded"])
 
+    def test_graph_routes_explicit_right_click_through_pointer_worker(self):
+        action = self.action("Continue")
+        action["operation"] = "click"
+        expected = {
+            "source": "gemini_vision",
+            "goal_summary": "Open the context menu",
+            "actions": [action],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(
+                object(), "Right-click Continue", self.make_model(), mode="initial"
+            )
+        self.assertEqual(result["actions"][0]["operation"], "right_click")
+        self.assertEqual(result["agent_graph"]["worker_report"]["operation"], "right_click")
+        self.assertTrue(result["agent_graph"]["grounded"])
+
+    def test_graph_routes_target_free_scroll_through_pointer_worker(self):
+        action = {
+            "operation": "scroll",
+            "target": "",
+            "target_phrase": "",
+            "direction": "down",
+            "amount": 4,
+            "description": "Scroll down",
+        }
+        expected = {
+            "source": "gemini_vision",
+            "goal_summary": "Scroll down",
+            "actions": [action],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(
+                object(), "Scroll down", self.make_model(), mode="initial"
+            )
+        self.assertEqual(result["actions"][0]["operation"], "scroll")
+        self.assertEqual(result["actions"][0]["direction"], "down")
+        self.assertEqual(result["actions"][0]["amount"], 4)
+        self.assertEqual(result["agent_graph"]["worker_report"]["status"], "resolved")
+        self.assertTrue(result["agent_graph"]["grounded"])
+
     def test_graph_blocks_non_click_actions_in_the_first_worker_phase(self):
         expected = {
             "source": "local_fallback",
@@ -116,7 +160,7 @@ class LangGraphOrchestrationTests(unittest.TestCase):
 
         self.assertEqual(result["actions"], [])
         self.assertFalse(result["goal_complete"])
-        self.assertIn("supports click actions only", result["warning"])
+        self.assertIn("supports click, double-click", result["warning"])
         self.assertFalse(result["agent_graph"]["grounded"])
 
     def test_graph_fails_closed_without_a_valid_screen_capture(self):
