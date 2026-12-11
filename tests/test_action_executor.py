@@ -306,8 +306,8 @@ class ActionExecutorTests(unittest.TestCase):
         )
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (160, 198))
-        self.assertEqual(len(mouse.clicks), 1)
-        self.assertEqual(mouse.clicks[0][1], 2)
+        self.assertEqual(len(mouse.clicks), 2)
+        self.assertEqual([click[1] for click in mouse.clicks], [1, 1])
         self.assertEqual(result["mouse_click_count"], 2)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
