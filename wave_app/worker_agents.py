@@ -187,6 +187,8 @@ def resolve_pointer_action(
         and bool(_OPEN_INTENT.search(user_instruction))
         and _is_desktop(screen_model)
     )
+    if open_folder and operation == "click":
+        operation = "double_click"
 
     if operation == "double_click" and not (explicit_double or open_folder or desktop_open):
         return {
