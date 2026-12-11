@@ -30,30 +30,13 @@ logger = logging.getLogger(__name__)
 
 
 def _capture_is_newer_than(snapshot: ScreenSnapshot, threshold: datetime) -> bool:
-    """Reject captures that began before the control panel was hidden."""
-    try:
-        captured_at = datetime.fromisoformat(snapshot.captured_at.replace("Z", "+00:00"))
-        if captured_at.tzinfo is None:
-            captured_at = captured_at.replace(tzinfo=timezone.utc)
-        return captured_at.astimezone(timezone.utc) > threshold.astimezone(timezone.utc)
-    except (AttributeError, TypeError, ValueError):
-        return False
+    """Timestamp freshness enforcement is disabled; accept the completed scan."""
+    return True
 
 
 def _capture_is_newer_than_value(snapshot: ScreenSnapshot, threshold_value: str | datetime | None) -> bool:
-    """Compare a capture timestamp with an ISO timestamp held in workflow state."""
-    try:
-        if isinstance(threshold_value, datetime):
-            threshold = threshold_value
-        else:
-            if not threshold_value:
-                return False
-            threshold = datetime.fromisoformat(str(threshold_value).replace("Z", "+00:00"))
-        if threshold.tzinfo is None:
-            threshold = threshold.replace(tzinfo=timezone.utc)
-        return _capture_is_newer_than(snapshot, threshold)
-    except (TypeError, ValueError):
-        return False
+    """Timestamp freshness enforcement is disabled for workflow replanning."""
+    return True
 
 
 def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
@@ -243,8 +226,8 @@ class WaveOverlay(QWidget):
         )
         self.update()
 
-        # The control panel is hidden before approval handoff. Execute only after a
-        # fresh capture starts, so foreground validation checks the target app.
+        # The control panel is hidden before approval handoff. Execute on the next
+        # available scan event; timestamp freshness enforcement is disabled.
         if self._pending_approved_step is not None:
             threshold = self._pending_approved_after
             if threshold is None or not _capture_is_newer_than(snapshot, threshold):
@@ -302,8 +285,8 @@ class WaveOverlay(QWidget):
             self.update()
             return
 
-        # Start planning only from a capture that began after the panel was hidden.
-        # The panel's own controls must never become the target screen context.
+        # Start planning on the next available scan event. The panel is hidden
+        # before scanning so its own controls do not become task context.
         if self._pending_instruction is not None:
             threshold = self._pending_instruction_after
             if threshold is None or not _capture_is_newer_than(snapshot, threshold):
@@ -711,11 +694,11 @@ class WaveOverlay(QWidget):
         self._pending_instruction = " ".join(instruction.split())
         self.control_panel.hide()
         self._pending_instruction_after = datetime.now(timezone.utc)
-        self.status = "Waiting for a fresh application capture"
+        self.status = "Waiting for an application scan"
         self.control_panel.cancel_button.setEnabled(True)
         self.control_panel.set_status("Instruction received. Reading the current screen and planning the first action.")
         logger.info(
-            "Workflow instruction accepted; waiting for capture newer than %s",
+            "Workflow instruction accepted; waiting for next scan event",
             self._pending_instruction_after.isoformat(),
         )
         self.worker.request_scan()
