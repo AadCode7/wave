@@ -6,7 +6,6 @@ and observes a fresh screen before requesting another action.
 """
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import urllib.error
@@ -199,6 +198,10 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "role": role,
             "actionable": bool(element.get("actionable")),
             "position": f"{vertical}-{horizontal}",
+            "bounds": {
+                "x": bounds["x"], "y": bounds["y"],
+                "width": bounds["width"], "height": bounds["height"],
+            },
             "_priority": role_priority[role],
             "_y": bounds["y"],
             "_x": bounds["x"],
@@ -223,6 +226,7 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "role": item["role"],
             "actionable": item["actionable"],
             "position": item["position"],
+            "bounds": item["bounds"],
         })
         if len(inventory) >= _MAX_VISIBLE_TARGETS:
             break
@@ -381,43 +385,8 @@ def _normalise_actions(
     return actions, summary, goal_complete
 
 
-def _encode_supervisor_image(frame_bgr: Any, cv2_module: Any, max_bytes: int = 420_000) -> str:
-    """Encode a small JPEG so screenshots cannot dominate the supervisor request."""
-    try:
-        height, width = frame_bgr.shape[:2]
-        scale = min(1.0, 1024 / max(1, width))
-        image = frame_bgr
-        if scale < 1.0:
-            image = cv2_module.resize(
-                frame_bgr,
-                (max(1, int(width * scale)), max(1, int(height * scale))),
-                interpolation=cv2_module.INTER_AREA,
-            )
-        for quality in (45, 35, 25):
-            success, encoded = cv2_module.imencode(
-                ".jpg", image, [cv2_module.IMWRITE_JPEG_QUALITY, quality]
-            )
-            if success and len(encoded) <= max_bytes:
-                return base64.b64encode(encoded.tobytes()).decode("ascii")
-        # One smaller pass for unusually detailed desktop captures.
-        height, width = image.shape[:2]
-        smaller = cv2_module.resize(
-            image,
-            (max(1, int(width * 0.75)), max(1, int(height * 0.75))),
-            interpolation=cv2_module.INTER_AREA,
-        )
-        success, encoded = cv2_module.imencode(
-            ".jpg", smaller, [cv2_module.IMWRITE_JPEG_QUALITY, 25]
-        )
-        if success and len(encoded) <= max_bytes:
-            return base64.b64encode(encoded.tobytes()).decode("ascii")
-    except Exception:
-        logger.exception("Could not prepare a bounded screenshot for Gemini supervision")
-    return ""
-
-
 class GeminiTaskDecomposer:
-    """Use Gemini vision to select one next action from current-screen evidence."""
+    """Use text-only Gemini supervision over decoded screen labels and positions."""
 
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -453,8 +422,6 @@ class GeminiTaskDecomposer:
             }
 
         try:
-            import cv2
-
             screen_summary = concise_screen_summary(screen_model)
             system_prompt = (
                 "You are WAVE's desktop task supervisor. Your job is to decide the ONE next "
@@ -516,22 +483,9 @@ class GeminiTaskDecomposer:
                 "visible label. Adapt to unexpected screens. If no safe action can be grounded, "
                 "explain what is missing and do not claim completion."
             )
-            parts: list[dict[str, Any]] = [{"text": user_prompt}]
-            image_attached = False
-            if frame_bgr is not None:
-                image_data = _encode_supervisor_image(frame_bgr, cv2)
-                if image_data:
-                    parts.append({
-                        "inlineData": {
-                            "mimeType": "image/jpeg",
-                            "data": image_data,
-                        }
-                    })
-                    image_attached = True
-
             payload = {
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
-                "contents": [{"role": "user", "parts": parts}],
+                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
                 "generationConfig": {
                     "temperature": 0.1,
                     "maxOutputTokens": 650,
@@ -541,30 +495,10 @@ class GeminiTaskDecomposer:
             request = build_gemini_request(
                 payload, self.config.gemini_api_key, self.config.gemini_model
             )
-            try:
-                with open_gemini_url(
-                    request, timeout=self.config.gemini_timeout_seconds
-                ) as response:
-                    response_body = response.read().decode("utf-8")
-            except urllib.error.HTTPError as exc:
-                if exc.code != 413 or not image_attached:
-                    raise
-                details = exc.read().decode("utf-8", errors="replace")[:180]
-                logger.warning(
-                    "Gemini rejected the vision payload with HTTP 413; retrying text-only "
-                    "supervision. Provider detail: %s",
-                    details,
-                )
-                payload["contents"][0]["parts"] = [
-                    part for part in parts if "inlineData" not in part
-                ]
-                request = build_gemini_request(
-                    payload, self.config.gemini_api_key, self.config.gemini_model
-                )
-                with open_gemini_url(
-                    request, timeout=self.config.gemini_timeout_seconds
-                ) as response:
-                    response_body = response.read().decode("utf-8")
+            with open_gemini_url(
+                request, timeout=self.config.gemini_timeout_seconds
+            ) as response:
+                response_body = response.read().decode("utf-8")
 
             provider_response = json.loads(response_body)
             candidate_list = provider_response.get("candidates") or []
@@ -596,7 +530,7 @@ class GeminiTaskDecomposer:
                 summary,
             )
             return {
-                "source": "gemini_vision",
+                "source": "gemini_text",
                 "goal_summary": summary or instruction,
                 "actions": actions,
                 "warning": "",
