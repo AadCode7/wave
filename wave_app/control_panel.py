@@ -1,0 +1,219 @@
+"""Right-side interactive control panel for WAVE."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QLineEdit,
+    QPushButton, QFrame, QSizePolicy,
+)
+
+
+class WaveControlPanel(QWidget):
+    instruction_submitted = Signal(str)
+    question_submitted = Signal(str)
+    approve_requested = Signal()
+    manual_requested = Signal()
+    cancel_requested = Signal()
+    retry_requested = Signal()
+    scan_requested = Signal()
+    pause_requested = Signal()
+    diagnostics_requested = Signal()
+    quit_requested = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("WAVE")
+        self.setWindowFlags(
+            Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.FramelessWindowHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setWindowOpacity(0.94)
+        self.setMinimumWidth(330)
+        self.setMaximumWidth(390)
+        self.resize(360, 760)
+        self._build_ui()
+        self.set_status("Starting WAVE")
+
+    def _build_ui(self) -> None:
+        self.setStyleSheet("""
+            QWidget#panelRoot { background: rgba(19, 25, 36, 238); color: #edf3fb;
+                border: 1px solid rgba(120, 155, 190, 100); border-radius: 14px; }
+            QLabel { color: #edf3fb; }
+            QLabel#muted { color: #aab8ca; }
+            QLabel#section { color: #8ddcf0; font-weight: 600; margin-top: 8px; }
+            QTextEdit, QLineEdit { background: rgba(255,255,255,16); color: #f4f7fb;
+                border: 1px solid rgba(170,190,215,65); border-radius: 8px; padding: 8px; }
+            QPushButton { background: rgba(75,105,140,180); color: white;
+                border: 1px solid rgba(170,195,220,70); border-radius: 8px;
+                padding: 8px 10px; min-height: 18px; }
+            QPushButton:hover { background: rgba(85,130,170,220); }
+            QPushButton:disabled { color: #758397; background: rgba(60,70,85,100); }
+            QPushButton#primary { background: rgba(25,135,155,230); font-weight: 600; }
+            QPushButton#danger { background: rgba(150,55,65,190); }
+            QFrame#separator { background: rgba(160,180,205,55); max-height: 1px; }
+        """)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 16, 16, 16)
+        root.setSpacing(9)
+        body = QWidget()
+        body.setObjectName("panelRoot")
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(14, 14, 14, 14)
+        body_layout.setSpacing(9)
+        root.addWidget(body)
+
+        header = QHBoxLayout()
+        title = QLabel("WAVE")
+        title.setStyleSheet("font-size: 20px; font-weight: 700; letter-spacing: 2px;")
+        self.minimise_button = QPushButton("—")
+        self.minimise_button.setFixedWidth(34)
+        self.minimise_button.clicked.connect(self.showMinimized)
+        header.addWidget(title)
+        header.addStretch(1)
+        header.addWidget(self.minimise_button)
+        body_layout.addLayout(header)
+
+        self.status_label = QLabel("Starting")
+        self.status_label.setObjectName("muted")
+        self.status_label.setWordWrap(True)
+        body_layout.addWidget(self.status_label)
+
+        body_layout.addWidget(self._separator())
+        body_layout.addWidget(self._section("TASK INSTRUCTION"))
+        self.instruction = QTextEdit()
+        self.instruction.setPlaceholderText("Tell WAVE what you want it to do...")
+        self.instruction.setFixedHeight(92)
+        body_layout.addWidget(self.instruction)
+        self.run_button = QPushButton("Understand task")
+        self.run_button.setObjectName("primary")
+        self.run_button.clicked.connect(self._submit_instruction)
+        body_layout.addWidget(self.run_button)
+
+        body_layout.addWidget(self._section("CURRENT ACTION"))
+        self.step_label = QLabel("No action awaiting approval.")
+        self.step_label.setWordWrap(True)
+        self.step_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        body_layout.addWidget(self.step_label)
+        self.approve_button = QPushButton("Approve action")
+        self.approve_button.setObjectName("primary")
+        self.approve_button.clicked.connect(self.approve_requested.emit)
+        self.manual_button = QPushButton("I'll do this step manually")
+        self.manual_button.clicked.connect(self.manual_requested.emit)
+        self.retry_button = QPushButton("Rescan and retry")
+        self.retry_button.clicked.connect(self.retry_requested.emit)
+        self.cancel_button = QPushButton("Cancel workflow")
+        self.cancel_button.setObjectName("danger")
+        self.cancel_button.clicked.connect(self.cancel_requested.emit)
+        for button in (self.approve_button, self.manual_button, self.retry_button, self.cancel_button):
+            body_layout.addWidget(button)
+        self.set_step(None)
+
+        body_layout.addWidget(self._separator())
+        body_layout.addWidget(self._section("SCREEN QUESTION"))
+        self.question = QLineEdit()
+        self.question.setPlaceholderText("Ask about the current screen...")
+        body_layout.addWidget(self.question)
+        ask_button = QPushButton("Ask WAVE")
+        ask_button.clicked.connect(self._submit_question)
+        body_layout.addWidget(ask_button)
+
+        body_layout.addWidget(self._separator())
+        controls = QHBoxLayout()
+        self.scan_button = QPushButton("Rescan now")
+        self.scan_button.clicked.connect(self.scan_requested.emit)
+        self.pause_button = QPushButton("Pause")
+        self.pause_button.clicked.connect(self.pause_requested.emit)
+        controls.addWidget(self.scan_button)
+        controls.addWidget(self.pause_button)
+        body_layout.addLayout(controls)
+        self.diagnostics_button = QPushButton("Save local diagnostics")
+        self.diagnostics_button.clicked.connect(self.diagnostics_requested.emit)
+        body_layout.addWidget(self.diagnostics_button)
+        self.quit_button = QPushButton("Quit WAVE")
+        self.quit_button.clicked.connect(self.quit_requested.emit)
+        body_layout.addWidget(self.quit_button)
+        body_layout.addStretch(1)
+
+    @staticmethod
+    def _separator() -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("separator")
+        frame.setFrameShape(QFrame.Shape.HLine)
+        return frame
+
+    @staticmethod
+    def _section(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("section")
+        return label
+
+    def _submit_instruction(self) -> None:
+        value = self.instruction.toPlainText().strip()
+        if value:
+            self.instruction_submitted.emit(value)
+
+    def _submit_question(self) -> None:
+        value = self.question.text().strip()
+        if value:
+            self.question_submitted.emit(value)
+            self.question.clear()
+
+    def set_status(self, text: str) -> None:
+        self.status_label.setText(text)
+
+    def set_step(self, step: dict | None, goal: str = "") -> None:
+        if not step:
+            self.step_label.setText("No action awaiting approval.")
+            self.approve_button.setEnabled(False)
+            self.manual_button.setEnabled(False)
+            self.cancel_button.setEnabled(False)
+            return
+        operation = str(step.get("operation") or "action").replace("_", " ")
+        target = step.get("target_label") or "foreground application"
+        bounds = step.get("target_bounds") or {}
+        self.step_label.setText(
+            f"Goal: {goal}\n\nStep {step.get('step', '?')}: {step.get('description') or operation}\n"
+            f"Operation: {operation}\nTarget: {target}\n"
+            f"Position: x={bounds.get('x', '?')}, y={bounds.get('y', '?')}, "
+            f"width={bounds.get('width', '?')}, height={bounds.get('height', '?')}\n"
+            f"Expected: {step.get('expected_outcome') or 'Review the screen after execution'}"
+        )
+        label = {
+            "double_click": "Approve double-click",
+            "right_click": "Approve right-click",
+            "type_text": "Approve typing",
+            "scroll": "Approve scroll",
+            "press_key": "Approve key press",
+        }.get(step.get("operation"), "Approve click")
+        self.approve_button.setText(label)
+        self.approve_button.setEnabled(True)
+        self.manual_button.setEnabled(True)
+        self.cancel_button.setEnabled(True)
+        self.retry_button.setEnabled(False)
+
+    def set_blocker(self, message: str) -> None:
+        self.step_label.setText("WAVE needs help before continuing:\n\n" + message)
+        self.approve_button.setEnabled(False)
+        self.manual_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+        self.retry_button.setEnabled(True)
+
+    def set_idle(self) -> None:
+        self.set_step(None)
+        self.retry_button.setEnabled(False)
+
+    def set_paused(self, paused: bool) -> None:
+        self.pause_button.setText("Resume" if paused else "Pause")
+
+    def place_on_right(self) -> None:
+        screen = self.screen() or self.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        self.move(area.right() - self.width() - 14, area.top() + 48)
+
+    def show_panel(self) -> None:
+        self.place_on_right()
+        self.show()
+        self.raise_()
