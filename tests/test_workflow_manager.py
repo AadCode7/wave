@@ -57,6 +57,18 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertTrue(state["screen_change_detected"])
         self.assertEqual(state["current_plan"]["steps"][0]["depends_on"], [1])
 
+    def test_right_click_operation_survives_workflow_instruction_reconstruction(self):
+        manager = ScreenTransitionManager()
+        instruction = manager._action_instruction({
+            "verb": "click",
+            "operation": "right_click",
+            "target_phrase": "Continue",
+        })
+        self.assertEqual(instruction, "right click Continue")
+        state = manager.start("right click Continue", self.make_model())
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_plan"]["steps"][0]["operation"], "right_click")
+
     def test_user_can_choose_between_duplicate_visible_click_targets(self):
         manager = ScreenTransitionManager()
         model = self.make_model()
