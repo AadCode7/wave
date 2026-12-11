@@ -173,3 +173,14 @@ Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMI
 
 The provider switch does not change LangGraph, local grounding, user approval, foreground checks or ActionExecutor. Gemini cannot send mouse or keyboard input and cannot bypass local target validation.
 
+
+
+## Incremental click specialist
+
+The first specialist-worker phase is limited to one action class: clicking a visible, semantically clickable target.
+
+The graph sequence is Observe, Screen Analyst, Supervisor, Click Target Worker, Ground, optional Recovery Supervisor, and Finalize. The Supervisor interprets the user's goal and proposes one action. The Click Target Worker accepts only click proposals and resolves the requested label against a filtered Screen Model. The Ground node independently checks the resolved target with the deterministic task planner.
+
+The worker accepts labelled, actionable buttons, links and text elements only when they have direct UI Automation or DOM evidence. OCR-only text is not proof of clickability. Input fields, window titles, unlabelled regions and inferred targets are excluded.
+
+The worker performs no desktop I/O and does not bypass the existing approval, freshness or ActionExecutor checks. Typing, double-clicking, keyboard actions, scrolling, selection, submission and multi-action execution are deferred until the click workflow is validated on real Windows applications.
