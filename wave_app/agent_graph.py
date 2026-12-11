@@ -15,7 +15,9 @@ from langgraph.graph import END, StateGraph
 
 from wave_app.task_interpreter import concise_screen_summary, decompose_task, visible_target_inventory
 from wave_app.task_planner import build_task_plan
-from wave_app.worker_agents import guard_screen, infer_worker_role, validate_worker_action
+from wave_app.worker_agents import (
+    guard_screen, infer_worker_role, read_screen_with_gemini, validate_worker_action,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +142,18 @@ def specialist_worker_node(state: WaveAgentState) -> dict[str, Any]:
     role = str(state.get("worker_role") or "guard")
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
+    if role == "reader" and not actions:
+        report = read_screen_with_gemini(
+            state.get("config"), state["instruction"], state["screen_model"], state.get("frame_bgr")
+        )
+        result["reader_report"] = report
+        result["actions"] = []
+        result["goal_complete"] = bool(report) and not report.startswith("Reader ")
+        return {
+            "result": result,
+            "worker_report": {"role": "reader", "status": "completed" if result["goal_complete"] else "blocked"},
+            "trace": _trace(state, "reader", "completed" if result["goal_complete"] else "blocked", report[:240]),
+        }
     if not actions:
         if result.get("goal_complete") or result.get("deferred"):
             return {"worker_report": {"role": role, "status": "not_required"},
