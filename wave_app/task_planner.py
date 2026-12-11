@@ -260,7 +260,20 @@ def _match_action(
     candidates = []
     for element in elements:
         role = str(element.get("role") or "")
-        is_interactive_control = role == "interactive_control" and bool(element.get("actionable"))
+        evidence_sources = {
+            str(item.get("source") or "").casefold()
+            for item in (element.get("evidence") or [])
+            if isinstance(item, dict)
+        }
+        evidence_sources.update(
+            str(source).casefold() for source in (element.get("sources") or [])
+        )
+        has_direct_click_evidence = bool(evidence_sources.intersection({"uia", "dom"}))
+        is_interactive_control = (
+            role == "interactive_control"
+            and bool(element.get("actionable"))
+            and has_direct_click_evidence
+        )
         is_input_target = (
             role == "input"
             and bool(element.get("actionable"))
@@ -269,8 +282,9 @@ def _match_action(
         is_visible_text_target = (
             action["operation"] in {"select_control", "click_text"}
             and role in {"text", "ui_control"}
+            and bool(element.get("actionable"))
+            and has_direct_click_evidence
             and bool(str(element.get("text") or "").strip())
-            and bool(element.get("sources") or element.get("evidence"))
         )
         if action["operation"] == "double_click" and not is_interactive_control:
             continue
