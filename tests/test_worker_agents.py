@@ -107,6 +107,24 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["action"]["operation"], "double_click")
         self.assertEqual(result["step"]["operation"], "double_click")
 
+    def test_repeated_explicit_double_click_requests_never_downgrade(self):
+        model = self.make_model()
+        for instruction in (
+            "Double click Continue",
+            "Double-click on Continue",
+            "Click Continue twice",
+            "Click twice on Continue",
+        ):
+            with self.subTest(instruction=instruction):
+                result = resolve_pointer_action(
+                    {"operation": "click", "target": "Continue", "target_phrase": "Continue"},
+                    instruction,
+                    model,
+                )
+                self.assertEqual(result["status"], "resolved")
+                self.assertEqual(result["action"]["operation"], "double_click")
+                self.assertEqual(result["step"]["operation"], "double_click")
+
     def test_open_folder_is_promoted_to_double_click(self):
         model = self.make_model()
         folder = {
