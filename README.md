@@ -218,3 +218,8 @@ This app profile is intentionally limited to Notepad. It does not infer that an 
 ## Screen timestamp policy
 
 WAVE does not reject a Screen Model because its capture timestamp is old, missing, or in the future. Capture timestamps are diagnostic metadata only. The planner and LangGraph observer accept the supplied Screen Model without a timestamp-age check. Planning and execution still use the model's observed elements, target evidence, bounds, foreground validation, and explicit per-action approval. This policy does not make an old screen accurate; it means WAVE uses the supplied observations without imposing a time limit.
+
+
+## Text entry and double-click execution
+
+Typing now has its own LangGraph Text Entry Worker. It accepts only directly evidenced editable inputs and passes the exact text to the existing approval-controlled executor. Double-clicks are dispatched as two distinct clicks with a 100 ms interval rather than one backend-specific count=2 call.
