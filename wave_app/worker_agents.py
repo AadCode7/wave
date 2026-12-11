@@ -1,17 +1,28 @@
-"""Specialist workers for WAVE's incremental desktop-agent workflow.
+"""Specialist pointer worker for WAVE's screen-grounded desktop workflow.
 
-The first worker handles clicks only. It accepts targets that the current Screen
-Model identifies as actionable and that have direct UI Automation or DOM evidence.
-OCR text alone is not proof that text is clickable.
+The worker resolves one mouse action from the user's intent and the current
+Screen Model. It never performs desktop I/O; ActionExecutor remains the sole
+input boundary after approval and fresh-screen validation.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from wave_app.task_planner import build_task_plan
 
 _CLICKABLE_ROLES = {"interactive_control", "ui_control", "text"}
 _DIRECT_SOURCES = {"uia", "dom"}
+_DOUBLE_CLICK_INTENT = re.compile(r"\\bdouble[\\s-]+click\\b|\\bclick\\s+(?:it\\s+)?(?:twice|two\\s+times)\\b", re.I)
+_RIGHT_CLICK_INTENT = re.compile(r"\\bright[\\s-]+click\\b|\\bcontext[\\s-]+click\\b", re.I)
+_SCROLL_INTENT = re.compile(r"\\bscroll\\s+(up|down|left|right)\\b", re.I)
+_OPEN_FOLDER_INTENT = re.compile(
+    r"\\bopen\\b.{0,100}\\b(?:folder|directory)\\b|\\bopen\\s+(?:the\\s+)?(?:folder|directory)\\b",
+    re.I,
+)
+_OPEN_INTENT = re.compile(r"\\b(?:open|launch)\\b", re.I)
+_DESKTOP_TITLES = {"desktop", "program manager", "windows desktop"}
+_DESKTOP_ITEM_TYPES = {"listitem", "treeitem", "shortcut", "application", "folder", "directory"}
 
 
 def build_clickable_screen_model(screen_model: dict[str, Any]) -> dict[str, Any]:
@@ -26,12 +37,12 @@ def build_clickable_screen_model(screen_model: dict[str, Any]) -> dict[str, Any]
         if not label:
             continue
         bounds = element.get("bounds") or {}
-        if not all(isinstance(bounds.get(key), int) for key in ("x", "y", "width", "height")):
+        if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
             continue
         if bounds["width"] <= 0 or bounds["height"] <= 0:
             continue
 
-        sources = set(str(source).casefold() for source in (element.get("sources") or []))
+        sources = {str(source).casefold() for source in (element.get("sources") or [])}
         sources.update(
             str(item.get("source") or "").casefold()
             for item in (element.get("evidence") or [])
@@ -46,46 +57,34 @@ def build_clickable_screen_model(screen_model: dict[str, Any]) -> dict[str, Any]
     return projected
 
 
-def resolve_click_target(
-    action: dict[str, Any],
+def _is_desktop(screen_model: dict[str, Any]) -> bool:
+    interpretation = screen_model.get("interpretation") or {}
+    capture = screen_model.get("capture") or {}
+    title = " ".join(str(capture.get("active_window") or "").casefold().split())
+    return (
+        str(interpretation.get("screen_kind") or "").casefold() == "desktop"
+        or title in _DESKTOP_TITLES
+    )
+
+
+def _resolve_target(
+    operation: str,
+    target: str,
     screen_model: dict[str, Any],
 ) -> dict[str, Any]:
-    """Resolve one supervisor click proposal against clickable evidence only."""
-    operation = str(action.get("operation") or "").strip().casefold()
-    if operation != "click":
-        return {
-            "status": "blocked",
-            "reason": (
-                f"The Click Target Worker supports click actions only; "
-                f"received '{operation or 'missing operation'}'."
-            ),
-            "candidate_count": 0,
-        }
-
-    target = " ".join(
-        str(action.get("target_phrase") or action.get("target") or "").split()
-    )
-    if not target:
-        return {
-            "status": "blocked",
-            "reason": "The proposed click has no target label.",
-            "candidate_count": 0,
-        }
-
     clickable_model = build_clickable_screen_model(screen_model)
-    candidate_count = len(clickable_model["elements"])
-    if not candidate_count:
+    if not clickable_model["elements"]:
         return {
             "status": "blocked",
             "reason": (
-                "The current screen contains no labelled clickable controls with "
+                "The current screen contains no labelled actionable controls with "
                 "direct UI Automation or DOM evidence. OCR-only text is not enough "
-                "to establish that text is clickable."
+                "to establish clickability."
             ),
             "candidate_count": 0,
         }
 
-    plan = build_task_plan(f"click {target}", clickable_model)
+    plan = build_task_plan(f"{operation.replace('_', ' ')} {target}", clickable_model)
     if plan.get("status") != "ready_for_approval" or not plan.get("steps"):
         blockers = plan.get("blockers") or [
             "The requested target could not be uniquely resolved."
@@ -93,7 +92,7 @@ def resolve_click_target(
         return {
             "status": "blocked",
             "reason": " ".join(str(item) for item in blockers)[:700],
-            "candidate_count": candidate_count,
+            "candidate_count": len(clickable_model["elements"]),
             "plan_status": plan.get("status", "blocked"),
         }
 
@@ -108,10 +107,134 @@ def resolve_click_target(
     return {
         "status": "resolved",
         "reason": "",
-        "candidate_count": candidate_count,
+        "candidate_count": len(clickable_model["elements"]),
         "target_element_id": step["target_element_id"],
         "target_label": step["target_label"],
         "target_role": str(target_element.get("role") or ""),
+        "target_element_type": str(target_element.get("element_type") or "").casefold(),
         "screen_model": clickable_model,
         "step": step,
     }
+
+
+def resolve_pointer_action(
+    action: dict[str, Any],
+    instruction: str,
+    screen_model: dict[str, Any],
+) -> dict[str, Any]:
+    """Resolve click, double-click, right-click or bounded scroll intent."""
+    operation = str(action.get("operation") or "").strip().casefold()
+    user_instruction = " ".join(str(instruction or "").split())
+
+    if _RIGHT_CLICK_INTENT.search(user_instruction):
+        operation = "right_click"
+    elif _DOUBLE_CLICK_INTENT.search(user_instruction):
+        operation = "double_click"
+    elif scroll_match := _SCROLL_INTENT.search(user_instruction):
+        operation = "scroll"
+        action = {**action, "direction": scroll_match.group(1).casefold()}
+
+    if operation == "scroll":
+        direction = str(action.get("direction") or "").strip().casefold()
+        if direction not in {"up", "down", "left", "right"}:
+            return {
+                "status": "blocked",
+                "reason": "Scroll requires an explicit up, down, left or right direction.",
+                "candidate_count": 0,
+            }
+        try:
+            amount = int(action.get("amount") or 3)
+        except (TypeError, ValueError):
+            amount = 3
+        amount = min(8, max(1, amount))
+        normalized = {**action, "operation": "scroll", "direction": direction, "amount": amount}
+        return {
+            "status": "resolved",
+            "reason": "",
+            "candidate_count": 0,
+            "action": normalized,
+            "target_label": "",
+            "target_role": "scroll_region",
+        }
+
+    if operation not in {"click", "double_click", "right_click"}:
+        return {
+            "status": "blocked",
+            "reason": (
+                "The Pointer Worker supports click, double-click, right-click and scroll; "
+                f"received '{operation or 'missing operation'}'."
+            ),
+            "candidate_count": 0,
+        }
+
+    target = " ".join(
+        str(action.get("target_phrase") or action.get("target") or "").split()
+    )
+    if not target:
+        return {
+            "status": "blocked",
+            "reason": "The proposed mouse action has no target label.",
+            "candidate_count": 0,
+        }
+
+    explicit_double = bool(_DOUBLE_CLICK_INTENT.search(user_instruction))
+    open_folder = bool(_OPEN_FOLDER_INTENT.search(user_instruction)) or (
+        str(action.get("target_kind") or "").casefold() in {"folder", "directory"}
+        and _OPEN_INTENT.search(user_instruction)
+    )
+    desktop_open = (
+        operation in {"click", "double_click"}
+        and bool(_OPEN_INTENT.search(user_instruction))
+        and _is_desktop(screen_model)
+    )
+
+    if operation == "double_click" and not (explicit_double or open_folder or desktop_open):
+        return {
+            "status": "blocked",
+            "reason": (
+                "Double-click was proposed without explicit double-click intent or a "
+                "desktop folder/application open request."
+            ),
+            "candidate_count": 0,
+        }
+
+    if operation == "right_click" and not _RIGHT_CLICK_INTENT.search(user_instruction):
+        return {
+            "status": "blocked",
+            "reason": "Right-click is allowed only when explicitly requested by the user.",
+            "candidate_count": 0,
+        }
+
+    if desktop_open and not (explicit_double or open_folder):
+        operation = "double_click"
+
+    outcome = _resolve_target(operation, target, screen_model)
+    if outcome.get("status") != "resolved":
+        return outcome
+
+    if desktop_open and outcome.get("target_element_type") not in _DESKTOP_ITEM_TYPES:
+        return {
+            "status": "blocked",
+            "reason": (
+                "The desktop target is not identified as a folder, directory, shortcut, "
+                "application or shell list item. WAVE will not infer a double-click."
+            ),
+            "candidate_count": outcome["candidate_count"],
+        }
+
+    normalized = {
+        **action,
+        "operation": operation,
+        "target": outcome["target_label"],
+        "target_phrase": outcome["target_label"],
+    }
+    return {**outcome, "action": normalized}
+
+
+def resolve_click_target(
+    action: dict[str, Any],
+    screen_model: dict[str, Any],
+) -> dict[str, Any]:
+    """Backward-compatible click-only resolver used by existing tests."""
+    target = str(action.get("target_phrase") or action.get("target") or "")
+    return resolve_pointer_action(action, f"click {target}", screen_model)
