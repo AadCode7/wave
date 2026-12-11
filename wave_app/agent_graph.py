@@ -146,12 +146,6 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
     """Specialist worker: resolve a click using only semantically clickable evidence."""
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
-    if state.get("worker_feedback"):
-        return {
-            "grounding_feedback": state["worker_feedback"],
-            "trace": _trace(state, "ground", "rejected", state["worker_feedback"]),
-        }
-
     if not actions or result.get("goal_complete") or result.get("deferred"):
         return {
             "worker_feedback": "",
@@ -205,6 +199,12 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
     """Preflight the proposed target against the exact current Screen Model."""
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
+    if state.get("worker_feedback"):
+        return {
+            "grounding_feedback": state["worker_feedback"],
+            "trace": _trace(state, "ground", "rejected", state["worker_feedback"]),
+        }
+
     if not actions or result.get("goal_complete") or result.get("deferred"):
         return {
             "grounding_feedback": "",
