@@ -532,3 +532,16 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - GitHub Actions run [48749844728](https://github.com/AadCode7/wave/actions/runs/48749844728) passed: Python compilation succeeded and all 174 unit tests passed.
 - Live Windows testing is still required. In particular, confirm that the desktop exposes folder/app icons as UIA ListItem or TreeItem elements on this machine.
 - Scroll currently targets the screen centre; scrollable-pane targeting is a later improvement.
+
+## 2026-12-11: Text-only supervision and persistent control panel
+
+- Removed screenshot/JPEG attachment from Gemini task supervision, Gemini screen questions and the optional Groq screen-question client. The providers receive structured text only.
+- Updated the supervisor context to include task-relevant decoded labels, UI roles, actionable flags, and exact element bounds (x, y, width, height). The inventory is relevance-ranked against the user's current task and bounded to 30 targets for supervision / 24 for screen questions.
+- Removed screenshot encoding and the HTTP 413 image-retry path from task supervision. Screen capture remains local for OCR, perception and explicitly requested local diagnostics.
+- Added wave_app/control_panel.py, a slightly transparent right-side panel with task entry, screen questions, one-step action approval, manual completion, cancellation, retry/rescan, pause/resume, local diagnostics and quit.
+- Replaced global hotkey registration with control-panel signals. The system-tray menu remains as a secondary access path.
+- Made the panel non-activating so clicking its controls does not replace the target application as foreground. Applied Windows capture exclusion to the panel as well as the visual overlay.
+- Replaced modal per-step approval dialogs with a persistent panel action card. Separated the displayed proposal from the approved pending action so an unapproved proposal cannot trigger the execution handoff.
+- Added repeated explicit double-click regression cases for double click, double-click on, click twice and click twice on instructions.
+- Updated README and architecture documentation to describe text-only model requests and the right-side panel.
+- Validation still required: run the full unit suite and GitHub Actions, then live-test repeated double-clicks, panel focus behavior, approval/cancellation and rescan on Windows.
