@@ -332,11 +332,17 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertFalse(plan["steps"])
         self.assertIn("Submit", plan["blockers"][0])
 
-    def test_stale_model_is_rejected(self):
-        old = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
+    def test_old_capture_timestamp_does_not_block_planning(self):
+        old = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
         plan = build_task_plan("click Continue", self.make_model(old))
-        self.assertEqual(plan["status"], "blocked")
-        self.assertIn("stale", plan["blockers"][0])
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0001")
+
+    def test_missing_capture_timestamp_does_not_block_planning(self):
+        model = self.make_model()
+        model["capture"].pop("captured_at")
+        plan = build_task_plan("click Continue", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
 
     def test_unknown_schema_version_is_rejected(self):
         model = self.make_model()
