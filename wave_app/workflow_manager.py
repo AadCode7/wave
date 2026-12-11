@@ -236,6 +236,8 @@ class ScreenTransitionManager:
         operation = action.get("operation")
         if operation == "double_click":
             return f"double click {target}".strip()
+        if operation == "right_click":
+            return f"right click {target}".strip()
         if operation == "type_text":
             return f"type into {target}".strip()
         if operation == "focus_input":
