@@ -134,6 +134,12 @@ def guard_node(state: WaveAgentState) -> dict[str, Any]:
     if blocker:
         return {"worker_blocker": blocker,
                 "trace": _trace(state, "guard", "blocked", blocker)}
+    if state.get("worker_role") == "guard" and not action:
+        detail = (result.get("warning") or
+                  "Supervisor delegated a screen-state assessment to Guard; no desktop action was proposed.")
+        return {"worker_blocker": detail,
+                "worker_report": {"role": "guard", "status": "blocked", "reason": detail},
+                "trace": _trace(state, "guard", "delegated", detail)}
     return {"worker_blocker": "",
             "trace": _trace(state, "guard", "ok", f"screen and delegated action allowed; worker={state.get('worker_role')}")}
 
@@ -264,8 +270,22 @@ def _after_supervisor(state: WaveAgentState) -> str:
     return "finalize" if result.get("goal_complete") or result.get("deferred") else "guard"
 
 
+def _worker_node(role: str):
+    """Create a named LangGraph worker node with a role-specific dispatch boundary."""
+    def run(state: WaveAgentState) -> dict[str, Any]:
+        if str(state.get("worker_role") or "") != role:
+            message = f"Worker routing mismatch: {role} received {state.get('worker_role')}."
+            return {"worker_blocker": message,
+                    "trace": _trace(state, role, "rejected", message)}
+        return specialist_worker_node(state)
+    return run
+
+
 def _after_guard(state: WaveAgentState) -> str:
-    return "finalize" if state.get("worker_blocker") else "specialist_worker"
+    if state.get("worker_blocker"):
+        return "finalize"
+    role = str(state.get("worker_role") or "guard")
+    return role if role in {"navigator", "text_entry", "option_selector", "submitter", "reader"} else "guard_worker"
 
 
 def _after_ground(state: WaveAgentState) -> str:
@@ -281,16 +301,27 @@ def _build_graph():
     for name, node in (
         ("observe", observe_node), ("screen_analyst", screen_analyst_node),
         ("supervisor", supervisor_node), ("guard", guard_node),
-        ("specialist_worker", specialist_worker_node), ("ground", ground_node),
-        ("recovery_supervisor", recovery_supervisor_node), ("finalize", finalize_node),
+        ("navigator", _worker_node("navigator")),
+        ("text_entry", _worker_node("text_entry")),
+        ("option_selector", _worker_node("option_selector")),
+        ("submitter", _worker_node("submitter")),
+        ("reader", _worker_node("reader")),
+        ("guard_worker", _worker_node("guard")),
+        ("ground", ground_node), ("recovery_supervisor", recovery_supervisor_node),
+        ("finalize", finalize_node),
     ):
         graph.add_node(name, node)
     graph.set_entry_point("observe")
     graph.add_conditional_edges("observe", _after_observe, {"screen_analyst": "screen_analyst", "finalize": "finalize"})
     graph.add_edge("screen_analyst", "supervisor")
     graph.add_conditional_edges("supervisor", _after_supervisor, {"guard": "guard", "finalize": "finalize"})
-    graph.add_conditional_edges("guard", _after_guard, {"specialist_worker": "specialist_worker", "finalize": "finalize"})
-    graph.add_edge("specialist_worker", "ground")
+    graph.add_conditional_edges("guard", _after_guard, {
+        "navigator": "navigator", "text_entry": "text_entry",
+        "option_selector": "option_selector", "submitter": "submitter",
+        "reader": "reader", "guard_worker": "guard_worker", "finalize": "finalize",
+    })
+    for worker_name in ("navigator", "text_entry", "option_selector", "submitter", "reader", "guard_worker"):
+        graph.add_edge(worker_name, "ground")
     graph.add_conditional_edges("ground", _after_ground, {"recovery_supervisor": "recovery_supervisor", "finalize": "finalize"})
     graph.add_edge("recovery_supervisor", "guard")
     graph.add_edge("finalize", END)
