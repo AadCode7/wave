@@ -60,7 +60,7 @@ python run.py
 
 ## Control panel
 
-WAVE opens a slightly transparent panel on the right side of the desktop. Enter a task and choose **Understand task**. Each proposed action appears in the panel with its operation, target and screen position. Choose **Approve** to execute one action, **I'll do this step manually** to advance after performing it yourself, or **Cancel workflow** to stop. **Rescan now**, **Pause/Resume**, **Ask WAVE**, **Save local diagnostics** and **Quit WAVE** replace the previous global hotkeys. The panel does not take foreground focus when clicked, so it should not replace the application WAVE is inspecting.
+WAVE opens a slightly transparent panel on the right side of the desktop. Enter a task and choose **Understand task**. Each proposed action appears in the panel with its operation, target and screen position. Choose **Approve** to execute one action, **I'll do this step manually** to advance after performing it yourself, or **Cancel workflow** to stop. **Rescan now**, **Pause/Resume**, **Ask WAVE**, **Save local diagnostics** and **Quit WAVE** replace the previous global hotkeys. The panel accepts keyboard input when you use it. WAVE temporarily hides it before a screen capture or approved action, then restores it without activating it, so the target application remains the foreground context.
 
 The local diagnostic audit writes `diagnostics/latest_capture.png`, `diagnostics/latest_screen_graph.json` and `diagnostics/latest_screen_model.json`. These files may contain private on-screen content and stay local unless you choose to share them.
 
