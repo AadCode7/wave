@@ -82,6 +82,19 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["direction"], "down")
         self.assertEqual(actions[0]["amount"], 8)
 
+    def test_local_fallback_parses_right_click_intent(self):
+        actions = _fallback_actions("right click Continue", self.make_screen_model())
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "right_click")
+        self.assertEqual(actions[0]["target_phrase"], "Continue")
+
+    def test_local_fallback_parses_open_folder_as_double_click(self):
+        actions = _fallback_actions("open DSP folder", self.make_screen_model())
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "double_click")
+        self.assertEqual(actions[0]["target_phrase"], "DSP")
+        self.assertEqual(actions[0]["target_kind"], "folder")
+
     def test_local_fallback_parses_scroll_direction_and_amount(self):
         actions = _fallback_actions("scroll down by 4", self.make_screen_model())
         self.assertEqual(len(actions), 1)
