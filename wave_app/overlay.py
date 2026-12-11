@@ -599,6 +599,14 @@ class WaveOverlay(QWidget):
             return
 
         actions = result.get("actions") or []
+        if not actions and result.get("reader_report"):
+            self.status = "Screen reading complete" if result.get("goal_complete") else "Screen reading blocked"
+            QMessageBox.information(
+                None,
+                "WAVE screen reading" if result.get("goal_complete") else "WAVE screen reading unavailable",
+                str(result.get("reader_report") or result.get("warning") or "The Reader returned no report."),
+            )
+            return
         if not actions and result.get("goal_complete") is True:
             self.status = "Goal appears complete"
             QMessageBox.information(
