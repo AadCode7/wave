@@ -82,7 +82,7 @@ def _display_label(element: dict[str, Any], by_id: dict[str, dict[str, Any]]) ->
 
 
 def _parse_actions(instruction: str) -> list[dict[str, str]]:
-    """Extract ordered actions, including explicit double-click and folder-open intent."""
+    """Extract ordered actions and their explicit mouse/scroll intent."""
     matches = list(_ACTION_PATTERN.finditer(instruction))
     if not matches:
         return [{
@@ -92,6 +92,8 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "required_role": "any",
             "position_hint": "",
             "target_kind": "",
+            "direction": "",
+            "amount": "0",
         }]
 
     actions = []
@@ -107,28 +109,30 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         double_click_prefix = bool(_DOUBLE_CLICK_PREFIX.match(phrase))
         phrase = _DOUBLE_CLICK_SUFFIX.sub("", phrase).strip()
         phrase = _DOUBLE_CLICK_PREFIX.sub("", phrase).strip()
+
         kind_match = _TARGET_KIND_PREFIX.match(phrase)
         target_kind = kind_match.group("kind").casefold() if kind_match else ""
         if kind_match:
             phrase = phrase[kind_match.end():].strip()
         else:
-_TARGET_KIND_SUFFIX = re.compile(r"\s+(?P<kind>folder|directory)$", re.IGNORECASE)
+            suffix_match = _TARGET_KIND_SUFFIX.search(phrase)
             if suffix_match:
                 target_kind = suffix_match.group("kind").casefold()
                 phrase = phrase[:suffix_match.start()].strip()
+
         position_match = _POSITION_PREFIX.match(phrase)
         position_hint = position_match.group(1).casefold() if position_match else ""
         if position_match:
             phrase = phrase[position_match.end():].strip()
+
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
         scroll_direction = ""
-        scroll_amount = 3
+        scroll_amount = 0
         if verb == "scroll":
-_SCROLL_DIRECTION = re.compile(r"^(up|down|left|right)\b", re.IGNORECASE)
+            direction_match = _SCROLL_DIRECTION.match(phrase)
             scroll_direction = direction_match.group(1).casefold() if direction_match else ""
-_SCROLL_AMOUNT = re.compile(r"\b(?:by|for)\s+(\d+)\b", re.IGNORECASE)
-            if amount_match:
-                scroll_amount = min(8, max(1, int(amount_match.group(1))))
+            amount_match = _SCROLL_AMOUNT.search(phrase)
+            scroll_amount = min(8, max(1, int(amount_match.group(1)))) if amount_match else 3
             phrase = ""
             operation, role = "scroll", "any"
         elif verb in _RIGHT_CLICK_VERBS:
@@ -145,6 +149,7 @@ _SCROLL_AMOUNT = re.compile(r"\b(?:by|for)\s+(\d+)\b", re.IGNORECASE)
             operation, role = "select_control", "any"
         else:
             operation, role = "inspect_element", "any"
+
         actions.append({
             "verb": verb,
             "target_phrase": phrase,
@@ -154,7 +159,7 @@ _SCROLL_AMOUNT = re.compile(r"\b(?:by|for)\s+(\d+)\b", re.IGNORECASE)
             "target_kind": target_kind,
             "text_value": text_value,
             "direction": scroll_direction,
-            "amount": str(scroll_amount) if verb == "scroll" else "0",
+            "amount": str(scroll_amount),
         })
     return actions
 
