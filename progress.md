@@ -604,3 +604,6 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 ### Verification and limitations
 - GitHub Actions validation is running for this implementation.
 - No live Windows interaction has been executed by the repository update. The DXcam native access-violation crash remains a separate known issue and is not claimed fixed by this orchestration work.
+
+- Extended Option Selector to support visible checkbox/radio/list options. It refuses to toggle a selected option or one whose current selected state is unknown; planner and executor now ground those controls through the existing `select_control` path.
+- Extended the existing-Chrome adapter to re-identify one unique blank textarea/text input from a fresh DOM snapshot without treating an empty accessible name as a literal target label.
