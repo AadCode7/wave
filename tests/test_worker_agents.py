@@ -229,6 +229,32 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("explicit up, down, left or right", result["reason"])
 
+    def test_text_entry_worker_resolves_only_direct_editable_inputs(self):
+        from wave_app.worker_agents import resolve_text_entry_action
+        model = self.make_model()
+        action = {
+            "operation": "type_text",
+            "target": "Name",
+            "target_phrase": "Name",
+            "text_value": "Aadit",
+        }
+        result = resolve_text_entry_action(action, model)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "name_input")
+        self.assertEqual(result["action"]["text_value"], "Aadit")
+        self.assertEqual(result["step"]["operation"], "type_text")
+
+    def test_text_entry_worker_rejects_buttons_and_ocr_text(self):
+        from wave_app.worker_agents import resolve_text_entry_action
+        model = self.make_model()
+        model["elements"] = [model["elements"][0], model["elements"][2]]
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Continue",
+            "target_phrase": "Continue", "text_value": "Aadit",
+        }, model)
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("No directly observed editable field", result["reason"])
+
     def test_rejects_non_click_operations(self):
         result = resolve_click_target(
             {"operation": "type_text", "target": "Name"},
