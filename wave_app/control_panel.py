@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (
+from PySide6.QtWidgets import (\n    QApplication,
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QLineEdit,
     QPushButton, QFrame, QScrollArea,
 )
@@ -240,7 +240,7 @@ class WaveControlPanel(QWidget):
         self.pause_button.setText("Resume" if paused else "Pause")
 
     def place_on_right(self) -> None:
-        screen = self.screen() or self.primaryScreen()
+        screen = self.screen() or QApplication.primaryScreen()
         if screen is None:
             return
         area = screen.availableGeometry()
