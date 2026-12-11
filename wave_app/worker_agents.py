@@ -248,6 +248,84 @@ def resolve_pointer_action(
     return {**outcome, "action": normalized}
 
 
+
+def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
+    """Resolve typing only against directly observed editable controls."""
+    operation = str(action.get("operation") or "").strip().casefold()
+    if operation not in {"type_text", "focus_input"}:
+        return {"status": "blocked", "reason": f"Unsupported text-entry operation: {operation}", "candidate_count": 0}
+    target = " ".join(str(action.get("target_phrase") or action.get("target") or "").split())
+    value = action.get("text_value", action.get("value", ""))
+    value = "" if value is None else str(value)
+    if not target:
+        return {"status": "blocked", "reason": "The typing proposal has no editable-field target.", "candidate_count": 0}
+    if operation == "type_text" and not value:
+        return {"status": "blocked", "reason": "The typing proposal has no exact text value.", "candidate_count": 0}
+    if len(value) > 2000 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return {"status": "blocked", "reason": "Text entry accepts up to 2,000 single-line characters.", "candidate_count": 0}
+
+    editable = []
+    for element in screen_model.get("elements") or []:
+        if element.get("role") != "input" or element.get("actionable") is not True:
+            continue
+        evidence = [item for item in (element.get("evidence") or []) if isinstance(item, dict)]
+        sources = {str(item.get("source") or "").casefold() for item in evidence}
+        sources.update(str(source).casefold() for source in (element.get("sources") or []))
+        kind = str(element.get("element_type") or "").casefold()
+        direct = (
+            ("uia" in sources and kind in {"edit", "document", "document_canvas"})
+            or ("dom" in sources and kind in {"input", "textarea", "textbox", "edit"})
+            or ("app_profile" in sources and kind == "document_canvas")
+        )
+        bounds = element.get("bounds") or {}
+        valid = all(type(bounds.get(k)) is int for k in ("x", "y", "width", "height"))
+        if direct and valid and bounds["width"] > 0 and bounds["height"] > 0:
+            editable.append(element)
+    if not editable:
+        return {
+            "status": "blocked",
+            "reason": "No directly observed editable field is available. Ordinary text, buttons, titles and guessed regions are not typing targets.",
+            "candidate_count": 0,
+        }
+
+    projected = dict(screen_model)
+    projected["elements"] = editable
+    instruction = f"type into {target}" + (f" with {value}" if operation == "type_text" else "")
+    plan = build_task_plan(instruction, projected)
+    if plan.get("status") != "ready_for_approval" or not plan.get("steps"):
+        blockers = plan.get("blockers") or ["The editable target could not be uniquely resolved."]
+        return {
+            "status": "blocked",
+            "reason": " ".join(str(item) for item in blockers)[:700],
+            "candidate_count": len(editable),
+            "plan_status": plan.get("status", "blocked"),
+        }
+
+    step = dict(plan["steps"][0])
+    step["operation"] = operation
+    step["text_value"] = value
+    normalized = {
+        **action,
+        "operation": operation,
+        "target": step["target_label"],
+        "target_phrase": step["target_label"],
+        "text_value": value,
+        "value": value,
+        "required_role": "input",
+    }
+    return {
+        "status": "resolved",
+        "reason": "",
+        "candidate_count": len(editable),
+        "target_element_id": step["target_element_id"],
+        "target_label": step["target_label"],
+        "target_role": "input",
+        "screen_model": projected,
+        "step": step,
+        "action": normalized,
+    }
+
+
 def resolve_click_target(
     action: dict[str, Any],
     screen_model: dict[str, Any],
