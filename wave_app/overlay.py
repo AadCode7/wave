@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 from PySide6.QtCore import Qt, QTimer, QPointF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPainterPath
-from PySide6.QtWidgets import QWidget, QApplication, QMessageBox, QSystemTrayIcon, QMenu
+from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, QSystemTrayIcon, QMenu
 
 from wave_app.config import AppConfig
 from wave_app.diagnostics import redact_typed_values
@@ -801,6 +801,29 @@ class WaveOverlay(QWidget):
         state = self.workflow_manager.to_dict()
         blockers = state.get("blockers") or ["The next action could not be planned."]
         candidates = (state.get("current_plan") or {}).get("target_candidates") or []
+        if len(candidates) > 1 and any("ambiguous" in item.casefold() for item in blockers):
+            choices = [
+                f"{item['label']} | x={item['bounds']['x']}, y={item['bounds']['y']} "
+                f"| {item['role']} | {item['element_id']}"
+                for item in candidates
+            ]
+            selected, accepted = QInputDialog.getItem(
+                None,
+                "Choose the target",
+                "WAVE found multiple visible matches. Select the exact occurrence:",
+                choices,
+                0,
+                False,
+            )
+            if accepted and selected in choices:
+                try:
+                    self.workflow_manager.select_candidate(choices.index(selected))
+                    self._persist_workflow_state()
+                    self._show_workflow_step()
+                except Exception as exc:
+                    logger.exception("Could not apply the user's target selection")
+                    self.control_panel.set_status(f"Target selection failed: {exc}")
+                return
         message = "\\n".join(f"• {item}" for item in blockers)
         if len(candidates) > 1:
             message += "\\n\\nMultiple targets were found. WAVE needs an unambiguous target before it can act."
