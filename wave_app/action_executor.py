@@ -131,15 +131,24 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
 
     def label_matches(item: dict[str, Any]) -> bool:
         observed = " ".join(str(item.get("text") or "").split())
-        if (
-            not observed
-            and operation in {"focus_input", "type_text"}
-            and proposed_label.casefold() == "editable text area"
-            and item.get("role") == "input"
-            and str(item.get("element_type") or "").casefold() == "edit"
-            and any(entry.get("source") == "uia" for entry in item.get("evidence") or [])
-        ):
-            return True
+        if not observed and operation in {"focus_input", "type_text"} and item.get("role") == "input":
+            kind = str(item.get("element_type") or "").casefold()
+            sources = {str(entry.get("source") or "").casefold() for entry in item.get("evidence") or []}
+            state = item.get("state") or {}
+            placeholder = str(state.get("placeholder") or state.get("aria_label") or "").strip()
+            semantic_labels = {
+                "edit": "editable text area" if "uia" in sources else "",
+                "document_canvas": "notepad document canvas" if "app_profile" in sources else "",
+                "textarea": "unlabelled text area",
+                "text_area": "unlabelled text area",
+                "document": "unlabelled text area",
+                "input": "unlabelled input field",
+                "textbox": "unlabelled input field",
+                "text": "unlabelled input field",
+            }
+            semantic = placeholder.casefold() if placeholder else semantic_labels.get(kind, "")
+            if semantic and semantic == proposed_label.casefold():
+                return True
         return bool(observed) and observed.casefold() == proposed_label.casefold()
 
     def position_distance(item: dict[str, Any]) -> float:
@@ -219,8 +228,23 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         and str(target.get("element_type") or "").casefold() == "document_canvas"
         and any(entry.get("source") == "app_profile" for entry in target.get("evidence") or [])
     )
+    semantic_unlabelled_input = (
+        operation in {"focus_input", "type_text"}
+        and target.get("role") == "input"
+        and not actual_label
+        and proposed_label.casefold() in {"unlabelled text area", "unlabelled input field"}
+        and str(target.get("element_type") or "").casefold() in {
+            "textarea", "text_area", "document", "input", "textbox", "text"
+        }
+        and bool({str(entry.get("source") or "").casefold() for entry in target.get("evidence") or []}
+                 .intersection({"uia", "dom"}))
+    )
     if semantic_edit_target:
         actual_label = "Editable text area"
+    if semantic_document_target:
+        actual_label = "Notepad document canvas"
+    if semantic_unlabelled_input:
+        actual_label = proposed_label
     if operation == "click_text":
         direct_text_evidence = [
             item for item in target.get("evidence") or []
