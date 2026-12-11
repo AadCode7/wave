@@ -67,6 +67,8 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         trace = result["agent_graph"]["trace"]
         self.assertEqual([item["node"] for item in trace], ["observe", "screen_analyst", "supervisor", "click_target_worker", "ground"])
         self.assertTrue(result["agent_graph"]["grounded"])
+        self.assertEqual(result["agent_graph"]["scope"], "click_only")
+        self.assertEqual(result["agent_graph"]["worker_report"]["target_label"], "Continue")
         self.assertEqual(trace[-1]["status"], "ok")
 
     def test_graph_requests_replacement_after_grounding_failure(self):
