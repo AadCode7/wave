@@ -321,7 +321,7 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (160, 198))
         self.assertEqual(len(mouse.clicks), 1)
-        self.assertEqual(mouse.clicks[0][0], "right")
+        self.assertEqual(getattr(mouse.clicks[0][0], "name", mouse.clicks[0][0]), "right")
         self.assertEqual(mouse.clicks[0][1], 1)
         self.assertEqual(result["operation"], "right_click")
 
