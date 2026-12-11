@@ -99,15 +99,15 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["operation"], "select_control")
         self.assertTrue(state["current_plan"]["selected_candidate_by_user"])
 
-    def test_stale_capture_does_not_advance_workflow(self):
+    def test_same_capture_timestamp_does_not_block_next_scan_event(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
         manager.start("type into Email then click Continue", first)
         manager.confirm_step_completed()
         state = manager.on_fresh_screen(first)
-        self.assertEqual(state["status"], "awaiting_fresh_scan")
-        self.assertEqual(state["current_action_index"], 0)
-        self.assertTrue(state["blockers"])
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_action_index"], 1)
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Continue")
 
     def test_missing_next_target_is_retried_automatically(self):
         manager = ScreenTransitionManager()
