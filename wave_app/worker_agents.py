@@ -213,11 +213,41 @@ def validate_worker_action(
         return prepare_text_entry_action(action, screen_model)
     if role == "option_selector":
         return validate_option_action(action, screen_model)
-    if role in {"navigator", "submitter"}:
+    operation = _normalise(action.get("operation"))
+    skill = _normalise(action.get("skill"))
+    target = _normalise(action.get("target_phrase") or action.get("target"))
+    target_tokens = set(re.findall(r"[a-z0-9]+", target))
+    if role == "navigator":
+        if operation not in {"click", "double_click", "activate_window", "press_key", "scroll", "pharmarag_skill"}:
+            return None, "Navigator only handles navigation and screen movement."
+        if skill == "ask" or target_tokens.intersection(_SUBMIT_WORDS):
+            return None, "Navigator cannot submit forms or trigger consequential actions; delegate to Submitter."
+        if operation == "pharmarag_skill" and skill != "go_to":
+            return None, "Navigator only accepts the PharmaRAG go_to skill."
+        prepared = dict(action)
+        prepared["worker_role"] = role
+        return prepared, ""
+    if role == "submitter":
+        if operation == "pharmarag_skill" and skill == "ask":
+            prepared = dict(action)
+            prepared["worker_role"] = role
+            return prepared, ""
+        if operation != "click":
+            return None, "Submitter requires one grounded primary-button click."
+        candidates = [
+            element for element in screen_model.get("elements") or []
+            if element.get("role") == "interactive_control"
+            and element.get("actionable")
+            and _normalise(element.get("text")) == target
+        ]
+        if len(candidates) != 1:
+            return None, "Submitter requires one unique visible primary action control."
         prepared = dict(action)
         prepared["worker_role"] = role
         return prepared, ""
     if role == "reader":
+        if action:
+            return None, "Reader is read-only and cannot receive executable actions."
         return None, ""
     return None, f"No specialist contract is defined for worker role '{role}'."
 
