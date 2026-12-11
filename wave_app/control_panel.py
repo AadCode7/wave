@@ -216,9 +216,10 @@ class WaveControlPanel(QWidget):
         self.cancel_button.setEnabled(True)
         self.retry_button.setEnabled(True)
 
-    def set_idle(self) -> None:
+    def set_idle(self, *, cancel_enabled: bool = False) -> None:
         self.set_step(None)
         self.retry_button.setEnabled(False)
+        self.cancel_button.setEnabled(cancel_enabled)
 
     def set_paused(self, paused: bool) -> None:
         self.pause_button.setText("Resume" if paused else "Pause")
