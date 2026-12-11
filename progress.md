@@ -545,3 +545,13 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Added repeated explicit double-click regression cases for double click, double-click on, click twice and click twice on instructions.
 - Updated README and architecture documentation to describe text-only model requests and the right-side panel.
 - Automated validation after the final focus-handoff code: Python compilation passed and all 175 unit tests passed in GitHub Actions run 48771340027. The workflow used a Windows runner. Live desktop interaction still needs confirmation: repeated double-clicks, panel typing, approval/cancellation and rescan.
+
+
+## 2026-12-11: Capture timestamp freshness enforcement disabled
+
+- Disabled the ActionExecutor five-second capture-age rejection and removed its timestamp parsing dependency.
+- Disabled overlay timestamp ordering gates for instruction submission, approval handoff, screen questions, panel restoration and supervisor replanning.
+- Changed ScreenTransitionManager to advance on the next completed scan event without comparing capture timestamps. Capture timestamps remain diagnostic metadata only.
+- Preserved explicit per-action approval, foreground-window identity checks, Screen Model schema validation, exact target label/role/evidence/position checks, bounds validation and ambiguity rejection.
+- Updated regression tests so an old timestamp does not block an approved action and a scan event with an unchanged timestamp can advance the workflow.
+- Validation pending: Python compilation, complete unit suite and GitHub Actions.
