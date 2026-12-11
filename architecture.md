@@ -220,3 +220,24 @@ The workflow manager stores up to 200 structured events per task: task start, sa
 ## PharmaRAG skill actions
 
 When CDP DOM evidence is present, the supervisor may propose one high-level `pharmarag_skill` action instead of a series of low-level clicks. `go_to` is grounded to a visible Query/Knowledge Base navigation control, `set_strategies` is grounded to both visible native selects and their implemented option lists, and `ask` is grounded to the visible question input plus the visible submit control. The local browser adapter resolves the known selectors and verifies each skill's postcondition. Navigation, strategy selection and question-field entry are eligible for the narrow allowlist; `ask` requires explicit approval before submission. Answer and source regions are included in the Screen Model for the supervisor to read after the fresh capture.
+
+
+## Click-only specialist agent phase
+
+The first specialist-worker iteration is intentionally limited to one action class: clicking a visible, semantically clickable target.
+
+The graph sequence is:
+
+1. **Observe** validates the current Screen Model and capture timestamp.
+2. **Screen Analyst** builds a compact inventory of visible controls and screen context.
+3. **Supervisor** interprets the user's goal and proposes one next semantic action.
+4. **Click Target Worker** accepts only a click proposal and resolves it against a filtered inventory of labelled, actionable controls with direct UI Automation or DOM evidence.
+5. **Ground** independently runs the deterministic task planner against that filtered observation.
+6. **Recovery Supervisor** gets at most one opportunity to replace a rejected Gemini proposal using the concrete local grounding feedback.
+7. **Finalize** returns the proposal and an auditable node trace.
+
+The Click Target Worker includes buttons, links and text elements only when the Screen Model marks them actionable and provides UI Automation or DOM evidence. OCR-only text is not proof of clickability. Input fields, window titles, unlabelled regions and inferred targets are excluded.
+
+This phase does not add automatic clicking. A resolved target still passes through the existing approval policy, fresh-capture handoff, ActionExecutor revalidation and one-action execution boundary. The worker itself performs no desktop I/O.
+
+Only click actions are accepted by this graph phase. Typing, double-clicking, keyboard input, scrolling, selection and submission are deliberately deferred until the click workflow has been validated on real Windows applications.
