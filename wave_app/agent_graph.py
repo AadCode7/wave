@@ -17,11 +17,11 @@ from wave_app.task_interpreter import (
     visible_target_inventory,
 )
 from wave_app.task_planner import build_task_plan
-from wave_app.worker_agents import resolve_click_target
+from wave_app.worker_agents import resolve_pointer_action
 
 logger = logging.getLogger(__name__)
 
-_GROUNDABLE_OPERATIONS = {"click"}
+_GROUNDABLE_OPERATIONS = {"click", "double_click", "right_click"}
 _MAX_GROUNDING_REPAIRS = 1
 
 
@@ -143,7 +143,7 @@ def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
 
 
 def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
-    """Resolve a click using only semantically clickable evidence."""
+    """Resolve one approved pointer-action type using current screen evidence."""
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
     if not actions or result.get("goal_complete") or result.get("deferred"):
@@ -154,13 +154,13 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
         }
 
     action = dict(actions[0])
-    outcome = resolve_click_target(action, state["screen_model"])
+    outcome = resolve_pointer_action(action, state["instruction"], state["screen_model"])
     if outcome.get("status") != "resolved":
         feedback = (
-            "The proposed click target is not grounded by the Click Target Worker. "
+            "The proposed pointer action is not grounded by the Pointer Worker. "
             + str(outcome.get("reason") or "The target is not safely clickable.")
             + " Do not use OCR-only text or a non-actionable label as a click target. "
-            "Choose another directly evidenced clickable control or explain what is missing."
+            "Choose another directly evidenced target or explain what is missing."
         )
         return {
             "worker_feedback": feedback,
@@ -172,8 +172,10 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
             "trace": _trace(state, "click_target_worker", "rejected", feedback),
         }
 
-    action["target"] = outcome["target_label"]
-    action["target_phrase"] = outcome["target_label"]
+    action = dict(outcome.get("action") or action)
+    if outcome.get("target_label"):
+        action["target"] = outcome["target_label"]
+        action["target_phrase"] = outcome["target_label"]
     result["actions"] = [action]
     report = {
         "status": "resolved",
@@ -181,6 +183,9 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
         "target_element_id": outcome["target_element_id"],
         "target_label": outcome["target_label"],
         "target_role": outcome["target_role"],
+        "operation": action.get("operation"),
+        "direction": action.get("direction", ""),
+        "amount": action.get("amount", 0),
     }
     return {
         "result": result,
@@ -189,8 +194,12 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
         "worker_report": report,
         "trace": _trace(
             state, "click_target_worker", "resolved",
-            f"{report['target_role']} '{report['target_label']}' "
-            f"from {report['candidate_count']} clickable candidates",
+            (
+                f"{report['operation']} {report['target_role']} '{report['target_label']}' "
+                f"from {report['candidate_count']} actionable candidates"
+                if report.get("target_label") else
+                f"scroll {report.get('direction')} by {report.get('amount')} wheel units"
+            ),
         ),
     }
 
@@ -227,7 +236,7 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
             "trace": _trace(state, "ground", "rejected", feedback),
         }
 
-    instruction = f"click {target}"
+    instruction = f"{operation.replace('_', ' ')} {target}"
 
     try:
         plan = build_task_plan(
@@ -292,7 +301,7 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
         "worker_report": dict(state.get("worker_report") or {}),
-        "scope": "click_only",
+        "scope": "pointer_actions_and_scroll",
         "grounded": (
             not bool(state.get("grounding_feedback"))
             and not bool(state.get("worker_feedback"))
