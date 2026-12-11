@@ -189,6 +189,16 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             label = "Editable text area"
         if not label and role == "input" and str(element.get("element_type") or "").casefold() == "document_canvas":
             label = "Notepad document canvas"
+        if not label and role == "input" and element.get("actionable"):
+            kind = str(element.get("element_type") or "").casefold()
+            state = element.get("state") or {}
+            label = str(state.get("placeholder") or state.get("aria_label") or "").strip()
+            if not label and kind in {"textarea", "text_area", "document"}:
+                label = "Unlabelled text area"
+            elif not label and kind in {"input", "textbox", "text"}:
+                input_type = str(state.get("input_type") or state.get("type") or "text").casefold()
+                if input_type not in {"password", "file", "hidden", "checkbox", "radio", "button", "submit"}:
+                    label = "Unlabelled input field"
         bounds = element.get("bounds") or {}
         if not label or role not in role_priority:
             continue
@@ -211,6 +221,7 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "label": label[:160],
             "role": role,
             "actionable": bool(element.get("actionable")),
+            "element_type": str(element.get("element_type") or ""),
             "options": options,
             "position": f"{vertical}-{horizontal}",
             "_priority": role_priority[role],
@@ -303,8 +314,8 @@ def _normalise_actions(
     goal_complete = payload.get("goal_complete") is True
     if not isinstance(raw_actions, list):
         raise ValueError("The task interpreter did not return an action list.")
-    if not raw_actions and not goal_complete:
-        raise ValueError("The task interpreter returned no action without confirming completion.")
+    if not raw_actions and not goal_complete and str(payload.get("worker_role") or "").casefold() != "reader":
+        raise ValueError("The task interpreter returned no action without delegating to the Reader or confirming completion.")
     if goal_complete and raw_actions:
         raise ValueError("A goal-complete response must not also contain a next action.")
 
@@ -604,14 +615,24 @@ class GeminiTaskDecomposer:
                 "and type_text, the target MUST be copied verbatim from one label in the "
                 "visible-target inventory, including punctuation and spelling. "
                 "For type_text, copy the exact value from the user's instruction; never invent "
-                "personal data. For press_key, use only common allowlisted chords such as ENTER, "
+                "personal data. Text Entry must identify an actual editable surface, not nearby OCR text or an application "
+                "caption. Never target titles such as Untitled, New Tab, or document names. Inspect the screenshot and input "
+                "inventory together. A blank UIA Edit, DOM textarea, or document canvas is a valid target even when it has "
+                "no text label; use its semantic inventory label (Editable text area, Unlabelled text area, or Notepad "
+                "document canvas). If exactly one eligible editable surface is visible, prefer it over unrelated text. "
+                "If several plausible inputs exist, use labels, placeholders, layout and the requested purpose to choose; "
+                "if still ambiguous, do not guess. For press_key, use only common allowlisted chords such as ENTER, "
                 "TAB, ESC, CTRL+L, CTRL+A, CTRL+C, CTRL+V, CTRL+SHIFT+N, ALT+LEFT, ALT+RIGHT, "
                 "UP, DOWN, HOME or END. If a native select is visible, first focus it with a grounded "
                 "action, wait for the next capture, then use UP/DOWN/HOME/END to change its selection. "
                 "Do not use these navigation keys unless the select is the intended focused control. "
                 "For scroll, direction must be up/down/left/right and amount 1-8. Return strict "
-                "JSON with goal_summary, goal_complete and actions. actions must contain either "
-                "exactly ONE action or be empty only when goal_complete=true. Each action has "
+                "JSON with goal_summary, worker_role, goal_complete and actions. worker_role must be one of "
+                "navigator, text_entry, option_selector, submitter, reader, guard. Delegate text entry to text_entry, "
+                "option selection to option_selector, navigation to navigator, consequential submission to submitter, "
+                "and screen-reading/reporting requests to reader. For reader, actions must be empty and goal_complete=false; "
+                "the Reader will inspect the current screenshot and Screen Model. Otherwise actions must contain exactly "
+                "ONE action or be empty only when goal_complete=true. Each action has "
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "For pharmarag_skill also include skill and arguments; value is unused. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
@@ -722,6 +743,9 @@ class GeminiTaskDecomposer:
                     f"Gemini returned an empty response (finish reason: {finish_reason})."
                 )
             parsed = json.loads(response_text)
+            worker_role = str(parsed.get("worker_role") or "").strip().casefold()
+            if worker_role not in {"navigator", "text_entry", "option_selector", "submitter", "reader", "guard"}:
+                worker_role = ""
             actions, summary, goal_complete = _normalise_actions(parsed, screen_model)
             logger.info(
                 "Supervisor selected next action: source=gemini action=%s complete=%s summary_chars=%d",
@@ -733,6 +757,7 @@ class GeminiTaskDecomposer:
                 "source": "gemini_vision",
                 "goal_summary": summary or instruction,
                 "actions": actions,
+                "worker_role": worker_role,
                 "warning": "",
                 "goal_complete": goal_complete,
             }
