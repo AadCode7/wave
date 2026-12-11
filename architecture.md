@@ -216,3 +216,10 @@ The persistent control panel replaces global hotkeys and modal action-approval d
 ## Screen timestamp policy
 
 WAVE does not reject a Screen Model because its capture timestamp is old, missing, or in the future. Capture timestamps are diagnostic metadata only. The planner and LangGraph observer accept the supplied Screen Model without a timestamp-age check. Planning and execution still use the model's observed elements, target evidence, bounds, foreground validation, and explicit per-action approval. This policy does not make an old screen accurate; it means WAVE uses the supplied observations without imposing a time limit.
+
+
+## Text Entry Worker and reliable double-click dispatch
+
+LangGraph routes `type_text` proposals to a dedicated Text Entry Worker rather than the Pointer Worker. The Text Entry Worker filters the Screen Model to actionable input-role elements with direct UI Automation/DOM evidence or the verified Notepad document-canvas profile. It grounds the requested field and exact text value with the deterministic task planner, while preserving the value for the approval card and ActionExecutor. It never types directly. The executor still requires approval, foreground-window validation, exact target revalidation and the existing single-line/2,000-character limits.
+
+Double-click execution sends two distinct mouse click calls at the same revalidated target position, separated by 100 ms. This avoids relying on a backend's `click(count=2)` implementation, which may not produce a Windows-recognized double-click interval. The executor reports two clicks sent; it does not claim the target application opened successfully.
