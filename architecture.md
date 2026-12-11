@@ -220,3 +220,21 @@ The workflow manager stores up to 200 structured events per task: task start, sa
 ## PharmaRAG skill actions
 
 When CDP DOM evidence is present, the supervisor may propose one high-level `pharmarag_skill` action instead of a series of low-level clicks. `go_to` is grounded to a visible Query/Knowledge Base navigation control, `set_strategies` is grounded to both visible native selects and their implemented option lists, and `ask` is grounded to the visible question input plus the visible submit control. The local browser adapter resolves the known selectors and verifies each skill's postcondition. Navigation, strategy selection and question-field entry are eligible for the narrow allowlist; `ask` requires explicit approval before submission. Answer and source regions are included in the Screen Model for the supervisor to read after the fresh capture.
+
+
+## Supervisor-worker orchestration
+
+The LangGraph invocation now has explicit specialist dispatch after the supervisor decision:
+
+- **Guard** checks the current application state and blocks known non-actionable PharmaRAG states, unsupported operations and empty text-entry requests.
+- **Navigator** handles navigation, window activation, scrolling and safe screen movement. It cannot submit forms.
+- **Text Entry** validates the exact user-provided value and resolves it against directly observed actionable input controls. It can map a stale caption target such as `Untitled` to a unique blank UIA Edit or an unlabelled DOM textarea. It refuses to guess when multiple plausible editable surfaces remain.
+- **Option Selector** requires one unique observed option control and an exact currently available option value.
+- **Submitter** requires one unique visible primary action control, or the validated PharmaRAG ask skill. Existing approval policy remains authoritative.
+- **Reader** is read-only and uses Gemini with the current screenshot and Screen Model to extract requested visible information.
+
+Each worker returns a structured report and proposed semantic action. The graph then runs the existing local grounding step. No worker sends mouse or keyboard input. The overlay/workflow manager still performs approval, execution, fresh capture and subsequent replanning; ActionExecutor remains the only desktop input boundary.
+
+The supervisor prompt now explicitly distinguishes editable surfaces from nearby OCR and window-caption text. Blank and unlabelled input controls are represented in the visible-target inventory with semantic labels and control types. When more than one candidate remains and the evidence does not resolve the intended field, Text Entry blocks rather than selecting the first candidate.
+
+This is a one-decision graph invocation. The workflow manager obtains a fresh screen after every executed action and invokes the supervisor-worker graph again. It is not a long-running graph loop over stale screen state.
