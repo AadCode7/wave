@@ -735,6 +735,7 @@ class WaveOverlay(QWidget):
             return
         self._pending_approved_step = json.loads(json.dumps(self._displayed_step))
         self._pending_approved_after = datetime.now(timezone.utc)
+        self.control_panel.set_approval_pending()
         self.status = "Approval received; revalidating target"
         self.control_panel.set_status(self.status)
         logger.info(
