@@ -19,6 +19,17 @@ class BrowserRoleMappingTests(unittest.TestCase):
     def test_textbox_maps_to_input(self):
         self.assertEqual(_screen_role("textbox", "input"), "input")
 
+
+    def test_blank_textarea_matches_semantic_text_entry_label(self):
+        from wave_app.browser_adapter import _browser_target_name_matches
+        self.assertTrue(_browser_target_name_matches(
+            {"name": "", "tag": "textarea", "state": {}}, "Editable text area"
+        ))
+        self.assertFalse(_browser_target_name_matches(
+            {"name": "", "tag": "input", "state": {"input_type": "password"}},
+            "Editable text area",
+        ))
+
     def test_browser_key_names_match_playwright_select_navigation(self):
         from wave_app.browser_adapter import _playwright_key
         self.assertEqual(_playwright_key("UP"), "ArrowUp")
