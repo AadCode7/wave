@@ -33,6 +33,8 @@ py -3.11 -m venv .venv
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 chrome://inspect/#remote-debugging
+
+python -X faulthandler run.py
 python run.py
 
 Copy-Item .env.example .env
