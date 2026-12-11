@@ -155,6 +155,8 @@ def specialist_worker_node(state: WaveAgentState) -> dict[str, Any]:
         result["reader_report"] = report
         result["actions"] = []
         result["goal_complete"] = bool(report) and not report.startswith("Reader ")
+        if not result["goal_complete"]:
+            result["warning"] = report
         return {
             "result": result,
             "worker_report": {"role": "reader", "status": "completed" if result["goal_complete"] else "blocked"},
