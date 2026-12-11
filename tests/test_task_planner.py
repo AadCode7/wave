@@ -237,7 +237,7 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertFalse(plan["steps"])
         self.assertEqual(len(plan["target_candidates"]), 2)
 
-    def test_explicit_click_can_target_high_confidence_ocr_text(self):
+    def test_ocr_text_without_clickability_evidence_is_rejected(self):
         model = self.make_model()
         model["elements"].append({
             "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
@@ -250,25 +250,25 @@ class TaskPlannerTests(unittest.TestCase):
             }],
         })
         plan = build_task_plan("click Privacy policy", model)
-        self.assertEqual(plan["status"], "ready_for_approval")
-        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_ocr_0001")
-        self.assertEqual(plan["steps"][0]["operation"], "click_text")
-        self.assertIn("cannot be verified", plan["steps"][0]["description"])
+        self.assertEqual(plan["status"], "blocked")
+        self.assertFalse(plan["steps"])
 
-    def test_low_confidence_ocr_text_remains_a_directly_observed_click_target(self):
+    def test_actionable_uia_text_can_be_clicked(self):
         model = self.make_model()
         model["elements"].append({
-            "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
+            "id": "privacy_link", "role": "text", "element_type": "hyperlink",
+            "text": "Privacy policy",
             "bounds": {"x": 420, "y": 650, "width": 118, "height": 22},
-            "confidence": 0.54, "actionable": False, "sources": ["ocr"],
+            "confidence": 1.0, "actionable": True, "sources": ["uia"],
             "relationships": [],
             "evidence": [{
-                "id": "ocr_001", "source": "ocr", "text": "Privacy policy",
-                "confidence": 0.54,
+                "id": "uia_privacy", "source": "uia", "text": "Privacy policy",
+                "confidence": 1.0,
             }],
         })
         plan = build_task_plan("click Privacy policy", model)
         self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "privacy_link")
         self.assertEqual(plan["steps"][0]["operation"], "click_text")
 
     def test_misspelled_button_descriptor_does_not_change_the_target(self):
