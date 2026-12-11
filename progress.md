@@ -564,3 +564,13 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Added regression tests proving a one-year-old timestamp and a missing timestamp do not block planning or graph supervision.
 - Capture timestamps remain diagnostic metadata; target evidence, bounds, foreground validation and explicit approval remain enforced.
 - CI validation pending.
+
+
+## 2026-12-11: Repair double-click dispatch and enable Text Entry Worker
+
+- Added a dedicated Text Entry Worker to the LangGraph path. It accepts `type_text` proposals only when a target is an actionable input with direct UIA/DOM evidence or a verified Notepad document-canvas profile.
+- The worker preserves the exact user-supplied text, enforces the existing 2,000-character single-line limit, and grounds the target before the approval step.
+- LangGraph now routes `type_text` proposals to Text Entry Worker rather than the Pointer Worker, which previously rejected all typing proposals.
+- Updated the Gemini supervisor contract to distinguish pointer actions from text entry.
+- Changed double-click dispatch from a single `click(count=2)` call to two separate left-button press/release cycles with a 100 ms interval. Approval and local target/foreground validation remain unchanged.
+- Added worker, graph-routing and executor regression tests. CI validation pending.
