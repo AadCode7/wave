@@ -79,6 +79,9 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (450, 350))
         self.assertEqual(keyboard.typed, ["hello typing test"])
+        self.assertEqual(len(keyboard.pressed), 3)
+        self.assertEqual(len(keyboard.released), 3)
+        self.assertTrue(result["input_cleared"])
 
     @patch("wave_app.action_executor._activate_application_window", return_value="Untitled - Notepad")
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
