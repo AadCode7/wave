@@ -288,7 +288,8 @@ class TaskPlannerTests(unittest.TestCase):
         model["elements"].append({
             "id": "screen_0003", "role": "interactive_control", "text": "Continue",
             "bounds": {"x": 400, "y": 180, "width": 120, "height": 36},
-            "confidence": 1.0, "actionable": True, "relationships": [], "evidence": [],
+            "confidence": 1.0, "actionable": True, "relationships": [],
+            "evidence": [{"id": "uia_continue_duplicate", "source": "uia", "text": "Continue"}],
         })
         plan = build_task_plan("click Continue", model)
         self.assertEqual(plan["status"], "needs_clarification")
