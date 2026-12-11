@@ -311,6 +311,21 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(result["mouse_click_count"], 2)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_right_click_uses_right_mouse_button(self, _platform):
+        mouse = FakeMouse()
+        step = {**self.step, "operation": "right_click"}
+        result = execute_approved_step(
+            step, self.model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (160, 198))
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(mouse.clicks[0][0], "right")
+        self.assertEqual(mouse.clicks[0][1], 1)
+        self.assertEqual(result["operation"], "right_click")
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_approved_type_text_clicks_verified_input_and_types_exact_value(self, _platform):
         model = {**self.model, "elements": [{
             "id": "email_input", "role": "input", "text": "Email",
