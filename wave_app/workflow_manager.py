@@ -388,6 +388,7 @@ class ScreenTransitionManager:
             )
             step["expected_outcome"] = action.get("expected_outcome", "")
             step["text_value"] = action.get("text_value", action.get("value", ""))
+            step["clear_before_type"] = action.get("clear_before_type", True)
             step["key"] = action.get("key", "")
             step["direction"] = action.get("direction", "")
             step["amount"] = action.get("amount", 0)
@@ -465,6 +466,7 @@ class ScreenTransitionManager:
             "depends_on": [step_number - 1] if step_number > 1 else [],
             "requires_user_approval": True,
             "text_value": action.get("text_value", action.get("value", "")),
+            "clear_before_type": action.get("clear_before_type", True),
             "option_label": action.get("option_label", action.get("value", "")),
             "key": action.get("key", ""),
             "direction": action.get("direction", ""),
