@@ -684,6 +684,8 @@ class WaveOverlay(QWidget):
         self._pending_instruction = " ".join(instruction.split())
         self._pending_instruction_after = datetime.now(timezone.utc)
         self.status = "Waiting for a fresh application capture"
+        self.control_panel.cancel_button.setEnabled(True)
+        self.control_panel.set_status("Instruction received. Reading the current screen and planning the first action.")
         logger.info(
             "Workflow instruction accepted; waiting for capture newer than %s",
             self._pending_instruction_after.isoformat(),
