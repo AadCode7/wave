@@ -25,7 +25,7 @@ class WaveControlPanel(QWidget):
         self.setWindowTitle("WAVE")
         self.setWindowFlags(
             Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowDoesNotAcceptFocus
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowOpacity(0.94)
@@ -161,6 +161,10 @@ class WaveControlPanel(QWidget):
 
     def set_status(self, text: str) -> None:
         self.status_label.setText(text)
+
+    def set_message(self, text: str) -> None:
+        self.step_label.setText(str(text))
+        self.step_label.setWordWrap(True)
 
     def set_step(self, step: dict | None, goal: str = "") -> None:
         if not step:
