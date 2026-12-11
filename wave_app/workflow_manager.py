@@ -349,6 +349,7 @@ class ScreenTransitionManager:
                     "direction": action.get("direction", ""),
                     "amount": action.get("amount", 0),
                     "text_value": action.get("text_value", action.get("value", "")),
+                    "clear_before_type": action.get("clear_before_type", True),
                     "expected_outcome": action.get("expected_outcome", ""),
                 }],
                 "blockers": [],
