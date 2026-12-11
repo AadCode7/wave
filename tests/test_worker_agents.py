@@ -116,6 +116,26 @@ class SpecialistWorkerTests(unittest.TestCase):
         }, make_model([control]))
         self.assertIn("not present", blocker)
 
+
+    def test_option_selector_accepts_unselected_checkbox_only(self):
+        checkbox = make_input(
+            "graph_checkbox", kind="checkbox", text="Enable Graph Index",
+            state={"checked": False},
+        )
+        action, blocker = validate_option_action({
+            "operation": "click", "target": "Enable Graph Index",
+            "target_phrase": "Enable Graph Index",
+        }, make_model([checkbox]))
+        self.assertEqual(blocker, "")
+        self.assertEqual(action["worker_role"], "option_selector")
+        checkbox["state"]["checked"] = True
+        action, blocker = validate_option_action({
+            "operation": "click", "target": "Enable Graph Index",
+            "target_phrase": "Enable Graph Index",
+        }, make_model([checkbox]))
+        self.assertIsNone(action)
+        self.assertIn("already selected", blocker)
+
     def test_guard_blocks_pharmarag_loading_and_access_denied_states(self):
         for state in ("loading", "logged_out", "access_denied"):
             blocker = guard_screen(make_model([], {
