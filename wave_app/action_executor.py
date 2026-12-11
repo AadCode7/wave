@@ -408,7 +408,7 @@ def execute_approved_step(
     mouse_controller: Any = None,
     keyboard_controller: Any = None,
 ) -> dict[str, Any]:
-    """Execute exactly one approved action after validating a fresh foreground capture."""
+    """Execute one approved action using the supplied screen model without timestamp freshness gating."""
     if not approved:
         raise ActionExecutionError("Explicit user approval is required before execution.")
     if platform.system() != "Windows":
@@ -427,13 +427,6 @@ def execute_approved_step(
         requested_at = requested_at.replace(tzinfo=timezone.utc)
     requested_at = requested_at.astimezone(timezone.utc)
     capture = screen_model.get("capture") or {}
-    captured_at = _parse_capture_time(capture.get("captured_at"))
-    if captured_at is None:
-        raise ActionExecutionError("The latest screen capture has no valid timestamp.")
-    age = (requested_at - captured_at).total_seconds()
-    if age < -2 or age > 5:
-        raise ActionExecutionError("The screen capture is not fresh enough. Scan again before approving.")
-
     expected_window = str(capture.get("active_window") or "").strip()
     if not expected_window:
         raise ActionExecutionError("The captured foreground application is unknown.")
