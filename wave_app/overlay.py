@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 from PySide6.QtCore import Qt, QTimer, QPointF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPainterPath
-from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, QSystemTrayIcon, QMenu
+from PySide6.QtWidgets import QWidget, QApplication, QMessageBox, QSystemTrayIcon, QMenu
 
 from wave_app.config import AppConfig
 from wave_app.diagnostics import redact_typed_values
@@ -309,7 +309,6 @@ class WaveOverlay(QWidget):
             self._gemini_retry_not_before = 0.0
             self._semantic_replan_attempted_action_index = None
             model = build_screen_model(snapshot)
-            frame_copy = frame.copy()
             self._planning_request_id += 1
             request_id = self._planning_request_id
             self._task_planning_active = True
@@ -407,7 +406,6 @@ class WaveOverlay(QWidget):
         """Ask the supervisor for one next action using this exact fresh capture."""
         state = self.workflow_manager.to_dict()
         model = build_screen_model(snapshot)
-        frame_copy = frame.copy()
         self._planning_request_id += 1
         request_id = self._planning_request_id
         self._task_planning_active = True
