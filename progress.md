@@ -585,3 +585,22 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 - Integrated high-level `pharmarag_skill` actions into the supervisor, workflow planner, approval policy and browser executor: `go_to`, `set_strategies` and `ask`. They are accepted only when visible DOM targets and exact implemented options are grounded in the current Screen Model. The ask skill requires explicit user approval before submission, and verifies the visible result and request trace ID before reporting completion.
 
 - Added bounded retries for Gemini 502/503/504 responses. Persistent service outages now defer the workflow without invoking local fallback actions; retry-after delays beyond the short safety window are surfaced immediately.
+
+
+## 2026-12-11 - Click-only specialist worker
+
+### Implemented
+- Reset `main` to the exact pre-worker checkpoint commit `d8190b95a135355a7b045429c0976767a6916a4e`; preserved the prior main head on `backup_main_before_reset_20261211`. The `checkpoint_no_worker` branch remains untouched.
+- Added a dedicated Click Target Worker between the Supervisor and deterministic Ground node.
+- Restricted this first worker phase to one semantic action: click.
+- The worker resolves a target only from labelled, actionable controls with direct UI Automation or DOM evidence. It supports buttons, links and semantically clickable text.
+- OCR-only text, ordinary text, input fields, window titles, unlabelled regions and inferred targets cannot be selected by this worker.
+- The worker uses the existing task planner for exact-label matching, duplicate consolidation, position hints and ambiguity detection. It does not generate coordinates or interact with the desktop.
+- Ground repeats the local plan against the worker's filtered Screen Model. A rejected Gemini proposal receives one recovery attempt; unresolved proposals are returned without an executable action.
+- Existing user approval, freshness checks, ActionExecutor validation and one-action execution boundaries remain in place.
+- Added tests for button targeting, clickable text, OCR-only rejection, input exclusion, ambiguous duplicates, unsupported operations and graph routing.
+
+### Deliberate scope
+- This phase does not enable typing, double-clicking, keyboard actions, scrolling, dropdown selection, submission or multi-action execution through the specialist graph.
+- A target being resolved means only that WAVE found a unique, directly evidenced clickable target. It does not mean the click has been executed or that the application completed the requested task.
+- Live Windows testing is still required. CI results must be checked before treating the implementation as verified.
