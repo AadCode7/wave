@@ -529,5 +529,6 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Verification scope
 - Added tests for double-click intent, desktop app shortcut opening, folder suffix parsing, single-click preservation for ordinary `open`, right-click intent, bounded scroll, local fallback parsing, graph routing and right-button dispatch.
+- GitHub Actions run [48749844728](https://github.com/AadCode7/wave/actions/runs/48749844728) passed: Python compilation succeeded and all 174 unit tests passed.
 - Live Windows testing is still required. In particular, confirm that the desktop exposes folder/app icons as UIA ListItem or TreeItem elements on this machine.
 - Scroll currently targets the screen centre; scrollable-pane targeting is a later improvement.
