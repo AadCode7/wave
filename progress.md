@@ -607,3 +607,5 @@ Set `WAVE_SKIP_SCREEN_FRESHNESS_CHECKS=true` in the local `.env` and restart WAV
 
 - Extended Option Selector to support visible checkbox/radio/list options. It refuses to toggle a selected option or one whose current selected state is unknown; planner and executor now ground those controls through the existing `select_control` path.
 - Extended the existing-Chrome adapter to re-identify one unique blank textarea/text input from a fresh DOM snapshot without treating an empty accessible name as a literal target label.
+
+- Completed the Text Entry replacement behavior: one approved type action focuses the field, clears its previous contents with Ctrl+A/Backspace, and then types the exact requested value. The action result records whether clearing occurred.
