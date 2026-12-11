@@ -40,8 +40,8 @@ def main() -> int:
     worker.start()
     overlay.show_overlay()
 
-    logger.info("Application initialized. Hotkeys: F8 pause/resume, F9 scan, Ctrl+Shift+Space ask, Ctrl+Shift+Q quit.")
-    logger.info("Monitoring is active. Press Ctrl+Shift+Q to exit.")
+    logger.info("Application initialized with the right-side WAVE control panel.")
+    logger.info("Monitoring is active. Use the panel to submit tasks, approve actions, rescan, pause or quit.")
     exit_code = app.exec()
 
     logger.info("Application event loop stopped with exit code %s", exit_code)
