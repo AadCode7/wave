@@ -25,6 +25,10 @@ _ACTION_PATTERN = re.compile(
 _INPUT_VERBS = {"type", "enter", "fill", "write"}
 _SELECT_VERBS = {"click", "tap", "press", "select", "choose", "open", "launch", "go to"}
 _DOUBLE_CLICK_VERBS = {"double click", "double-click"}
+_RIGHT_CLICK_VERBS = {"right click", "right-click"}
+_TARGET_KIND_SUFFIX = re.compile(r"\\s+(?P<kind>folder|directory)$", re.IGNORECASE)
+_SCROLL_DIRECTION = re.compile(r"^(up|down|left|right)\\b", re.IGNORECASE)
+_SCROLL_AMOUNT = re.compile(r"\\b(?:by|for)\\s+(\\d+)\\b", re.IGNORECASE)
 _TARGET_KIND_PREFIX = re.compile(r"^(?:the\s+)?(?P<kind>folder|directory|file|document)\s+", re.IGNORECASE)
 _DOUBLE_CLICK_SUFFIX = re.compile(r"\s+(?:twice|two\s+times)$", re.IGNORECASE)
 _DOUBLE_CLICK_PREFIX = re.compile(r"^(?:twice|two\s+times)\s+(?:(?:on|at|the)\s+)*", re.IGNORECASE)
@@ -107,12 +111,29 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
         target_kind = kind_match.group("kind").casefold() if kind_match else ""
         if kind_match:
             phrase = phrase[kind_match.end():].strip()
+        else:
+            suffix_match = _TARGET_KIND_SUFFIX.search(phrase)
+            if suffix_match:
+                target_kind = suffix_match.group("kind").casefold()
+                phrase = phrase[:suffix_match.start()].strip()
         position_match = _POSITION_PREFIX.match(phrase)
         position_hint = position_match.group(1).casefold() if position_match else ""
         if position_match:
             phrase = phrase[position_match.end():].strip()
         verb = re.sub(r"\s+", " ", match.group("verb").casefold())
-        if verb in _INPUT_VERBS:
+        scroll_direction = ""
+        scroll_amount = 3
+        if verb == "scroll":
+            direction_match = _SCROLL_DIRECTION.match(phrase)
+            scroll_direction = direction_match.group(1).casefold() if direction_match else ""
+            amount_match = _SCROLL_AMOUNT.search(phrase)
+            if amount_match:
+                scroll_amount = min(8, max(1, int(amount_match.group(1))))
+            phrase = ""
+            operation, role = "scroll", "any"
+        elif verb in _RIGHT_CLICK_VERBS:
+            operation, role = "right_click", "interactive_control"
+        elif verb in _INPUT_VERBS:
             operation, role = ("type_text" if text_value else "focus_input"), "input"
         elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or double_click_prefix or (
             verb in {"open", "launch"} and target_kind in {"folder", "directory"}
@@ -132,6 +153,8 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             "position_hint": position_hint,
             "target_kind": target_kind,
             "text_value": text_value,
+            "direction": scroll_direction,
+            "amount": str(scroll_amount) if verb == "scroll" else "0",
         })
     return actions
 
@@ -286,7 +309,7 @@ def _match_action(
             and has_direct_click_evidence
             and bool(str(element.get("text") or "").strip())
         )
-        if action["operation"] == "double_click" and not is_interactive_control:
+        if action["operation"] in {"double_click", "right_click"} and not is_interactive_control:
             continue
         if not (is_interactive_control or is_input_target or is_visible_text_target):
             continue
