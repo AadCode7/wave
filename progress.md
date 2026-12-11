@@ -484,3 +484,21 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 - Migrated Ctrl+Shift+Space screen Q&A to the same Gemini transport and model configuration. Overlay task replanning gates, retry countdown and user-facing rate-limit messages now refer to Gemini; Groq is no longer required for either cloud feature.
 - Added tests for Gemini screenshot Q&A response parsing and missing-key messaging.
+
+
+## 2026-12-11 - First specialist worker: click targets only
+
+### Implemented
+- Added a Click Target Worker between the existing Supervisor and deterministic Ground nodes.
+- Restricted this first worker phase to one semantic operation: click.
+- The worker resolves a target only from labelled, actionable controls with direct UI Automation or DOM evidence. This includes buttons, links and semantically clickable text.
+- OCR-only text, ordinary text, input fields, window titles, unlabelled regions and inferred targets are excluded.
+- The worker reuses the deterministic task planner for exact-label matching, duplicate consolidation and ambiguity handling. It does not generate coordinates or interact with the desktop.
+- Ground repeats the local plan against the worker's filtered Screen Model. A rejected Gemini proposal receives one recovery attempt; unresolved proposals are returned without an executable action.
+- Existing approval, freshness checks and ActionExecutor validation remain the only path to desktop input.
+- Added tests for button targeting, clickable text, OCR-only rejection, input exclusion, ambiguous labels, unsupported operations and graph routing.
+
+### Deliberate scope
+- Typing, double-clicking, keyboard input, scrolling, dropdown selection, submission and multi-action execution are not enabled through this specialist graph phase.
+- A resolved target means WAVE found a unique, directly evidenced clickable element. It does not mean the click was executed or that the application completed the user's goal.
+- GitHub Actions verification and live Windows testing are required before extending the worker's responsibilities.
