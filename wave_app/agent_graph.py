@@ -17,7 +17,7 @@ from wave_app.task_interpreter import (
     visible_target_inventory,
 )
 from wave_app.task_planner import build_task_plan
-from wave_app.worker_agents import resolve_pointer_action
+from wave_app.worker_agents import resolve_pointer_action, resolve_text_entry_action
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +41,7 @@ class WaveAgentState(TypedDict, total=False):
     grounding_feedback: str
     grounding_attempts: int
     clickable_screen_model: dict[str, Any]
+    text_entry_screen_model: dict[str, Any]
     worker_feedback: str
     worker_report: dict[str, Any]
     trace: list[dict[str, Any]]
@@ -205,6 +206,53 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
     return update
 
 
+
+def text_entry_worker_node(state: WaveAgentState) -> dict[str, Any]:
+    """Resolve exact text and editable target without performing desktop I/O."""
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if not actions or result.get("goal_complete") or result.get("deferred"):
+        return {
+            "worker_feedback": "",
+            "worker_report": {"status": "skipped", "reason": "No text-entry action to resolve."},
+            "trace": _trace(state, "text_entry_worker", "skipped", "No typing proposal."),
+        }
+    action = dict(actions[0])
+    outcome = resolve_text_entry_action(action, state["screen_model"])
+    if outcome.get("status") != "resolved":
+        feedback = "The proposed text-entry action is not grounded by the Text Entry Worker. " + str(
+            outcome.get("reason") or "The editable target could not be resolved."
+        )
+        return {
+            "worker_feedback": feedback,
+            "worker_report": {
+                "status": "blocked",
+                "candidate_count": int(outcome.get("candidate_count") or 0),
+                "reason": str(outcome.get("reason") or "")[:500],
+            },
+            "trace": _trace(state, "text_entry_worker", "rejected", feedback),
+        }
+
+    normalized = dict(outcome.get("action") or action)
+    result["actions"] = [normalized]
+    report = {
+        "status": "resolved",
+        "candidate_count": int(outcome.get("candidate_count") or 0),
+        "target_element_id": outcome.get("target_element_id", ""),
+        "target_label": outcome.get("target_label", ""),
+        "target_role": "input",
+        "operation": normalized.get("operation"),
+        "text_character_count": len(str(normalized.get("text_value") or "")),
+    }
+    return {
+        "result": result,
+        "worker_feedback": "",
+        "worker_report": report,
+        "text_entry_screen_model": outcome["screen_model"],
+        "trace": _trace(state, "text_entry_worker", "resolved", f"{report['operation']} input '{report['target_label']}'"),
+    }
+
+
 def ground_node(state: WaveAgentState) -> dict[str, Any]:
     """Preflight the proposed target against the exact current Screen Model."""
     result = dict(state.get("result") or {})
@@ -223,6 +271,29 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
 
     action = actions[0]
     operation = action.get("operation")
+    if operation == "type_text":
+        target = str(action.get("target_phrase") or action.get("target") or "").strip()
+        value = str(action.get("text_value", action.get("value", "")) or "")
+        instruction = f"type into {target} with {value}"
+        screen = state.get("text_entry_screen_model") or state["screen_model"]
+        try:
+            plan = build_task_plan(instruction, screen)
+        except Exception as exc:
+            plan = {"status": "blocked", "blockers": [str(exc)]}
+        if plan.get("status") == "ready_for_approval" and plan.get("steps"):
+            return {
+                "grounding_feedback": "",
+                "trace": _trace(state, "ground", "ok", f"type_text target resolved as {plan['steps'][0].get('target_label', target)}"),
+            }
+        blockers = plan.get("blockers") or ["The editable target could not be resolved."]
+        feedback = "Text entry is not grounded in the current Screen Model: " + "; ".join(
+            str(item) for item in blockers
+        )[:500]
+        return {
+            "grounding_feedback": feedback,
+            "trace": _trace(state, "ground", "rejected", feedback),
+        }
+
     if operation not in _GROUNDABLE_OPERATIONS:
         return {
             "grounding_feedback": "",
@@ -302,7 +373,7 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
         "worker_report": dict(state.get("worker_report") or {}),
-        "scope": "pointer_actions_and_scroll",
+        "scope": "pointer_actions_text_entry_and_scroll",
         "grounded": (
             not bool(state.get("grounding_feedback"))
             and not bool(state.get("worker_feedback"))
@@ -323,6 +394,9 @@ def _after_supervisor(state: WaveAgentState) -> str:
     result = state.get("result") or {}
     if not result.get("actions") or result.get("goal_complete") or result.get("deferred"):
         return "finalize"
+    operation = str((result.get("actions") or [{}])[0].get("operation") or "")
+    if operation == "type_text":
+        return "text_entry_worker"
     return "click_target_worker"
 
 
@@ -348,6 +422,7 @@ def _build_graph():
     graph.add_node("screen_analyst", screen_analyst_node)
     graph.add_node("supervisor", supervisor_node)
     graph.add_node("click_target_worker", click_target_worker_node)
+    graph.add_node("text_entry_worker", text_entry_worker_node)
     graph.add_node("ground", ground_node)
     graph.add_node("recovery_supervisor", recovery_supervisor_node)
     graph.add_node("finalize", finalize_node)
@@ -360,9 +435,11 @@ def _build_graph():
     graph.add_edge("screen_analyst", "supervisor")
     graph.add_conditional_edges("supervisor", _after_supervisor, {
         "click_target_worker": "click_target_worker",
+        "text_entry_worker": "text_entry_worker",
         "finalize": "finalize",
     })
     graph.add_edge("click_target_worker", "ground")
+    graph.add_edge("text_entry_worker", "ground")
     graph.add_conditional_edges("ground", _after_ground, {
         "recovery_supervisor": "recovery_supervisor",
         "finalize": "finalize",
