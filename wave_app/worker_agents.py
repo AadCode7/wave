@@ -156,7 +156,30 @@ def validate_option_action(
     value = str(prepared.get("value") or "")
     operation = _normalise(prepared.get("operation"))
     elements = screen_model.get("elements") or []
-    if operation == "select_option":
+    if operation == "pharmarag_skill" and _normalise(prepared.get("skill")) == "set_strategies":
+        arguments = prepared.get("arguments") or {}
+        retrieval = str(arguments.get("retrieval") or "")
+        reranking = str(arguments.get("reranking") or "")
+        controls = [
+            element for element in elements
+            if element.get("role") == "input"
+            and element.get("element_type") == "combobox"
+            and element.get("actionable")
+            and "dom" in (element.get("sources") or [])
+        ]
+        retrieval_controls = [item for item in controls if _normalise(item.get("text")) == "retrieval strategy"]
+        reranking_controls = [item for item in controls if _normalise(item.get("text")) == "reranking strategy"]
+        if len(retrieval_controls) != 1 or len(reranking_controls) != 1:
+            return None, "Option Selector requires one visible retrieval and reranking dropdown."
+        def available_options(element: dict[str, Any]) -> list[str]:
+            state = element.get("state") or {}
+            values = state.get("implemented_option_labels")
+            return values if values is not None else (state.get("option_labels") or [])
+        if retrieval not in available_options(retrieval_controls[0]):
+            return None, "The requested retrieval strategy is not currently available."
+        if reranking not in available_options(reranking_controls[0]):
+            return None, "The requested reranking strategy is not currently available."
+    elif operation == "select_option":
         matches = []
         for element in elements:
             if element.get("role") != "input" or not element.get("actionable"):
