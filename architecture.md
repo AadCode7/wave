@@ -10,7 +10,7 @@ run.py
   │     ├── transparent animated wave
   │     ├── screen-element markers and connecting lines
   │     ├── system tray
-  │     └── global hotkey bridge
+  │     └── right-side control panel
   └── PerceptionWorker (QThread)
         └── PerceptionEngine
               ├── MSS desktop capture
@@ -34,7 +34,7 @@ User goal -> local screen summary + exact-label inventory -> one-step Goal Super
 - `gemini_client.py`: explicit, opt-in screen Q&A.
 - `task_interpreter.py`: optional Gemini vision supervisor that proposes one semantic next action from the current screen and exact visible-label inventory; no model-supplied coordinates or element IDs.
 - `gemini_http.py`: shared Gemini request construction, explicit User-Agent and bounded 429 retry/defer handling.
-- `hotkeys.py`: global hotkey listener and Qt signal bridge.
+- `control_panel.py`: persistent right-side desktop controls, task submission, action approval, cancellation, immediate scan, pause/resume, screen questions, local diagnostics and quit.
 - `logging_setup.py`: console and rotating-file logs.
 
 ## Threading
@@ -43,7 +43,7 @@ Screen capture/OCR/UI Automation run in a QThread, separate from the Qt renderin
 
 ## Safety boundary
 
-Screen contents are untrusted input. Gemini is opt-in and only invoked after a user starts a task or asks a screen question. No screenshots are uploaded during ordinary monitoring. The controlled executor supports one explicitly approved click, double-click, verified-field text entry, allowlisted key chord, or bounded scroll at a time. It validates capture freshness, foreground-window identity, target ID/label/role/evidence and screen bounds immediately before clicking. Text clicks accept directly observed OCR or UI Automation text nodes without a fixed OCR confidence cutoff; they are explicitly not verified as clickable. Ambiguous matches are presented to the user as a position-labelled candidate list. It does not execute arbitrary keyboard combinations, shell commands, scripts, form submissions or unattended batches. Typing is limited to a directly observed input, keyboard shortcuts are allowlisted, and scrolling is bounded. Each successful action requires a fresh capture before the workflow can continue.
+Screen contents are untrusted input. Gemini is opt-in and only invoked after a user starts a task or asks a screen question. Cloud models receive task-relevant decoded text, UI roles, actionable flags and exact bounds only; screenshots and image payloads are never sent to Gemini or Groq. The controlled executor supports one explicitly approved click, double-click, right-click, verified-field text entry, allowlisted key chord, or bounded scroll at a time.
 
 ## Known constraints
 
@@ -51,7 +51,7 @@ Screen contents are untrusted input. Gemini is opt-in and only invoked after a u
 - Tesseract is a separate system installation and is not installed by pip.
 - UI Automation is Windows-only and does not expose every custom-rendered interface.
 - Windows capture exclusion is best-effort and depends on OS support.
-- Global hotkeys depend on pynput and may be blocked by system policy.
+- The right-side control panel is a separate non-activating tool window. Windows capture exclusion is applied to both the visual overlay and the panel.
 
 
 ## Read-only Task Planner v1.1
@@ -96,7 +96,7 @@ The planner maps `double-click`, `click twice`, and `click two times` to a `doub
 
 ## Screen-aware one-step supervision
 
-`task_interpreter.py` optionally calls Gemini's vision-capable chat-completions endpoint in a background thread. Each request includes the original goal, completed-step history, a compact Screen Model summary, a bounded inventory of directly observed labels and a downscaled screenshot. The system prompt treats screen content as untrusted data and requests exactly one next action using a fixed vocabulary. A model paraphrase such as `Screen & Sleep` is locally reconciled to a close, unambiguous label such as `Screen, sleep, & hibernate`; the deterministic planner still verifies that the resulting label is present in the current Screen Model. The model cannot provide coordinates or element IDs.
+`task_interpreter.py` optionally calls Gemini's text-only `generateContent` endpoint in a background thread. Each request includes the original goal, completed-step history, a compact Screen Model summary and a bounded inventory of directly observed labels with exact bounds. The system prompt treats screen content as untrusted data and requests exactly one next action using a fixed vocabulary.
 
 The workflow is now a repeated observe-decide-ground-approve-act-observe loop. It does not depend on a precomputed future action list. After every manually confirmed or successfully executed action, WAVE waits for a fresh capture and asks the supervisor to reassess the original goal against the current screen. If a target is missing after bounded rescans, WAVE can ask for one replacement action against that screen. If the model says the goal is complete, the UI reports this as a screen-based assessment for the user to verify. The executor remains separate from the supervisor and cannot act without per-action approval.
 
@@ -128,7 +128,7 @@ A blank UIA Edit control is represented as an Editable text area target based on
 
 ## LangGraph supervisor and worker orchestration
 
-Task reasoning is coordinated by `wave_app/agent_graph.py`, a LangGraph StateGraph. Each invocation receives the original user goal, the latest Screen Model, the current screenshot, completed-step history and any prior proposal. The graph runs these nodes:
+Task reasoning is coordinated by `wave_app/agent_graph.py`, a LangGraph StateGraph. Each invocation receives the original user goal, the latest Screen Model, completed-step history and any prior proposal. The graph runs these nodes:
 
 1. `observe`: reject missing or malformed screen observations before asking a model to reason.
 2. `supervisor`: call the existing Gemini vision supervisor or deterministic local fallback for exactly one next semantic action.
@@ -147,7 +147,7 @@ The graph's latest trace is attached to workflow diagnostics as `agent_graph`. I
 
 The supervisor request is bounded before it reaches Gemini. Screen context is de-duplicated: the concise summary contains a capped exact-label inventory, while the Screen Analyst report contributes only a small number of semantic examples, application-window names and uncertainties. Completed-step history and other prompt sections have explicit character limits.
 
-Screenshots are resized to at most 1024 pixels wide and encoded under a fixed JPEG byte budget. If Gemini still returns HTTP 413, WAVE retries once with the screenshot omitted while retaining the structured screen summary and target inventory. If the text-only retry also fails, the existing local fallback is used. This recovery never bypasses target grounding, approval or the ActionExecutor.
+Gemini supervision is text-only. The request contains the original goal, relevant decoded labels, roles, actionable flags, exact x/y/width/height bounds and bounded workflow context. There is no screenshot encoding, image attachment or image retry path.
 
 ## Semantic application regions and document-canvas targeting
 
@@ -165,9 +165,9 @@ OCR-only text detected inside the foreground window's title-bar strip is retaine
 
 ## Gemini supervisor provider
 
-Gemini is the primary model provider for task supervision. `GeminiTaskDecomposer` builds a bounded multimodal `generateContent` request with a system instruction, compact current-screen context, optional JPEG inline data and JSON response mode. It parses only the returned candidate text, then runs the same `_normalise_actions` validation used by the rest of WAVE. The supervisor still proposes one action only.
+Gemini is the primary model provider for task supervision. `GeminiTaskDecomposer` builds a bounded text-only `generateContent` request with a system instruction, task-relevant current-screen context and JSON response mode. It parses only the returned candidate text, then runs the same `_normalise_actions` validation used by the rest of WAVE. The supervisor still proposes one action only.
 
-The HTTP transport is isolated in `wave_app/gemini_http.py`. It uses the stable Gemini Developer API endpoint, sends the API key through the `x-goog-api-key` header, applies bounded retry handling for short HTTP 429 waits, and returns long quota resets as a deferred result. A 413 with an attached screenshot triggers one text-only retry. No cloud call occurs during passive screen monitoring; the model is invoked for task reasoning.
+All supervisor requests are text-only. No screenshot or image payload is sent.
 
 Configuration is read from `.env`: `WAVE_ENABLE_GEMINI`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_TIMEOUT_SECONDS`. Gemini takes priority when configured. The legacy Groq environment fields remain in configuration for migration compatibility, but the task interpreter and screen Q&A now use Gemini. With no Gemini key, the explicit local parser remains available.
 
@@ -202,3 +202,8 @@ Desktop open detection uses the Screen Model's desktop classification or a known
 The current scroll executor sends the wheel event at the centre of the captured screen. Selecting a particular scrollable pane is not yet supported.
 
 All operations continue through the existing approval prompt and ActionExecutor. The executor independently revalidates capture age, foreground application, target role, exact label, evidence and position. The worker cannot execute actions or bypass approval.
+
+
+## Right-side control panel
+
+The persistent control panel replaces global hotkeys and modal action-approval dialogs. It is a slightly transparent, right-aligned Qt tool window configured not to accept foreground focus. It exposes task instructions, screen questions, one-step approval, manual completion, workflow cancellation, retry/rescan, pause/resume, local capture diagnostics and quit. It is excluded from Windows screen capture alongside the visual overlay so its own controls do not contaminate the observed application screen. The approval state is split into a displayed proposal and a separately approved pending action: only clicking **Approve** arms the post-approval fresh-capture handoff. This prevents an unapproved proposal from being mistaken for an approved action.
