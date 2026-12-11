@@ -189,12 +189,21 @@ class WaveControlPanel(QWidget):
         operation = str(step.get("operation") or "action").replace("_", " ")
         target = step.get("target_label") or "foreground application"
         bounds = step.get("target_bounds") or {}
+        detail = ""
+        if step.get("operation") == "type_text":
+            value = str(step.get("text_value") or "")
+            preview = value if len(value) <= 160 else value[:157] + "..."
+            detail = f"\\nText to type: {preview!r}"
+        elif step.get("operation") == "press_key":
+            detail = f"\\nKey: {step.get('key', '')}"
+        elif step.get("operation") == "scroll":
+            detail = f"\\nDirection: {step.get('direction', '')}; amount: {step.get('amount', 3)}"
         self.step_label.setText(
-            f"Goal: {goal}\n\nStep {step.get('step', '?')}: {step.get('description') or operation}\n"
-            f"Operation: {operation}\nTarget: {target}\n"
+            f"Goal: {goal}\\n\\nStep {step.get('step', '?')}: {step.get('description') or operation}\\n"
+            f"Operation: {operation}\\nTarget: {target}\\n"
             f"Position: x={bounds.get('x', '?')}, y={bounds.get('y', '?')}, "
-            f"width={bounds.get('width', '?')}, height={bounds.get('height', '?')}\n"
-            f"Expected: {step.get('expected_outcome') or 'Review the screen after execution'}"
+            f"width={bounds.get('width', '?')}, height={bounds.get('height', '?')}"
+            f"{detail}\\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
         )
         label = {
             "double_click": "Approve double-click",
@@ -208,6 +217,11 @@ class WaveControlPanel(QWidget):
         self.manual_button.setEnabled(True)
         self.cancel_button.setEnabled(True)
         self.retry_button.setEnabled(False)
+
+    def set_approval_pending(self) -> None:
+        self.approve_button.setEnabled(False)
+        self.manual_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
 
     def set_blocker(self, message: str) -> None:
         self.step_label.setText("WAVE needs help before continuing:\n\n" + message)
