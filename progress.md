@@ -513,3 +513,21 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Preserved the interim worker implementation based on the larger checkpoint on `backup_click_worker_on_checkpoint_20261211`.
 - This foundation uses the earlier MSS capture backend rather than DXcam and keeps the core Screen Model, Gemini supervisor, task planner, workflow manager, approval policy and ActionExecutor.
 - Later browser CDP and PharmaRAG-specific additions were intentionally left out so they can be reintroduced only when needed and tested incrementally.
+
+
+## 2026-12-11 - Extend Click Target Worker to pointer actions
+
+### Implemented
+- Extended the specialist worker to handle single-click, double-click, right-click and scroll proposals.
+- Explicit `double click` / `double-click` / `click twice` language forces a double-click.
+- `open [name] folder` and `open folder [name]` are parsed as double-click intent. The worker also promotes `open [name]` to double-click when the foreground is the Windows desktop and the resolved target is a directly evidenced shell item (ListItem, TreeItem, shortcut, application, folder or directory).
+- An ordinary `open` instruction on an application page remains a single click. A supervisor-proposed double-click without explicit intent or desktop/folder context is rejected.
+- Right-click is enabled only for explicit user requests and only on labelled actionable UIA/DOM controls.
+- Scroll is target-free, requires an explicit direction, and is bounded to 1-8 wheel units. The current executor scrolls at the centre of the captured screen.
+- Added local fallback parsing, supervisor normalization, deterministic planning, LangGraph routing, task-plan schema support and approved Windows execution for right-click.
+- Existing approval, screen freshness, foreground validation and ActionExecutor boundaries remain unchanged.
+
+### Verification scope
+- Added tests for double-click intent, desktop app shortcut opening, folder suffix parsing, single-click preservation for ordinary `open`, right-click intent, bounded scroll, local fallback parsing, graph routing and right-button dispatch.
+- Live Windows testing is still required. In particular, confirm that the desktop exposes folder/app icons as UIA ListItem or TreeItem elements on this machine.
+- Scroll currently targets the screen centre; scrollable-pane targeting is a later improvement.
