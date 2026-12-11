@@ -824,9 +824,9 @@ class WaveOverlay(QWidget):
                     logger.exception("Could not apply the user's target selection")
                     self.control_panel.set_status(f"Target selection failed: {exc}")
                 return
-        message = "\\n".join(f"• {item}" for item in blockers)
+        message = "\n".join(f"• {item}" for item in blockers)
         if len(candidates) > 1:
-            message += "\\n\\nMultiple targets were found. WAVE needs an unambiguous target before it can act."
+            message += "\n\nMultiple targets were found. WAVE needs an unambiguous target before it can act."
         self.control_panel.set_blocker(message)
         self.control_panel.set_status("WAVE is waiting for a clearer target or a retry.")
         self.status = "Needs attention"
@@ -847,9 +847,9 @@ class WaveOverlay(QWidget):
         self._displayed_step = None
         self.control_panel.set_idle()
         self.control_panel.set_status(
-            "Goal appears complete.\\n"
-            f"Recorded steps: {state['completed_action_count']}.\\n"
-            f"{execution_summary}\\nSession: diagnostics/latest_workflow.json"
+            "Goal appears complete.\n"
+            f"Recorded steps: {state['completed_action_count']}.\n"
+            f"{execution_summary}\nSession: diagnostics/latest_workflow.json"
         )
         self.update()
 
