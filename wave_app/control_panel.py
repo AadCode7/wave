@@ -193,17 +193,17 @@ class WaveControlPanel(QWidget):
         if step.get("operation") == "type_text":
             value = str(step.get("text_value") or "")
             preview = value if len(value) <= 160 else value[:157] + "..."
-            detail = f"\\nText to type: {preview!r}"
+            detail = f"\nText to type: {preview!r}"
         elif step.get("operation") == "press_key":
-            detail = f"\\nKey: {step.get('key', '')}"
+            detail = f"\nKey: {step.get('key', '')}"
         elif step.get("operation") == "scroll":
-            detail = f"\\nDirection: {step.get('direction', '')}; amount: {step.get('amount', 3)}"
+            detail = f"\nDirection: {step.get('direction', '')}; amount: {step.get('amount', 3)}"
         self.step_label.setText(
-            f"Goal: {goal}\\n\\nStep {step.get('step', '?')}: {step.get('description') or operation}\\n"
-            f"Operation: {operation}\\nTarget: {target}\\n"
+            f"Goal: {goal}\n\nStep {step.get('step', '?')}: {step.get('description') or operation}\n"
+            f"Operation: {operation}\nTarget: {target}\n"
             f"Position: x={bounds.get('x', '?')}, y={bounds.get('y', '?')}, "
             f"width={bounds.get('width', '?')}, height={bounds.get('height', '?')}"
-            f"{detail}\\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
+            f"{detail}\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
         )
         label = {
             "double_click": "Approve double-click",
