@@ -590,7 +590,20 @@ def execute_approved_step(
         # dispatching Unicode input. Use an injectable pynput controller in
         # tests; production Windows uses SendInput with Unicode scan codes.
         time.sleep(0.08)
-        if keyboard_controller is not None:
+        # Text Entry replaces the field contents by default. This prevents
+        # stale text or a previous value from being silently concatenated.
+        # The clear is part of the same explicitly approved type_text action.
+        injected_keyboard = keyboard_controller is not None
+        if keyboard_controller is None:
+            try:
+                from pynput.keyboard import Controller
+                keyboard_controller = Controller()
+            except Exception as exc:
+                raise ActionExecutionError(f"Keyboard control is unavailable: {exc}") from exc
+        if step.get("clear_before_type", True) is not False:
+            _send_key_chord(keyboard_controller, "CTRL+A")
+            _send_key_chord(keyboard_controller, "BACKSPACE")
+        if injected_keyboard:
             keyboard_controller.type(text_value)
         else:
             _send_unicode_text(text_value)
@@ -602,6 +615,7 @@ def execute_approved_step(
             "click_position": {"x": target["x"], "y": target["y"]},
             "mouse_click_count": 1,
             "input_focus_requested": True,
+            "input_cleared": step.get("clear_before_type", True) is not False,
             "input_text_sent": True,
             "input_character_count": len(text_value),
             "foreground_window": current_window,
