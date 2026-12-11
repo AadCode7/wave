@@ -253,7 +253,13 @@ def _canonical_visible_target(
     if not screen_model:
         return target
     inventory = visible_target_inventory(screen_model)
-    if operation == "double_click":
+    if operation == "click":
+        inventory = [
+            item for item in inventory
+            if item["role"] in {"interactive_control", "ui_control", "text"}
+            and item["actionable"]
+        ]
+    elif operation == "double_click":
         inventory = [
             item for item in inventory
             if item["role"] == "interactive_control" and item["actionable"]
