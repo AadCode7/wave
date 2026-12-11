@@ -540,8 +540,8 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Removed screenshot encoding and the HTTP 413 image-retry path from task supervision. Screen capture remains local for OCR, perception and explicitly requested local diagnostics.
 - Added wave_app/control_panel.py, a slightly transparent right-side panel with task entry, screen questions, one-step action approval, manual completion, cancellation, retry/rescan, pause/resume, local diagnostics and quit.
 - Replaced global hotkey registration with control-panel signals. The system-tray menu remains as a secondary access path.
-- Made the panel non-activating so clicking its controls does not replace the target application as foreground. Applied Windows capture exclusion to the panel as well as the visual overlay.
+- Made the panel focusable so users can type into its instruction and question fields. WAVE hides it before target-screen captures and approved input, then restores it with show-without-activation. Applied Windows capture exclusion to the panel as well as the visual overlay.
 - Replaced modal per-step approval dialogs with a persistent panel action card. Separated the displayed proposal from the approved pending action so an unapproved proposal cannot trigger the execution handoff.
 - Added repeated explicit double-click regression cases for double click, double-click on, click twice and click twice on instructions.
 - Updated README and architecture documentation to describe text-only model requests and the right-side panel.
-- Validation still required: run the full unit suite and GitHub Actions, then live-test repeated double-clicks, panel focus behavior, approval/cancellation and rescan on Windows.
+- Automated validation: the repeated double-click parser regression and the full suite passed on the earlier code checkpoint. Re-run CI after the final focus-handoff changes; live-test repeated double-clicks, panel typing, approval/cancellation and rescan on Windows.
