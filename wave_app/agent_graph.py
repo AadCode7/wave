@@ -157,7 +157,7 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
     outcome = resolve_click_target(action, state["screen_model"])
     if outcome.get("status") != "resolved":
         feedback = (
-            "Click Target Worker blocked the proposed action. "
+            "The proposed click target is not grounded by the Click Target Worker. "
             + str(outcome.get("reason") or "The target is not safely clickable.")
             + " Do not use OCR-only text or a non-actionable label as a click target. "
             "Choose another directly evidenced clickable control or explain what is missing."
