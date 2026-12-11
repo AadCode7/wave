@@ -1,8 +1,8 @@
-"""Stateful workflow orchestration across user-approved actions and fresh captures.
+"""Stateful workflow orchestration across user-approved actions and screen scans.
 
 WAVE can execute one explicitly approved, validated desktop action per step. The
-manager itself never performs desktop I/O and always requires a newer screen
-capture before planning the next action.
+manager itself never performs desktop I/O. A subsequent scan event advances the
+workflow; capture timestamps are recorded for diagnostics but are not enforced.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _fingerprint(model: dict[str, Any]) -> str:
 
 
 class ScreenTransitionManager:
-    """Coordinate sequential planning across user-confirmed actions and fresh scans."""
+    """Coordinate sequential planning across user-confirmed actions and subsequent scans."""
 
     def __init__(self) -> None:
         self.reset()
@@ -207,7 +207,7 @@ class ScreenTransitionManager:
         return self.to_dict()
 
     def _arm_missing_target_retry(self, screen_model: dict[str, Any]) -> None:
-        """Retry transient target misses on later captures, with a strict limit."""
+        """Retry transient target misses on later scan events, with a strict limit."""
         if self.status != "blocked" or self._automatic_target_retries >= MAX_AUTOMATIC_TARGET_RETRIES:
             return
         target_was_missing = any(
@@ -218,10 +218,8 @@ class ScreenTransitionManager:
             return
 
         captured_at = (screen_model.get("capture") or {}).get("captured_at")
-        if not _timestamp(captured_at):
-            return
         self._automatic_target_retries += 1
-        self.expected_capture_at = captured_at
+        self.expected_capture_at = captured_at if isinstance(captured_at, str) else None
         self.status = "awaiting_fresh_scan"
         self.blockers = [
             f"The target was not detected on this capture. Automatically rescanning "
@@ -297,11 +295,11 @@ class ScreenTransitionManager:
                 }],
                 "blockers": [],
                 "continuation_policy": (
-                    "Application activation changes the foreground context. Capture a fresh Screen Model "
+                    "Application activation changes the foreground context. Capture a Screen Model "
                     "and verify the requested application is foreground before planning any interaction."
                     if operation == "activate_window" else
                     "This keyboard or scroll action applies to the current foreground application. "
-                    "Capture a fresh Screen Model before planning the next action."
+                    "Capture the screen again before planning the next action."
                 ),
                 "approval": {"required": True, "granted": False, "execution_performed": False},
                 "policy": {
@@ -445,7 +443,7 @@ class ScreenTransitionManager:
         return self.to_dict()
 
     def request_replan_scan(self, reason: str) -> dict[str, Any]:
-        """Require a fresh capture before retrying the same, not-yet-executed step."""
+        """Queue a subsequent scan before retrying the same, not-yet-executed step."""
         if self.status != "awaiting_user_action":
             raise RuntimeError("A revalidation scan requires a pending workflow step.")
         self.expected_capture_at = datetime.now(timezone.utc).isoformat()
@@ -466,14 +464,9 @@ class ScreenTransitionManager:
         if not self.awaiting_fresh_scan:
             return self.to_dict()
 
+        # Every call represents a completed scan event. Do not reject it based
+        # on capture timestamps; timestamp freshness enforcement is disabled.
         fresh_capture = (screen_model.get("capture") or {}).get("captured_at")
-        previous = _timestamp(self.expected_capture_at)
-        current = _timestamp(fresh_capture)
-        if current is None or previous is None or current <= previous:
-            self.blockers = [
-                "The scan did not produce a newer capture timestamp. Waiting for another fresh scan."
-            ]
-            return self.to_dict()
 
         previous_fingerprint = self.last_fingerprint
         next_fingerprint = _fingerprint(screen_model)
