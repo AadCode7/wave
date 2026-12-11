@@ -31,7 +31,7 @@ class WaveControlPanel(QWidget):
         self.setWindowOpacity(0.94)
         self.setMinimumWidth(330)
         self.setMaximumWidth(390)
-        self.resize(360, 760)
+        self.resize(360, 700)
         self._build_ui()
         self.set_status("Starting WAVE")
 
@@ -215,7 +215,7 @@ class WaveControlPanel(QWidget):
         if screen is None:
             return
         area = screen.availableGeometry()
-        self.move(area.right() - self.width() - 14, area.top() + 48)
+        self.move(area.right() - self.width() - 14, area.top() + 8)
 
     def show_panel(self) -> None:
         self.place_on_right()
