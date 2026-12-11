@@ -1,22 +1,21 @@
-"""LangGraph orchestration for WAVE's screen-grounded desktop agent.
+"""LangGraph supervisor/worker orchestration for WAVE.
 
-The graph coordinates reasoning only. It never performs desktop I/O. The existing
-ScreenTransitionManager owns workflow progression, and ActionExecutor remains the
-only component allowed to send input to Windows.
+The graph coordinates reasoning only. Workers interpret and validate semantic
+intent against the current Screen Model; they never perform desktop I/O.
+ScreenTransitionManager owns progression and ActionExecutor remains the only
+component allowed to send input to Windows.
 """
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from wave_app.task_interpreter import (
-    concise_screen_summary,
-    decompose_task,
-    visible_target_inventory,
-)
+from wave_app.task_interpreter import concise_screen_summary, decompose_task, visible_target_inventory
 from wave_app.task_planner import build_task_plan
+from wave_app.worker_agents import guard_screen, infer_worker_role, validate_worker_action
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +38,9 @@ class WaveAgentState(TypedDict, total=False):
     screen_context: str
     grounding_feedback: str
     grounding_attempts: int
+    worker_role: str
+    worker_report: dict[str, Any]
+    worker_blocker: str
     trace: list[dict[str, Any]]
     fatal_error: str
 
@@ -46,11 +48,10 @@ class WaveAgentState(TypedDict, total=False):
 def _trace(state: WaveAgentState, node: str, status: str, detail: str = "") -> list[dict[str, Any]]:
     entries = list(state.get("trace") or [])
     entries.append({"node": node, "status": status, "detail": str(detail)[:300]})
-    return entries[-20:]
+    return entries[-24:]
 
 
 def observe_node(state: WaveAgentState) -> dict[str, Any]:
-    """Validate that the graph received a real, structured screen observation."""
     model = state.get("screen_model") or {}
     capture = model.get("capture") or {}
     schema = model.get("schema") or {}
@@ -62,21 +63,15 @@ def observe_node(state: WaveAgentState) -> dict[str, Any]:
     ):
         error = "The agent graph requires a valid Screen Model v1.1 with elements and a capture timestamp."
         return {"fatal_error": error, "trace": _trace(state, "observe", "rejected", error)}
-    return {
-        "trace": _trace(
-            state, "observe", "ok",
-            f"window={capture.get('active_window', 'Unknown')}; elements={len(model['elements'])}",
-        )
-    }
+    return {"trace": _trace(state, "observe", "ok",
+        f"window={capture.get('active_window', 'Unknown')}; elements={len(model['elements'])}")}
 
 
 def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
-    """Specialist worker: turn raw Screen Model evidence into concise UI context."""
     model = state["screen_model"]
     capture = model.get("capture") or {}
     interpretation = model.get("interpretation") or {}
     inventory = visible_target_inventory(model)
-    summary = concise_screen_summary(model)
     report = {
         "foreground_window": capture.get("active_window", "Unknown"),
         "screen_kind": interpretation.get("screen_kind", "unknown"),
@@ -87,31 +82,25 @@ def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
             for item in (capture.get("application_windows") or [])[:8]
         ],
         "target_examples": [
-            {"label": item["label"][:100], "role": item["role"], "actionable": item["actionable"]}
-            for item in inventory[:18]
+            {"label": item["label"][:100], "role": item["role"], "actionable": item["actionable"],
+             "element_type": item.get("element_type", ""), "position": item.get("position", "")}
+            for item in inventory[:22]
         ],
         "uncertainties": [str(item)[:180] for item in (interpretation.get("uncertainties") or [])[:6]],
     }
-    import json
-    context = json.dumps(report, ensure_ascii=False, separators=(",", ":"))[:2200]
+    context = json.dumps(report, ensure_ascii=False, separators=(",", ":"))[:2600]
     return {
-        "screen_summary": summary,
+        "screen_summary": concise_screen_summary(model),
         "screen_context": context,
-        "trace": _trace(
-            state, "screen_analyst", "ok",
-            f"targets={len(inventory)}; actionable={report['actionable_target_count']}",
-        ),
+        "trace": _trace(state, "screen_analyst", "ok",
+            f"targets={len(inventory)}; actionable={report['actionable_target_count']}"),
     }
 
 
 def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
-    """Ask the existing Groq/local supervisor for one next semantic action."""
     try:
         result = decompose_task(
-            state["config"],
-            state["instruction"],
-            state["screen_model"],
-            state.get("frame_bgr"),
+            state["config"], state["instruction"], state["screen_model"], state.get("frame_bgr"),
             completed_steps=state.get("completed_steps"),
             remaining_actions=state.get("remaining_actions"),
             fallback_actions=state.get("fallback_actions"),
@@ -121,118 +110,134 @@ def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
         )
     except Exception as exc:
         logger.exception("LangGraph supervisor node failed")
-        result = {
-            "source": "unavailable",
-            "goal_summary": state["instruction"],
-            "actions": [],
-            "warning": f"Supervisor failed: {exc}",
-            "goal_complete": False,
-        }
+        result = {"source": "unavailable", "goal_summary": state["instruction"], "actions": [],
+                  "warning": f"Supervisor failed: {exc}", "goal_complete": False}
     actions = result.get("actions") or []
-    detail = "goal_complete" if result.get("goal_complete") else (
-        actions[0].get("operation", "unknown") if actions else result.get("warning", "no action")
-    )
+    requested_role = str(result.get("worker_role") or "")
+    role = infer_worker_role(actions[0] if actions else None, requested_role)
     return {
         "result": result,
-        "trace": _trace(state, "supervisor", result.get("source", "unknown"), detail),
+        "worker_role": role,
+        "trace": _trace(state, "supervisor", result.get("source", "unknown"),
+            f"delegate={role}; " + ("goal_complete" if result.get("goal_complete") else
+            actions[0].get("operation", "no action") if actions else result.get("warning", "no action"))),
     }
 
 
-def ground_node(state: WaveAgentState) -> dict[str, Any]:
-    """Preflight the proposed target against the exact current Screen Model."""
+def guard_node(state: WaveAgentState) -> dict[str, Any]:
     result = dict(state.get("result") or {})
     actions = result.get("actions") or []
-    if not actions or result.get("goal_complete") or result.get("deferred"):
-        return {
-            "grounding_feedback": "",
-            "trace": _trace(state, "ground", "skipped", "No executable action to ground."),
-        }
+    action = actions[0] if actions else None
+    blocker = guard_screen(state["screen_model"], action)
+    if blocker:
+        return {"worker_blocker": blocker,
+                "trace": _trace(state, "guard", "blocked", blocker)}
+    return {"worker_blocker": "",
+            "trace": _trace(state, "guard", "ok", f"screen and delegated action allowed; worker={state.get('worker_role')}")}
 
+
+def specialist_worker_node(state: WaveAgentState) -> dict[str, Any]:
+    role = str(state.get("worker_role") or "guard")
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if not actions:
+        if result.get("goal_complete") or result.get("deferred"):
+            return {"worker_report": {"role": role, "status": "not_required"},
+                    "trace": _trace(state, role, "skipped", "No action was delegated.")}
+        blocker = result.get("warning") or "Supervisor did not provide a next action."
+        return {"worker_blocker": blocker,
+                "trace": _trace(state, role, "blocked", blocker)}
+    prepared, blocker = validate_worker_action(role, actions[0], state["screen_model"])
+    if blocker or prepared is None:
+        message = blocker or f"{role} could not prepare the delegated action."
+        return {"worker_blocker": message,
+                "worker_report": {"role": role, "status": "blocked", "reason": message},
+                "trace": _trace(state, role, "blocked", message)}
+    result["actions"] = [prepared]
+    result["worker_role"] = role
+    report = {
+        "role": role,
+        "status": "prepared",
+        "operation": prepared.get("operation"),
+        "target": prepared.get("target_phrase") or prepared.get("target"),
+        "target_element_id": prepared.get("worker_target_element_id"),
+        "verification": "The action must be re-observed after execution; this worker does not claim success.",
+    }
+    return {"result": result, "worker_report": report, "worker_blocker": "",
+            "trace": _trace(state, role, "prepared",
+                f"{prepared.get('operation')} target={report['target']}")}
+
+
+def ground_node(state: WaveAgentState) -> dict[str, Any]:
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if state.get("worker_blocker"):
+        return {"grounding_feedback": state["worker_blocker"],
+                "trace": _trace(state, "ground", "rejected", state["worker_blocker"])}
+    if not actions or result.get("goal_complete") or result.get("deferred"):
+        return {"grounding_feedback": "",
+                "trace": _trace(state, "ground", "skipped", "No executable action to ground.")}
     action = actions[0]
     operation = action.get("operation")
     if operation not in _GROUNDABLE_OPERATIONS:
-        return {
-            "grounding_feedback": "",
-            "trace": _trace(state, "ground", "not_required", str(operation)),
-        }
-
+        return {"grounding_feedback": "",
+                "trace": _trace(state, "ground", "not_required", str(operation))}
     target = str(action.get("target_phrase") or action.get("target") or "").strip()
     if not target:
         feedback = f"The proposed {operation} action has no target label."
-        return {
-            "grounding_feedback": feedback,
-            "trace": _trace(state, "ground", "rejected", feedback),
-        }
-
-    if operation == "double_click":
-        instruction = f"double click {target}"
-    elif operation == "type_text":
-        instruction = f"type into {target}"
-    else:
-        instruction = f"click {target}"
-
+        return {"grounding_feedback": feedback,
+                "trace": _trace(state, "ground", "rejected", feedback)}
+    instruction = f"{'double click' if operation == 'double_click' else 'type into' if operation == 'type_text' else 'click'} {target}"
     try:
         plan = build_task_plan(instruction, state["screen_model"])
     except Exception as exc:
         plan = {"status": "blocked", "blockers": [str(exc)]}
-
     if plan.get("status") == "ready_for_approval" and plan.get("steps"):
-        return {
-            "grounding_feedback": "",
-            "trace": _trace(
-                state, "ground", "ok",
-                f"{operation} target resolved as {plan['steps'][0].get('target_label', target)}",
-            ),
-        }
-
+        return {"grounding_feedback": "",
+                "trace": _trace(state, "ground", "ok",
+                    f"{operation} target resolved as {plan['steps'][0].get('target_label', target)}")}
     blockers = plan.get("blockers") or ["The target could not be resolved in the current Screen Model."]
-    feedback = (
-        f"The proposed target '{target}' for {operation} is not grounded in the current "
-        f"Screen Model. Grounding details: {'; '.join(str(item) for item in blockers)[:500]}. "
-        "Do not repeat this target unless new screen evidence supports it. Choose a different "
-        "safe next action, request a fresh observation, or explain what is missing."
-    )
-    return {
-        "grounding_feedback": feedback,
-        "trace": _trace(state, "ground", "rejected", feedback),
-    }
+    feedback = (f"The proposed target '{target}' for {operation} is not grounded in the current Screen Model. "
+        f"Grounding details: {'; '.join(str(item) for item in blockers)[:500]}. "
+        "Do not repeat this target unless new screen evidence supports it. Choose a different safe action, "
+        "request a fresh observation, or explain what is missing.")
+    return {"grounding_feedback": feedback,
+            "trace": _trace(state, "ground", "rejected", feedback)}
 
 
 def recovery_supervisor_node(state: WaveAgentState) -> dict[str, Any]:
-    """Give the supervisor one evidence-based opportunity to recover from bad grounding."""
     repaired = supervisor_node({
         **state,
         "grounding_attempts": int(state.get("grounding_attempts") or 0) + 1,
-        "remaining_actions": state.get("remaining_actions") or (
-            (state.get("result") or {}).get("actions") or []
-        ),
+        "remaining_actions": state.get("remaining_actions") or ((state.get("result") or {}).get("actions") or []),
     })
     return {
         **repaired,
         "grounding_attempts": int(state.get("grounding_attempts") or 0) + 1,
-        "trace": _trace(
-            {**state, **repaired}, "recovery", "attempted",
-            "Requested a replacement action after local target-grounding failure.",
-        ),
+        "worker_blocker": "",
+        "trace": _trace({**state, **repaired}, "recovery", "attempted",
+            "Requested a replacement action after specialist or local target-grounding failure."),
     }
 
 
 def finalize_node(state: WaveAgentState) -> dict[str, Any]:
-    """Attach an auditable orchestration trace to the supervisor result."""
     result = dict(state.get("result") or {})
+    if state.get("worker_blocker"):
+        result.update({"actions": [], "goal_complete": False,
+                       "warning": state["worker_blocker"], "worker_status": "blocked"})
+    if state.get("worker_report"):
+        result["worker_report"] = dict(state["worker_report"])
+    result["worker_role"] = state.get("worker_role", result.get("worker_role", ""))
     result["agent_graph"] = {
-        "framework": "langgraph",
+        "framework": "langgraph_supervisor_workers",
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
-        "grounded": not bool(state.get("grounding_feedback")) and not bool(state.get("fatal_error")),
+        "grounded": not bool(state.get("grounding_feedback")) and not bool(state.get("fatal_error"))
+            and not bool(state.get("worker_blocker")),
     }
     if state.get("fatal_error"):
-        result.update({
-            "source": "unavailable",
-            "actions": [],
-            "goal_complete": False,
-            "warning": state["fatal_error"],
-        })
+        result.update({"source": "unavailable", "actions": [], "goal_complete": False,
+                       "warning": state["fatal_error"]})
     return {"result": result}
 
 
@@ -240,13 +245,18 @@ def _after_observe(state: WaveAgentState) -> str:
     return "finalize" if state.get("fatal_error") else "screen_analyst"
 
 
+def _after_supervisor(state: WaveAgentState) -> str:
+    result = state.get("result") or {}
+    return "finalize" if result.get("goal_complete") or result.get("deferred") else "guard"
+
+
+def _after_guard(state: WaveAgentState) -> str:
+    return "finalize" if state.get("worker_blocker") else "specialist_worker"
+
+
 def _after_ground(state: WaveAgentState) -> str:
     result = state.get("result") or {}
-    if (
-        state.get("grounding_feedback")
-        and result.get("source") == "gemini_vision"
-        and not result.get("deferred")
-    ):
+    if state.get("grounding_feedback") and not state.get("worker_blocker") and result.get("source") == "gemini_vision" and not result.get("deferred"):
         if int(state.get("grounding_attempts") or 0) < _MAX_GROUNDING_REPAIRS:
             return "recovery_supervisor"
     return "finalize"
@@ -254,25 +264,21 @@ def _after_ground(state: WaveAgentState) -> str:
 
 def _build_graph():
     graph = StateGraph(WaveAgentState)
-    graph.add_node("observe", observe_node)
-    graph.add_node("screen_analyst", screen_analyst_node)
-    graph.add_node("supervisor", supervisor_node)
-    graph.add_node("ground", ground_node)
-    graph.add_node("recovery_supervisor", recovery_supervisor_node)
-    graph.add_node("finalize", finalize_node)
-
+    for name, node in (
+        ("observe", observe_node), ("screen_analyst", screen_analyst_node),
+        ("supervisor", supervisor_node), ("guard", guard_node),
+        ("specialist_worker", specialist_worker_node), ("ground", ground_node),
+        ("recovery_supervisor", recovery_supervisor_node), ("finalize", finalize_node),
+    ):
+        graph.add_node(name, node)
     graph.set_entry_point("observe")
-    graph.add_conditional_edges("observe", _after_observe, {
-        "screen_analyst": "screen_analyst",
-        "finalize": "finalize",
-    })
+    graph.add_conditional_edges("observe", _after_observe, {"screen_analyst": "screen_analyst", "finalize": "finalize"})
     graph.add_edge("screen_analyst", "supervisor")
-    graph.add_edge("supervisor", "ground")
-    graph.add_conditional_edges("ground", _after_ground, {
-        "recovery_supervisor": "recovery_supervisor",
-        "finalize": "finalize",
-    })
-    graph.add_edge("recovery_supervisor", "ground")
+    graph.add_conditional_edges("supervisor", _after_supervisor, {"guard": "guard", "finalize": "finalize"})
+    graph.add_conditional_edges("guard", _after_guard, {"specialist_worker": "specialist_worker", "finalize": "finalize"})
+    graph.add_edge("specialist_worker", "ground")
+    graph.add_conditional_edges("ground", _after_ground, {"recovery_supervisor": "recovery_supervisor", "finalize": "finalize"})
+    graph.add_edge("recovery_supervisor", "guard")
     graph.add_edge("finalize", END)
     return graph.compile()
 
@@ -281,36 +287,21 @@ _AGENT_GRAPH = _build_graph()
 
 
 def run_agent_graph(
-    config: Any,
-    instruction: str,
-    screen_model: dict[str, Any],
-    frame_bgr: Any = None,
-    *,
+    config: Any, instruction: str, screen_model: dict[str, Any], frame_bgr: Any = None, *,
     completed_steps: list[dict[str, Any]] | None = None,
     remaining_actions: list[dict[str, Any]] | None = None,
     fallback_actions: list[dict[str, Any]] | None = None,
-    is_replan: bool = False,
-    mode: str = "initial",
+    is_replan: bool = False, mode: str = "initial",
 ) -> dict[str, Any]:
-    """Run one complete observe-supervise-ground-recover graph invocation."""
+    """Run one observe-supervise-guard-worker-ground-recover invocation."""
     state: WaveAgentState = {
-        "config": config,
-        "instruction": instruction,
-        "screen_model": screen_model,
-        "frame_bgr": frame_bgr,
-        "completed_steps": completed_steps or [],
-        "remaining_actions": remaining_actions or [],
-        "fallback_actions": fallback_actions or [],
-        "is_replan": is_replan,
-        "mode": mode,
-        "grounding_attempts": 0,
-        "trace": [],
+        "config": config, "instruction": instruction, "screen_model": screen_model,
+        "frame_bgr": frame_bgr, "completed_steps": completed_steps or [],
+        "remaining_actions": remaining_actions or [], "fallback_actions": fallback_actions or [],
+        "is_replan": is_replan, "mode": mode, "grounding_attempts": 0, "trace": [],
     }
     final_state = _AGENT_GRAPH.invoke(state)
     return dict(final_state.get("result") or {
-        "source": "unavailable",
-        "goal_summary": instruction,
-        "actions": [],
-        "warning": "LangGraph completed without a supervisor result.",
-        "goal_complete": False,
+        "source": "unavailable", "goal_summary": instruction, "actions": [],
+        "warning": "LangGraph completed without a supervisor result.", "goal_complete": False,
     })
