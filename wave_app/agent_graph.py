@@ -180,16 +180,15 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
     report = {
         "status": "resolved",
         "candidate_count": int(outcome.get("candidate_count") or 0),
-        "target_element_id": outcome["target_element_id"],
-        "target_label": outcome["target_label"],
-        "target_role": outcome["target_role"],
+        "target_element_id": outcome.get("target_element_id", ""),
+        "target_label": outcome.get("target_label", ""),
+        "target_role": outcome.get("target_role", ""),
         "operation": action.get("operation"),
         "direction": action.get("direction", ""),
         "amount": action.get("amount", 0),
     }
-    return {
+    update = {
         "result": result,
-        "clickable_screen_model": outcome["screen_model"],
         "worker_feedback": "",
         "worker_report": report,
         "trace": _trace(
@@ -202,6 +201,9 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
             ),
         ),
     }
+    if outcome.get("screen_model") is not None:
+        update["clickable_screen_model"] = outcome["screen_model"]
+    return update
 
 
 def ground_node(state: WaveAgentState) -> dict[str, Any]:
