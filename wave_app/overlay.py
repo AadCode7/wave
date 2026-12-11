@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def _capture_is_newer_than(snapshot: ScreenSnapshot, threshold: datetime) -> bool:
-    """Reject captures that began before the instruction dialog was closed."""
+    """Reject captures that began before the control panel was hidden."""
     try:
         captured_at = datetime.fromisoformat(snapshot.captured_at.replace("Z", "+00:00"))
         if captured_at.tzinfo is None:
@@ -243,9 +243,8 @@ class WaveOverlay(QWidget):
         )
         self.update()
 
-        # Approval dialogs temporarily become the foreground window. Defer
-        # the actual click until the dialog is closed and a new application
-        # capture has started, so foreground validation checks the target app.
+        # The control panel is hidden before approval handoff. Execute only after a
+        # fresh capture starts, so foreground validation checks the target app.
         if self._pending_approved_step is not None:
             threshold = self._pending_approved_after
             if threshold is None or not _capture_is_newer_than(snapshot, threshold):
@@ -303,9 +302,8 @@ class WaveOverlay(QWidget):
             self.update()
             return
 
-        # Start planning only from a capture that began after the modal
-        # instruction dialog closed. Captures taken while typing into that
-        # dialog must never become the workflow's foreground-screen context.
+        # Start planning only from a capture that began after the panel was hidden.
+        # The panel's own controls must never become the target screen context.
         if self._pending_instruction is not None:
             threshold = self._pending_instruction_after
             if threshold is None or not _capture_is_newer_than(snapshot, threshold):
