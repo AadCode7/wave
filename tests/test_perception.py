@@ -357,6 +357,8 @@ class WindowsDxcamCaptureTests(unittest.TestCase):
 
         screenshot = np.zeros((12, 20, 4), dtype=np.uint8)
         fake_grabber = Mock()
+        fake_grabber.__enter__ = Mock(return_value=fake_grabber)
+        fake_grabber.__exit__ = Mock(return_value=False)
         fake_grabber.monitors = [None, {"left": 0, "top": 0, "width": 20, "height": 12}]
         fake_grabber.grab.return_value = screenshot
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=False, enable_ocr=False))
