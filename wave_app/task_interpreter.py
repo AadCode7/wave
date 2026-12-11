@@ -247,6 +247,7 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "label": item["label"],
             "role": item["role"],
             "actionable": item["actionable"],
+            "element_type": item.get("element_type", ""),
             "options": item["options"],
             "position": item["position"],
         })
