@@ -558,7 +558,14 @@ def execute_approved_step(
 
     mouse_controller.position = (target["x"], target["y"])
     click_count = 2 if operation == "double_click" else 1
-    mouse_controller.click(button, click_count)
+    if operation == "double_click":
+        # Use two distinct press/release cycles. Some controller backends
+        # emit count=2 without a reliable Windows double-click interval.
+        mouse_controller.click(button, 1)
+        time.sleep(0.10)
+        mouse_controller.click(button, 1)
+    else:
+        mouse_controller.click(button, 1)
     return {
         "executed": True,
         "operation": operation,
