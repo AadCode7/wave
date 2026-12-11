@@ -20,7 +20,7 @@ from wave_app.config import AppConfig
 from wave_app.diagnostics import redact_typed_values
 from wave_app.gemini_client import GeminiInterpreter
 from wave_app.agent_graph import run_agent_graph
-from wave_app.hotkeys import HotkeyBridge
+from wave_app.control_panel import WaveControlPanel
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
@@ -127,12 +127,11 @@ class WaveOverlay(QWidget):
         self._task_planning_active = False
         self._gemini_retry_not_before = 0.0
         self._semantic_replan_attempted_action_index: int | None = None
-        self.hotkeys = HotkeyBridge()
+        self.control_panel = WaveControlPanel()
         self._setup_window()
         self._setup_tray()
         self._setup_timers()
         self._connect_signals()
-        self.hotkeys.start()
 
     def _setup_window(self) -> None:
         self.setWindowTitle("Wave Screen Crawler")
@@ -166,9 +165,8 @@ class WaveOverlay(QWidget):
         self.tray.setToolTip("Wave Screen Crawler")
         menu = QMenu()
         menu.addAction("Scan now", self.worker.request_scan)
-        menu.addAction("Save capture diagnostics (F10)", self.save_capture_diagnostics)
-        menu.addAction("Plan a task / execute approved steps", self.plan_task)
-        menu.addAction("Ask about screen", self.ask_about_screen)
+        menu.addAction("Save local diagnostics", self.save_capture_diagnostics)
+        menu.addAction("Show WAVE controls", self.control_panel.show_panel)
         menu.addAction("Pause / Resume", self.toggle_pause)
         menu.addSeparator()
         menu.addAction("Quit", QApplication.quit)
@@ -177,7 +175,7 @@ class WaveOverlay(QWidget):
             self.tray.show()
             logger.info("System tray icon active")
         else:
-            logger.warning("System tray unavailable; use global quit hotkey")
+            logger.warning("System tray unavailable; use the WAVE control panel to quit")
 
     def _setup_timers(self) -> None:
         self.animation_timer = QTimer(self)
@@ -191,19 +189,24 @@ class WaveOverlay(QWidget):
         self.worker.snapshot_ready.connect(self._on_snapshot)
         self.worker.status_changed.connect(self._on_status)
         self.worker.scan_failed.connect(self._on_scan_failed)
-        self.hotkeys.pause_toggle.connect(self.toggle_pause)
-        self.hotkeys.scan_now.connect(self.worker.request_scan)
-        self.hotkeys.ask.connect(self.ask_about_screen)
-        self.hotkeys.plan_task.connect(self.plan_task)
-        self.hotkeys.save_diagnostics.connect(self.save_capture_diagnostics)
-        self.hotkeys.quit_requested.connect(QApplication.quit)
+        self.control_panel.instruction_submitted.connect(self.plan_task)
+        self.control_panel.question_submitted.connect(self.ask_about_screen)
+        self.control_panel.approve_requested.connect(self.approve_pending_step)
+        self.control_panel.manual_requested.connect(self.confirm_step_manually)
+        self.control_panel.cancel_requested.connect(self.cancel_workflow)
+        self.control_panel.retry_requested.connect(self.retry_workflow)
+        self.control_panel.scan_requested.connect(self.worker.request_scan)
+        self.control_panel.pause_requested.connect(self.toggle_pause)
+        self.control_panel.diagnostics_requested.connect(self.save_capture_diagnostics)
+        self.control_panel.quit_requested.connect(QApplication.quit)
         self._answer_ready.connect(self._show_answer)
         self._task_plan_ready.connect(self._on_task_plan_ready)
 
     def show_overlay(self) -> None:
         self.show()
         self.raise_()
-        logger.info("Transparent whirlpool overlay shown")
+        self.control_panel.show_panel()
+        logger.info("Transparent scan overlay and right-side control panel shown")
 
     def _advance_animation(self) -> None:
         if not self.paused:
@@ -311,7 +314,7 @@ class WaveOverlay(QWidget):
 
             def plan_in_background() -> None:
                 try:
-                    result = run_agent_graph(self.config, instruction, model, frame_copy, mode="initial")
+                    result = run_agent_graph(self.config, instruction, model, None, mode="initial")
                 except Exception as exc:
                     logger.exception("Task decomposition worker failed")
                     result = {
@@ -420,7 +423,7 @@ class WaveOverlay(QWidget):
                     self.config,
                     state["instruction"],
                     model,
-                    frame_copy,
+                    None,
                     completed_steps=state["completed_steps"],
                     remaining_actions=previous_context,
                     fallback_actions=[],
@@ -669,17 +672,12 @@ class WaveOverlay(QWidget):
             QMessageBox.warning(None, "Wave diagnostics", f"Could not save diagnostics: {exc}")
 
 
-    def plan_task(self) -> None:
-        """Collect an instruction, then plan from a capture made after the dialog closes."""
-        instruction, accepted = QInputDialog.getText(
-            None, "Plan a workflow",
-            "What task should Wave continue planning across screen changes?"
-        )
-        if not accepted or not instruction.strip():
+    def plan_task(self, instruction: str) -> None:
+        """Start planning from a capture made after the user submits the panel instruction."""
+        if not str(instruction or "").strip():
             return
-
-        # The perception thread may have captured the modal instruction dialog
-        # while the user was typing. Never plan against self.snapshot here.
+        if self.workflow_manager.to_dict().get("status") not in {"idle", "completed", "cancelled"}:
+            self.cancel_workflow()
         self._pending_instruction = " ".join(instruction.split())
         self._pending_instruction_after = datetime.now(timezone.utc)
         self.status = "Waiting for a fresh application capture"
@@ -708,6 +706,7 @@ class WaveOverlay(QWidget):
             )
 
     def _show_workflow_step(self) -> None:
+        """Present the next action in the persistent panel; never block with a modal dialog."""
         state = self.workflow_manager.to_dict()
         plan = state.get("current_plan") or {}
         steps = plan.get("steps") or []
@@ -715,166 +714,92 @@ class WaveOverlay(QWidget):
             self._show_workflow_blocker()
             return
         step = steps[0]
-        operation = step["operation"]
-        if operation == "double_click":
-            execution_note = "WAVE will send two left-clicks to this verified target."
-            approval_label = "Approve double-click"
-        elif operation == "type_text":
-            value = str(step.get("text_value") or "")
-            preview = value if len(value) <= 160 else value[:157] + "..."
-            execution_note = (
-                f"WAVE will click the verified input '{step['target_label']}' and type at the current caret: "
-                f"{preview!r}\n"
-                "Existing field contents will not be cleared. Text entry is single-line and limited to 2,000 characters."
-            )
-            approval_label = "Approve typing"
-        elif operation == "press_key":
-            execution_note = f"WAVE will send the keyboard shortcut: {step.get('key', '')}"
-            approval_label = "Approve key press"
-        elif operation == "scroll":
-            execution_note = (
-                f"WAVE will scroll {step.get('direction', '')} "
-                f"({step.get('amount', 3)} units) in the foreground application."
-            )
-            approval_label = "Approve scroll"
-        elif operation == "focus_input":
-            execution_note = f"WAVE will click the input '{step['target_label']}' to focus it."
-            approval_label = "Approve focus"
-        else:
-            execution_note = f"WAVE will send one left-click to '{step['target_label']}'."
-            approval_label = "Approve click"
-        message = (
-            f"Next workflow action: step {step['step']}\n\n"
-            f"Goal: {state.get('goal_summary') or state['instruction']}\n"
-            f"Action: {step.get('description') or step['action_verb']}\n"
-            f"Operation: {operation}\n"
-            f"Target: {step.get('target_label', 'Current foreground application')}\n"
-            f"Bounds: {step.get('target_bounds', {})}\n"
-            f"Expected outcome: {step.get('expected_outcome') or 'Review the resulting screen'}\n\n"
-            f"{execution_note}\n\n"
-            "WAVE will wait for a fresh screen before planning the next action. "
-            "Every action requires its own approval."
+        self._pending_approved_step = json.loads(json.dumps(step))
+        self._pending_approved_after = None
+        self.control_panel.set_step(step, state.get("goal_summary") or state.get("instruction", ""))
+        self.control_panel.set_status("Review the proposed action and approve it when ready.")
+        self.status = "Awaiting approval"
+        self.control_panel.show_panel()
+        self.update()
+
+    def approve_pending_step(self) -> None:
+        """Approve the displayed action, then revalidate it against a post-panel capture."""
+        if self._pending_approved_step is None:
+            self.control_panel.set_status("There is no action awaiting approval.")
+            return
+        self._pending_approved_after = datetime.now(timezone.utc)
+        self.status = "Approval received; revalidating target"
+        self.control_panel.set_status(self.status)
+        logger.info(
+            "User approved %s; waiting for post-approval capture: step=%s target=%s",
+            self._pending_approved_step.get("operation"),
+            self._pending_approved_step.get("step"),
+            self._pending_approved_step.get("target_element_id"),
         )
-        if step["operation"] == "click_text":
-            message += (
-                "\n\nIMPORTANT: This target was detected as visible text by OCR. "
-                "WAVE cannot verify that it is a hyperlink or clickable element. "
-                "Approve only if this exact text is where you intend to click."
-            )
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "Approve one WAVE action", message)
-        execute_button = dialog.addButton(
-            approval_label, QMessageBox.ButtonRole.AcceptRole
-        )
-        manual_button = dialog.addButton(
-            "I'll perform it manually", QMessageBox.ButtonRole.ActionRole
-        )
-        cancel_button = dialog.addButton(
-            "Cancel workflow", QMessageBox.ButtonRole.RejectRole
-        )
-        dialog.exec()
-        if dialog.clickedButton() is execute_button:
-            # QMessageBox is the foreground window while its modal loop is
-            # open. Close it first, then validate against a capture that began
-            # afterward so the executor sees the real application foreground.
-            self._pending_approved_step = json.loads(json.dumps(step))
-            self._pending_approved_after = datetime.now(timezone.utc)
-            self.status = "Approval received; revalidating target"
-            logger.info(
-                "User approved %s; waiting for post-dialog capture: step=%d target=%s",
-                step["operation"], step["step"], step["target_element_id"],
-            )
+        self.worker.request_scan()
+        self.update()
+
+    def confirm_step_manually(self) -> None:
+        if self._pending_approved_step is None:
+            return
+        self._pending_approved_step = None
+        self._pending_approved_after = None
+        try:
+            self.workflow_manager.confirm_step_completed()
+            self._persist_workflow_state()
+            self.status = "Waiting for fresh screen"
+            self.control_panel.set_idle()
+            self.control_panel.set_status("Step marked as completed manually. Waiting for a fresh screen.")
             self.worker.request_scan()
-            self.update()
-        elif dialog.clickedButton() is manual_button:
-            try:
-                self.workflow_manager.confirm_step_completed()
-                self._persist_workflow_state()
-                self.status = "Waiting for fresh screen"
-                self.worker.request_scan()
-                logger.info(
-                    "User performed workflow step %d manually; requesting a fresh capture",
-                    step["step"],
-                )
-                self.update()
-            except Exception as exc:
-                logger.exception("Could not advance workflow")
-                QMessageBox.warning(None, "WAVE workflow", str(exc))
-        elif dialog.clickedButton() is cancel_button:
+        except Exception as exc:
+            logger.exception("Could not advance workflow after manual confirmation")
+            self.control_panel.set_status(f"Could not advance workflow: {exc}")
+        self.update()
+
+    def cancel_workflow(self) -> None:
+        self._planning_request_id += 1
+        self._task_planning_active = False
+        self._pending_instruction = None
+        self._pending_instruction_after = None
+        self._pending_approved_step = None
+        self._pending_approved_after = None
+        try:
             self.workflow_manager.cancel()
             self._persist_workflow_state()
-            self.status = "Workflow cancelled"
-            self.update()
+        except Exception:
+            logger.exception("Could not persist cancelled workflow")
+        self.status = "Workflow cancelled"
+        self.control_panel.set_idle()
+        self.control_panel.set_status(self.status)
+        self.update()
+
+    def retry_workflow(self) -> None:
+        try:
+            self._semantic_replan_attempted_action_index = None
+            self.workflow_manager.request_retry_scan()
+            self._persist_workflow_state()
+            self.status = "Waiting for fresh screen"
+            self.control_panel.set_idle()
+            self.control_panel.set_status("Rescanning and retrying the blocked step.")
+            self.worker.request_scan()
+        except Exception as exc:
+            logger.exception("Could not retry workflow scan")
+            self.control_panel.set_status(f"Could not retry: {exc}")
+        self.update()
 
     def _show_workflow_blocker(self) -> None:
+        """Show planning blockers in the panel and expose a non-modal retry control."""
         state = self.workflow_manager.to_dict()
-        plan = state.get("current_plan") or {}
-        candidates = plan.get("target_candidates") or []
-        if len(candidates) > 1 and any("ambiguous" in item.casefold() for item in state.get("blockers", [])):
-            choices = [
-                f"{item['label']}  |  x={item['bounds']['x']}, y={item['bounds']['y']}  "
-                f"|  {item['role']}  |  {item['element_id']}"
-                for item in candidates
-            ]
-            selected, accepted = QInputDialog.getItem(
-                None,
-                "Choose the target to click",
-                "WAVE found multiple visible matches. Select the exact occurrence you mean:",
-                choices,
-                0,
-                False,
-            )
-            if accepted and selected in choices:
-                try:
-                    self.workflow_manager.select_candidate(choices.index(selected))
-                    self._persist_workflow_state()
-                    self._show_workflow_step()
-                except Exception as exc:
-                    logger.exception("Could not apply the user's target selection")
-                    QMessageBox.warning(None, "WAVE target selection", str(exc))
-                return
         blockers = state.get("blockers") or ["The next action could not be planned."]
-        completed = state.get("completed_steps") or []
-        prior_clicks = sum(
-            1 for item in completed
-            if item.get("execution_by_wave") is True
-            and (item.get("execution_result") or {}).get("executed") is True
-            and (item.get("execution_result") or {}).get("mouse_click_count", 0) > 0
-        )
-        message = (
-            f"Workflow status: {state['status']}\n"
-            f"Action {min(state['current_action_index'] + 1, max(1, state['action_count']))} "
-            f"of {state['action_count']}\n\n"
-            + "\n".join(f"• {item}" for item in blockers)
-            + "\n\nThe current action has not been executed."
-        )
-        if prior_clicks:
-            message += f" WAVE previously sent {prior_clicks} approved click(s) in this workflow."
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "WAVE needs a fresh screen", message)
-        retry_button = dialog.addButton(
-            "Scan again and retry", QMessageBox.ButtonRole.AcceptRole
-        )
-        cancel_button = dialog.addButton(
-            "Cancel workflow", QMessageBox.ButtonRole.RejectRole
-        )
-        dialog.exec()
-        if dialog.clickedButton() is retry_button:
-            try:
-                # An explicit user retry permits one new screen-aware proposal
-                # for the currently blocked step.
-                self._semantic_replan_attempted_action_index = None
-                self.workflow_manager.request_retry_scan()
-                self._persist_workflow_state()
-                self.status = "Waiting for fresh screen"
-                self.worker.request_scan()
-                self.update()
-            except Exception as exc:
-                logger.exception("Could not retry workflow scan")
-                QMessageBox.warning(None, "WAVE workflow", str(exc))
-        elif dialog.clickedButton() is cancel_button:
-            self.workflow_manager.cancel()
-            self._persist_workflow_state()
-            self.status = "Workflow cancelled"
-            self.update()
+        candidates = (state.get("current_plan") or {}).get("target_candidates") or []
+        message = "\\n".join(f"• {item}" for item in blockers)
+        if len(candidates) > 1:
+            message += "\\n\\nMultiple targets were found. WAVE needs an unambiguous target before it can act."
+        self.control_panel.set_blocker(message)
+        self.control_panel.set_status("WAVE is waiting for a clearer target or a retry.")
+        self.status = "Needs attention"
+        self.control_panel.show_panel()
+        self.update()
 
     def _show_workflow_completed(self) -> None:
         state = self.workflow_manager.to_dict()
@@ -885,71 +810,71 @@ class WaveOverlay(QWidget):
             "Workflow completed: %d steps; WAVE sent %d approved click(s); %d step(s) were manual",
             state["completed_action_count"], click_count, manual_count,
         )
-        QMessageBox.information(
-            None, "WAVE workflow completed",
-            "The screen-aware supervisor believes the requested goal is complete.\n"
-            f"Recorded completed steps: {state['completed_action_count']}.\n"
-            f"{execution_summary}\n\n"
-            "Session details: diagnostics/latest_workflow.json",
+        self._pending_approved_step = None
+        self._pending_approved_after = None
+        self.control_panel.set_idle()
+        self.control_panel.set_status(
+            "Goal appears complete.\\n"
+            f"Recorded steps: {state['completed_action_count']}.\\n"
+            f"{execution_summary}\\nSession: diagnostics/latest_workflow.json"
         )
         self.update()
 
     def _on_status(self, status: str) -> None:
         self.status = status
+        if not self._task_planning_active and self._pending_approved_step is None:
+            self.control_panel.set_status(status)
         self.update()
 
     def _on_scan_failed(self, message: str) -> None:
         self.status = "Scan error"
+        self.control_panel.set_status(f"Scan error: {message}")
         logger.error("Perception status: %s", message)
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
         self.worker.set_paused(self.paused)
         self.status = "Paused" if self.paused else "Monitoring"
+        self.control_panel.set_paused(self.paused)
+        self.control_panel.set_status(self.status)
         logger.info("Monitoring %s", self.status.lower())
         self.update()
 
-    def ask_about_screen(self) -> None:
-        question, accepted = QInputDialog.getText(None, "Ask Wave", "What would you like to know about the current screen?")
-        if not accepted or not question.strip():
+    def ask_about_screen(self, question: str) -> None:
+        """Answer from the latest decoded Screen Model; never capture or upload an image."""
+        question = " ".join(str(question or "").split())
+        if not question:
             return
         if self.snapshot is None:
-            QMessageBox.information(None, "Wave", "The first screen scan has not completed yet.")
+            self.control_panel.set_status("The first screen scan has not completed yet.")
             return
         if not self.config.gemini_ready:
-            QMessageBox.information(None, "Gemini not configured", "Local OCR and screen detection are running. Configure WAVE_ENABLE_GEMINI=true and GEMINI_API_KEY in .env, then restart.")
-            logger.warning("Screen question skipped: Gemini is not configured")
+            self.control_panel.set_status(
+                "Screen questions require Gemini. Configure GEMINI_API_KEY and WAVE_ENABLE_GEMINI=true."
+            )
             return
-        self.status = "AI thinking"
-        self.update()
+        self.status = "Analysing decoded screen text"
+        self.control_panel.set_status(self.status)
         self.worker.request_scan()
-        QTimer.singleShot(100, lambda: self._answer_question(question))
+        QTimer.singleShot(150, lambda: self._answer_question(question))
 
     def _answer_question(self, question: str) -> None:
         from threading import Thread
         snapshot = self.snapshot
         if snapshot is None:
             return
-        try:
-            import mss
-            import numpy as np
-            with mss.mss() as grabber:
-                shot = np.asarray(grabber.grab(grabber.monitors[0]))
-            frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
-        except Exception as exc:
-            logger.exception("Could not capture a frame for Gemini")
-            QMessageBox.warning(None, "Wave", f"Could not capture screen: {exc}")
-            return
+        model = build_screen_model(snapshot)
 
         def work() -> None:
-            self._answer_ready.emit(self.interpreter.interpret(question, snapshot, frame))
+            self._answer_ready.emit(self.interpreter.interpret(question, snapshot))
 
-        Thread(target=work, daemon=True, name="GeminiQuestion").start()
+        Thread(target=work, daemon=True, name="GeminiTextQuestion").start()
 
     def _show_answer(self, answer: str) -> None:
         self.status = "Monitoring"
-        logger.info("AI answer received")
-        QMessageBox.information(None, "Wave screen analysis", answer)
+        self.control_panel.set_message(answer)
+        self.control_panel.set_status("Screen analysis complete.")
+        logger.info("Text-only screen interpretation completed")
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -1012,6 +937,6 @@ class WaveOverlay(QWidget):
         painter.end()
 
     def closeEvent(self, event) -> None:
-        self.hotkeys.stop()
+        self.control_panel.close()
         self.tray.hide()
         event.accept()
