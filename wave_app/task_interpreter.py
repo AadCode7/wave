@@ -477,7 +477,13 @@ class GeminiTaskDecomposer:
                 "exactly ONE action or be empty only when goal_complete=true. Each action has "
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
-                "overall user goal has already been achieved."
+                "overall user goal has already been achieved. "
+                "STRICT CURRENT PHASE LIMIT: only operation click is supported by the active "
+                "specialist worker. This overrides every other operation mentioned above. "
+                "Propose a click only for a labelled target marked actionable=true in the "
+                "visible-target inventory. Do not treat ordinary OCR text as clickable. "
+                "If no safe click can advance the goal on this screen, do not invent an action "
+                "and do not claim the overall goal is complete."
             )
             # Keep the request bounded. The Screen Analyst report is deliberately
             # compact because the screen summary already carries the exact target labels.
