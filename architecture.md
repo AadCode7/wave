@@ -67,7 +67,7 @@ The planner is deliberately single-step and current-screen grounded. It does not
 
 `workflow_manager.py` retains the original instruction, parses its ordered action phrases once, and plans only the next action against the latest Screen Model. After the user manually performs and confirms a step, or WAVE reports one successfully approved click, the manager waits for a capture timestamp newer than the confirmation/execution time. It fingerprints the semantic screen evidence to record whether a screen change was detected, then replans the next action from the new model. Missing targets can be retried after another scan; ambiguous targets remain blocked until the user chooses one of the visible candidates or cancels.
 
-The overlay starts a workflow only from a capture timestamped after the instruction dialog closes; in-flight captures from the modal dialog are discarded. A missing target triggers up to two bounded automatic fresh scans before the workflow becomes blocked and asks the user to retry or cancel. The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. The manager itself performs no desktop I/O. It records whether each step was completed manually or by the separate, narrowly scoped action executor.
+The overlay starts a workflow only from a capture timestamped after the user submits the instruction. It hides the focusable control panel before requesting that capture, then restores the panel with show-without-activation. A missing target triggers up to two bounded automatic fresh scans before the workflow becomes blocked and asks the user to retry or cancel. The manager is a state machine (`awaiting_user_action`, `awaiting_fresh_scan`, `blocked`, `completed`, `cancelled`). It persists `diagnostics/latest_workflow.json` and the current step to `diagnostics/latest_task_plan.json`. The manager itself performs no desktop I/O. It records whether each step was completed manually or by the separate, narrowly scoped action executor.
 
 
 ## Controlled Action Executor v1.0
@@ -78,7 +78,7 @@ The executor has no planner, language model, or workflow loop. It can type an ex
 
 ## Approved-click handoff and matching safeguards
 
-The approval dialog is modal and can temporarily become the Windows foreground window. WAVE therefore does not execute against the snapshot used to display the dialog. After the user approves and the dialog closes, the overlay timestamps the approval handoff, requests a new capture, rejects any capture that began before the dialog closed, and then invokes the executor against that new Screen Model. The executor still verifies freshness, foreground application, exact label, role, original position, evidence and screen bounds. A failed check sends no click and returns the same step for revalidation.
+The control panel can receive keyboard focus while the user enters instructions or approves a step. Before executing, WAVE hides the panel and timestamps the handoff, requests a fresh capture, rejects any capture that began before the panel was hidden, and invokes the executor against that new Screen Model. After the capture, the panel is restored without activating it. The executor still verifies freshness, foreground application, exact label, role, original position, evidence and screen bounds. A failed check sends no input and returns the same step for revalidation.
 
 Target matching gives priority to an exact normalized target-label match over broader labels containing extra qualifiers. For example, Click on Sign In selects an exact Sign In label ahead of Sign In using Google. Candidate deduplication also recognizes an OCR text region and a UI Automation control as one physical target when their normalized labels match and their hitboxes substantially overlap. The actionable semantic control is preferred. Separate same-label controls at distinct positions remain ambiguous.
 
@@ -91,7 +91,7 @@ The perception worker runs two bounded Tesseract passes per frame: native-resolu
 
 F9 uses a thread-safe event rather than a shared boolean. A request made during an active scan remains pending; the worker starts the next scan immediately instead of waiting for the ordinary capture interval.
 
-The planner maps `double-click`, `click twice`, and `click two times` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the approval dialog closes.
+The planner maps `double-click`, `click NAME twice`, `click twice on NAME`, and `click two times on NAME` to a `double_click` operation. `open folder NAME` is interpreted as a double-click request against a directly observed actionable UI Automation item named NAME. The workflow manager preserves this operation while rebuilding each step from a fresh screen. The executor still requires per-action approval and revalidates the target after the panel is hidden.
 
 
 ## Screen-aware one-step supervision
@@ -211,4 +211,3 @@ The persistent control panel replaces global hotkeys and modal action-approval d
 
 ## Right-side control panel
 
-The persistent control panel replaces global hotkeys and modal action-approval dialogs. It is a slightly transparent, right-aligned Qt tool window configured not to accept foreground focus. It exposes task instructions, screen questions, one-step approval, manual completion, workflow cancellation, retry/rescan, pause/resume, local capture diagnostics and quit. It is excluded from Windows screen capture alongside the visual overlay so its own controls do not contaminate the observed application screen. The approval state is split into a displayed proposal and a separately approved pending action: only clicking **Approve** arms the post-approval fresh-capture handoff. This prevents an unapproved proposal from being mistaken for an approved action.
