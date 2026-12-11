@@ -73,9 +73,22 @@ def _display_label(element: dict[str, Any], by_id: dict[str, dict[str, Any]]) ->
                 label = str(related["text"]).strip()
                 inferred = True
                 break
-    if not label and element.get("role") == "input" and str(element.get("element_type") or "").casefold() == "edit":
-        # UIA directly identifies this as an editable control even when the document is empty.
-        return "Editable text area", False
+    if not label and element.get("role") == "input":
+        kind = str(element.get("element_type") or "").casefold()
+        state = element.get("state") or {}
+        placeholder = str(state.get("placeholder") or state.get("aria_label") or "").strip()
+        if placeholder:
+            return placeholder, False
+        if kind == "edit":
+            return "Editable text area", False
+        if kind == "document_canvas":
+            return "Notepad document canvas", False
+        if kind in {"textarea", "text_area", "document"}:
+            return "Unlabelled text area", False
+        if kind in {"input", "textbox", "text"}:
+            input_type = str(state.get("input_type") or state.get("type") or "text").casefold()
+            if input_type not in {"password", "file", "hidden", "checkbox", "radio", "button", "submit"}:
+                return "Unlabelled input field", False
     return label or "(unlabelled)", inferred
 
 
