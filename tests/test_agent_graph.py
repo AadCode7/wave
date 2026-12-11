@@ -96,6 +96,22 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["agent_graph"]["grounding_attempts"], 1)
         self.assertTrue(result["agent_graph"]["grounded"])
 
+    def test_graph_routes_explicit_double_click_through_pointer_worker(self):
+        expected = {
+            "source": "gemini_vision",
+            "goal_summary": "Open the folder",
+            "actions": [self.action("Continue")],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(
+                object(), "Double-click Continue", self.make_model(), mode="initial"
+            )
+        self.assertEqual(result["actions"][0]["operation"], "double_click")
+        self.assertEqual(result["agent_graph"]["worker_report"]["operation"], "double_click")
+        self.assertTrue(result["agent_graph"]["grounded"])
+
     def test_graph_routes_explicit_right_click_through_pointer_worker(self):
         action = self.action("Continue")
         action["operation"] = "click"
