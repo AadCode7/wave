@@ -8,7 +8,8 @@ import urllib.error
 from wave_app.config import AppConfig
 from wave_app.groq_http import GroqRateLimitError, build_groq_request, open_groq_url
 from wave_app.screen_graph import ScreenSnapshot
-from wave_app.screen_model import build_screen_model, concise_model_summary
+from wave_app.screen_model import build_screen_model
+from wave_app.task_interpreter import concise_screen_summary
 
 logger = logging.getLogger(__name__)
 
