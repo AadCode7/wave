@@ -555,3 +555,12 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Preserved explicit per-action approval, foreground-window identity checks, Screen Model schema validation, exact target label/role/evidence/position checks, bounds validation and ambiguity rejection.
 - Updated regression tests so an old timestamp does not block an approved action and a scan event with an unchanged timestamp can advance the workflow.
 - Validation pending: Python compilation, complete unit suite and GitHub Actions.
+
+
+## 2026-12-11: Remove remaining Screen Model freshness gates
+
+- Removed the task planner's 30-second age limit and its missing/future timestamp rejection.
+- Removed the LangGraph observer's requirement for a capture timestamp.
+- Added regression tests proving a one-year-old timestamp and a missing timestamp do not block planning or graph supervision.
+- Capture timestamps remain diagnostic metadata; target evidence, bounds, foreground validation and explicit approval remain enforced.
+- CI validation pending.
