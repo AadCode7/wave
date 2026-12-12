@@ -194,7 +194,7 @@ Supported operations in this phase:
 
 - `click`: one left-click on a uniquely resolved actionable control or directly evidenced clickable text.
 - `double_click`: accepted when the user explicitly requests a double-click, asks to open a folder/directory, or asks to open an identified shell item from the desktop. An ordinary `open` request on an application page remains a single click.
-- `right_click`: accepted only when the user's instruction explicitly requests a right-click. The target must be a labelled, actionable UI Automation or DOM control.
+- `right_click`: accepted only when the user's instruction explicitly requests a right-click. The target must be a labelled, actionable UI Automation/DOM control or an exact directly observed OCR text region.
 - `scroll`: requires an explicit direction (up/down/left/right), has a bounded wheel amount of 1-8, and does not require a target label.
 
 Desktop open detection uses the Screen Model's desktop classification or a known Windows desktop foreground title. Implicit desktop double-clicks are limited to directly observed shell item types such as ListItem and TreeItem. If the target is not identified as a shell item, the worker refuses to infer a double-click.
