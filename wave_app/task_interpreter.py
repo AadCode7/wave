@@ -18,7 +18,7 @@ from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_OPERATIONS = {"click", "double_click", "right_click", "type_text", "press_key", "scroll", "activate_window"}
+_ALLOWED_OPERATIONS = {"click", "double_click", "right_click", "type_text", "press_key", "scroll"}
 _MAX_ACTIONS = 1
 _MAX_FALLBACK_ACTIONS = 15
 _MAX_VISIBLE_TARGETS = 120
@@ -133,23 +133,9 @@ def _fallback_actions(
             )
             action["target"] = target_label
             action["target_phrase"] = target_label
-            if not app.get("foreground"):
-                actions.insert(0, {
-                    "operation": "activate_window",
-                    "target": app["title"],
-                    "target_phrase": app["title"],
-                    "value": "",
-                    "text_value": "",
-                    "key": "",
-                    "direction": "",
-                    "amount": 0,
-                    "description": f"Activate {app['title']} before typing",
-                    "expected_outcome": "The requested application becomes foreground",
-                    "verb": "activate window",
-                    "required_role": "application_window",
-                    "position_hint": "",
-                    "target_kind": "",
-                })
+            # Do not activate or foreground windows. The pointer action itself
+            # targets the visible screen coordinates and naturally focuses the
+            # application when the user-approved click is executed.
             break
     return actions[:_MAX_FALLBACK_ACTIONS]
 
