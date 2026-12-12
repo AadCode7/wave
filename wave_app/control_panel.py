@@ -49,7 +49,7 @@ class WaveControlPanel(QWidget):
 
     def _build_ui(self) -> None:
         self.setStyleSheet("""
-            QWidget { color: #f3f6fc; }
+            QWidget { color: #f3f6fc; background-color: #101722; }
             QWidget#panelRoot {
                 background: #151d2b;
                 color: #f3f6fc;
