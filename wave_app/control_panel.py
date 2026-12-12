@@ -35,25 +35,77 @@ class WaveControlPanel(QWidget):
         self.setMaximumWidth(390)
         self.resize(360, 700)
         self._build_ui()
+        # Make every action visibly behave like a button, including controls
+        # that are added later as part of the panel layout.
+        for button in self.findChildren(QPushButton):
+            button.setMinimumHeight(38)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.set_status("Starting WAVE")
 
     def _build_ui(self) -> None:
         self.setStyleSheet("""
-            QWidget#panelRoot { background: rgba(19, 25, 36, 238); color: #edf3fb;
-                border: 1px solid rgba(120, 155, 190, 100); border-radius: 14px; }
-            QLabel { color: #edf3fb; }
-            QLabel#muted { color: #aab8ca; }
-            QLabel#section { color: #8ddcf0; font-weight: 600; margin-top: 8px; }
-            QTextEdit, QLineEdit { background: rgba(255,255,255,16); color: #f4f7fb;
-                border: 1px solid rgba(170,190,215,65); border-radius: 8px; padding: 8px; }
-            QPushButton { background: rgba(75,105,140,180); color: white;
-                border: 1px solid rgba(170,195,220,70); border-radius: 8px;
-                padding: 8px 10px; min-height: 18px; }
-            QPushButton:hover { background: rgba(85,130,170,220); }
-            QPushButton:disabled { color: #758397; background: rgba(60,70,85,100); }
-            QPushButton#primary { background: rgba(25,135,155,230); font-weight: 600; }
-            QPushButton#danger { background: rgba(150,55,65,190); }
-            QFrame#separator { background: rgba(160,180,205,55); max-height: 1px; }
+            QWidget { color: #f3f6fc; }
+            QWidget#panelRoot {
+                background: #151d2b;
+                color: #f3f6fc;
+                border: 1px solid #52647d;
+                border-radius: 14px;
+            }
+            QLabel { color: #f3f6fc; background: transparent; }
+            QLabel#muted { color: #c2cede; }
+            QLabel#section {
+                color: #70d8ee;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                margin-top: 8px;
+            }
+            QTextEdit, QLineEdit {
+                background: #202c3d;
+                color: #ffffff;
+                selection-background-color: #167c9b;
+                selection-color: #ffffff;
+                border: 1px solid #60738d;
+                border-radius: 8px;
+                padding: 9px;
+            }
+            QTextEdit:focus, QLineEdit:focus { border: 1px solid #55c8e3; }
+            QTextEdit QScrollBar:vertical {
+                background: #202c3d; width: 9px; margin: 2px;
+            }
+            QPushButton {
+                background: #34465f;
+                color: #ffffff;
+                border: 1px solid #7186a2;
+                border-radius: 9px;
+                padding: 10px 12px;
+                min-height: 22px;
+                font-weight: 600;
+            }
+            QPushButton:hover { background: #405a78; border-color: #9bb4d2; }
+            QPushButton:pressed { background: #26374d; padding-top: 11px; padding-bottom: 9px; }
+            QPushButton:focus { border: 2px solid #70d8ee; }
+            QPushButton:disabled {
+                color: #a1adbd;
+                background: #293342;
+                border-color: #465366;
+            }
+            QPushButton#primary {
+                background: #087f9b;
+                color: #ffffff;
+                border: 1px solid #39bad5;
+                font-weight: 700;
+            }
+            QPushButton#primary:hover { background: #0b96b5; }
+            QPushButton#primary:pressed { background: #06647a; }
+            QPushButton#danger {
+                background: #8e303d;
+                color: #ffffff;
+                border: 1px solid #d46b78;
+            }
+            QPushButton#danger:hover { background: #aa3c4b; }
+            QPushButton#danger:pressed { background: #702631; }
+            QFrame#separator { background: #46566c; max-height: 1px; }
         """)
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 16)
