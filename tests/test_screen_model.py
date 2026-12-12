@@ -24,6 +24,7 @@ class ScreenModelTests(unittest.TestCase):
         snapshot.add_element(ScreenElement(
             element_id="uia_001", element_type="Button", text="Continue",
             bounds=(300, 260, 120, 36), confidence=1.0, source="uia", clickable=True,
+            window_title="Example", process_name="chrome.exe",
         ))
         snapshot.add_element(ScreenElement(
             element_id="uia_002", element_type="CheckBox", text="Remember me",
