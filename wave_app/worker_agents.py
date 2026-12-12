@@ -148,6 +148,31 @@ def _resolve_target(
     }
 
 
+def _requested_pointer_target(instruction: str) -> str:
+    """Extract the object explicitly named by the user, not by the supervisor."""
+    text = " ".join(str(instruction or "").split())
+    quoted = re.search(
+        r"\\b(?:double[\\s-]+click|right[\\s-]+click|click|open|select|choose|tap)"
+        r"\\s+(?:on\\s+)?(?:the\\s+)?['\\\"]([^'\\\"]+)['\\\"]",
+        text,
+        re.IGNORECASE,
+    )
+    if quoted:
+        value = quoted.group(1).strip()
+    else:
+        unquoted = re.search(
+            r"\\b(?:double[\\s-]+click|right[\\s-]+click|click|open|select|choose|tap)"
+            r"\\s+(?:on\\s+)?(?:the\\s+)?(.+?)(?:[.!?]|$)",
+            text,
+            re.IGNORECASE,
+        )
+        if not unquoted:
+            return ""
+        value = unquoted.group(1).strip()
+    value = re.sub(r"\\s+(?:folder|directory|file|item)$", "", value, flags=re.IGNORECASE)
+    return " ".join(value.casefold().split())
+
+
 def resolve_pointer_action(
     action: dict[str, Any],
     instruction: str,
@@ -214,6 +239,21 @@ def resolve_pointer_action(
         return {
             "status": "blocked",
             "reason": "The proposed mouse action has no target label.",
+            "candidate_count": 0,
+        }
+
+    # The supervisor is not allowed to change the object named by the user.
+    # Validate its proposed label against the original instruction before
+    # resolving any coordinates. This prevents a real but unrelated OCR label
+    # (for example Sheffield) from passing merely because it exists on screen.
+    requested_target = _requested_pointer_target(user_instruction)
+    if requested_target and " ".join(target.casefold().split()) != requested_target:
+        return {
+            "status": "blocked",
+            "reason": (
+                f"The user requested '{requested_target}', but the supervisor proposed "
+                f"'{target}'. No target substitution is allowed."
+            ),
             "candidate_count": 0,
         }
 
