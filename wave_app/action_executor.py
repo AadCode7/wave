@@ -208,6 +208,8 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     )
     if semantic_edit_target:
         actual_label = "Editable text area"
+    if semantic_document_target:
+        actual_label = "Notepad document canvas"
     if operation in {"click_text", "double_click", "right_click"} and target.get("role") in {"text", "ui_control"}:
         direct_text_evidence = [
             item for item in target.get("evidence") or []
@@ -495,13 +497,22 @@ def execute_approved_step(
         width, height = screen.get("width"), screen.get("height")
         if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
             raise ActionExecutionError("The latest capture has no valid screen dimensions.")
-        mouse_controller.position = (width // 2, height // 2)
+        # Scroll over the user's current pointer location. This lets the user
+        # choose the pane (for example, a browser results list or Explorer file
+        # list) without WAVE guessing which region should receive the wheel.
+        try:
+            pointer_x, pointer_y = mouse_controller.position
+            pointer_x, pointer_y = int(pointer_x), int(pointer_y)
+        except Exception:
+            pointer_x, pointer_y = width // 2, height // 2
+        if not (0 <= pointer_x < width and 0 <= pointer_y < height):
+            pointer_x, pointer_y = width // 2, height // 2
         dx = amount if direction == "right" else -amount if direction == "left" else 0
         dy = amount if direction == "up" else -amount if direction == "down" else 0
         mouse_controller.scroll(dx, dy)
         return {
             "executed": True, "operation": operation, "direction": direction,
-            "amount": amount, "scroll_position": {"x": width // 2, "y": height // 2},
+            "amount": amount, "scroll_position": {"x": pointer_x, "y": pointer_y},
             "foreground_window": current_window,
             "screen_captured_at": capture.get("captured_at"),
             "executed_at": requested_at.isoformat(), "input_text_sent": False,
