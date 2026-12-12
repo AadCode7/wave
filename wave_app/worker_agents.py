@@ -325,12 +325,67 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     target = " ".join(str(action.get("target_phrase") or action.get("target") or "").split())
     value = action.get("text_value", action.get("value", ""))
     value = "" if value is None else str(value)
-    if not target:
-        return {"status": "blocked", "reason": "The typing proposal has no editable-field target.", "candidate_count": 0}
     if operation == "type_text" and not value:
         return {"status": "blocked", "reason": "The typing proposal has no exact text value.", "candidate_count": 0}
     if len(value) > 2000 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         return {"status": "blocked", "reason": "Text entry accepts up to 2,000 single-line characters.", "candidate_count": 0}
+
+    # This ID is emitted only by the foreground focused-control UIA probe.
+    # It grounds typing after the user has clicked into an otherwise blank field.
+    focused_editable = [
+        element for element in screen_model.get("elements") or []
+        if str(element.get("id") or "") == "uia_focused_editable"
+        and element.get("role") == "input"
+        and element.get("actionable") is True
+        and str(element.get("element_type") or "").casefold() == "edit"
+        and any(
+            isinstance(item, dict) and str(item.get("source") or "").casefold() == "uia"
+            for item in (element.get("evidence") or [])
+        )
+    ]
+    generic_targets = {
+        "", "editable text area", "focused text field", "current text field",
+        "focused field", "current field", "text field", "input field",
+    }
+    if len(focused_editable) == 1 and target.casefold() in generic_targets:
+        field = focused_editable[0]
+        bounds = dict(field.get("bounds") or {})
+        evidence_ids = [
+            str(item.get("id")) for item in (field.get("evidence") or [])
+            if isinstance(item, dict) and item.get("id")
+        ]
+        label = str(field.get("text") or "Editable text area")
+        step = {
+            "operation": operation,
+            "target_element_id": str(field.get("id") or ""),
+            "target_label": label,
+            "target_bounds": bounds,
+            "evidence_ids": evidence_ids,
+            "text_value": value,
+        }
+        normalized = {
+            **action,
+            "operation": operation,
+            "target": label,
+            "target_phrase": label,
+            "text_value": value,
+            "value": value,
+            "required_role": "input",
+        }
+        return {
+            "status": "resolved",
+            "reason": "",
+            "candidate_count": 1,
+            "target_element_id": step["target_element_id"],
+            "target_label": label,
+            "target_role": "input",
+            "screen_model": {**screen_model, "elements": [field]},
+            "step": step,
+            "action": normalized,
+        }
+
+    if not target:
+        return {"status": "blocked", "reason": "The typing proposal has no editable-field target and no uniquely focused editable control was observed.", "candidate_count": 0}
 
     editable = []
     for element in screen_model.get("elements") or []:
