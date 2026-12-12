@@ -88,7 +88,10 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     expected_roles = {
         "focus_input": {"input"},
         "type_text": {"input"},
-        "select_control": {"interactive_control"},
+        # OCR-only text hitboxes are valid coordinate targets for a single
+        # click when the Pointer Worker matched the exact visible label. They
+        # are not promoted to semantic UIA controls.
+        "select_control": {"interactive_control", "text"},
         "double_click": {"interactive_control", "text"},
         "right_click": {"interactive_control", "text"},
         # A user-selected text hit can originate from OCR or a non-actionable
@@ -210,7 +213,17 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         actual_label = "Editable text area"
     if semantic_document_target:
         actual_label = "Notepad document canvas"
-    if operation in {"click_text", "double_click", "right_click"} and target.get("role") in {"text", "ui_control"}:
+    ocr_coordinate_target = (
+        operation == "select_control"
+        and target.get("role") == "text"
+        and any(
+            item.get("source") == "ocr"
+            and " ".join(str(item.get("text") or "").split()).casefold()
+                == actual_label.casefold()
+            for item in target.get("evidence") or []
+        )
+    )
+    if operation in {"click_text", "double_click", "right_click", "select_control"} and target.get("role") in {"text", "ui_control"}:
         direct_text_evidence = [
             item for item in target.get("evidence") or []
             if item.get("source") in {"ocr", "uia"}
@@ -221,7 +234,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
             raise ActionExecutionError(
                 "Text clicks require direct OCR or UI Automation evidence for the exact visible text."
             )
-    elif not target.get("actionable"):
+    elif not target.get("actionable") and not ocr_coordinate_target:
         raise ActionExecutionError("The target is not marked actionable in the latest screen model.")
 
     relationships = target.get("relationships") or []
