@@ -360,5 +360,17 @@ class TaskInterpreterTests(unittest.TestCase):
             })
 
 
+    def test_local_fallback_parses_explicit_keyboard_commands(self):
+        actions = _fallback_actions("Press Ctrl+L", self.make_screen_model())
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "press_key")
+        self.assertEqual(actions[0]["key"], "CTRL+L")
+
+    def test_local_fallback_does_not_turn_ordinary_text_into_a_keypress(self):
+        actions = _fallback_actions("Type hello into Name", self.make_screen_model())
+        self.assertEqual(actions[0]["operation"], "type_text")
+        self.assertEqual(actions[0]["text_value"], "hello")
+
+
 if __name__ == "__main__":
     unittest.main()
