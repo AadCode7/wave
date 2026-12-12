@@ -28,9 +28,13 @@ class WaveControlPanel(QWidget):
             Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.FramelessWindowHint
         )
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        # Keep the panel fully opaque. A translucent window can wash out its
+        # surface and reduce contrast when it sits over bright application pages.
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setWindowOpacity(0.94)
+        self.setWindowOpacity(1.0)
+        self.setAutoFillBackground(True)
+        self.setStyleSheet("QWidget { background-color: #101722; color: #f3f6fc; }")
         self.setMinimumWidth(330)
         self.setMaximumWidth(390)
         self.resize(360, 700)
@@ -108,8 +112,8 @@ class WaveControlPanel(QWidget):
             QFrame#separator { background: #46566c; max-height: 1px; }
         """)
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
-        root.setSpacing(9)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
         body = QWidget()
         body.setObjectName("panelRoot")
         body_layout = QVBoxLayout(body)
@@ -121,6 +125,14 @@ class WaveControlPanel(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setStyleSheet("background: transparent; border: none;")
         body.setMinimumHeight(820)
+        body.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        scroll.setStyleSheet(
+            "QScrollArea { background: #151d2b; border: 1px solid #52647d; "
+            "border-radius: 14px; } "
+            "QScrollArea QWidget#qt_scrollarea_viewport { background: #151d2b; }"
+        )
+        scroll.viewport().setAutoFillBackground(True)
+        scroll.viewport().setStyleSheet("background-color: #151d2b;")
         scroll.setWidget(body)
         root.addWidget(scroll)
 
