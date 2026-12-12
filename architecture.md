@@ -223,3 +223,14 @@ WAVE does not reject a Screen Model because its capture timestamp is old, missin
 LangGraph routes `type_text` proposals to a dedicated Text Entry Worker rather than the Pointer Worker. The Text Entry Worker filters the Screen Model to actionable input-role elements with direct UI Automation/DOM evidence or the verified Notepad document-canvas profile. It grounds the requested field and exact text value with the deterministic task planner, while preserving the value for the approval card and ActionExecutor. It never types directly. The executor still requires approval, foreground-window validation, exact target revalidation and the existing single-line/2,000-character limits.
 
 Double-click execution sends two distinct mouse click calls at the same revalidated target position, separated by 100 ms. This avoids relying on a backend's `click(count=2)` implementation, which may not produce a Windows-recognized double-click interval. The executor reports two clicks sent; it does not claim the target application opened successfully.
+
+
+## Desktop-wide perception rebuild (Phase 1)
+
+The perception pipeline is now desktop-oriented rather than foreground-window-oriented. A single desktop capture provides the coordinate space. Windows UI Automation enumerates visible top-level windows, prioritizes the foreground window while preserving the remaining enumeration order, skips minimized or off-screen windows, and gathers directly observed descendants from each intersecting window. The current limits are 30 top-level windows, 500 controls per window, and 1,500 UIA controls per scan. Controls are clipped to captured desktop bounds. Each UIA observation records its parent window title and process executable so the unified Screen Model retains provenance.
+
+Tesseract remains the local OCR engine and its default observation cap is now 500 text regions. OCR text is not described as a semantic button or link. It is a coordinate-bearing text observation. The planner and Pointer Worker may resolve an explicitly named OCR text region for click, double-click or right-click, and ActionExecutor sends the requested mouse event to that region's centre after checking the label, evidence, geometry and screen bounds.
+
+Foreground-window identity is no longer a global ActionExecutor gate. The captured foreground title is context, not a prerequisite for a desktop coordinate action. Application activation remains a separate operation. Timestamp ordering remains disabled as previously documented.
+
+Not yet implemented in this phase: browser DOM/CDP attachment, screenshot-based visual object recognition, and generic arbitrary-region typing without an observed editable control or explicitly grounded position. Those require separate adapters and tests rather than being implied by OCR.
