@@ -88,32 +88,24 @@ def _resolve_target(
             "candidate_count": 0,
         }
 
-    ocr_only = all(
-        "ocr" in {
-            str(source).casefold() for source in (element.get("sources") or [])
-        } | {
-            str(item.get("source") or "").casefold()
-            for item in (element.get("evidence") or [])
-            if isinstance(item, dict)
+    # Never fuzzy-match at the action boundary. The supervisor must return
+    # the exact observed label; otherwise a nearby or similar label could be
+    # selected by the planner even though its coordinates are valid.
+    wanted = " ".join(target.casefold().split())
+    exact_matches = [
+        element for element in clickable_model["elements"]
+        if " ".join(str(element.get("text") or "").casefold().split()) == wanted
+    ]
+    if not exact_matches:
+        return {
+            "status": "blocked",
+            "reason": (
+                f"No exact visible-text match for '{target}' exists in the current screen capture. "
+                "WAVE will not click a similar or nearby label."
+            ),
+            "candidate_count": 0,
         }
-        for element in clickable_model["elements"]
-    )
-    if ocr_only:
-        wanted = " ".join(target.casefold().split())
-        exact_matches = [
-            element for element in clickable_model["elements"]
-            if " ".join(str(element.get("text") or "").casefold().split()) == wanted
-        ]
-        if not exact_matches:
-            return {
-                "status": "blocked",
-                "reason": (
-                    f"No exact OCR match for '{target}' exists in the current full-screen capture. "
-                    "WAVE will not click a similar or nearby label."
-                ),
-                "candidate_count": 0,
-            }
-        clickable_model["elements"] = exact_matches
+    clickable_model["elements"] = exact_matches
 
     plan = build_task_plan(f"{operation.replace('_', ' ')} {target}", clickable_model)
     if plan.get("status") != "ready_for_approval" or not plan.get("steps"):
