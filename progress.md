@@ -586,3 +586,18 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Removed foreground-window identity as a global prerequisite for desktop coordinate actions. Application activation remains a distinct operation.
 - Added tests for multiple visible windows, minimized/off-screen filtering, OCR target resolution, OCR double-click execution and provenance metadata.
 - Browser DOM access and arbitrary blank-region typing are explicitly deferred to subsequent phases; image-based control recognition is deferred as requested.
+
+
+## 2026-12-12: Enable keyboard worker and improve text-entry/scroll execution
+
+### Implemented
+- Added a dedicated Keyboard Worker to LangGraph. It accepts key presses only when the original user instruction explicitly requests the key, and verifies that the supervisor proposed the same key chord.
+- Added local fallback parsing for explicit commands such as Press Enter and Press Ctrl+L, so keyboard input does not depend on Gemini being configured.
+- Reused the ActionExecutor keyboard allowlist as the worker's source of truth. Unsupported key combinations and supervisor key substitutions are rejected before the approval card.
+- Kept the Text Entry Worker restricted to directly observed editable inputs and the verified Notepad document-canvas profile. Fixed semantic canvas label revalidation so approved typing into a blank Notepad document can pass the executor's exact-label check.
+- Changed scroll dispatch to use the current mouse pointer location, allowing the user to place the pointer over the intended pane. The screen centre is only a fallback when the pointer cannot be read or is outside the captured screen.
+- Preserved one-action-at-a-time execution, explicit approval, text-only model context and the ActionExecutor as the sole Windows input boundary.
+
+### Regression coverage
+- Added tests for explicit keyboard worker validation, key substitution rejection, allowlist rejection, LangGraph keyboard routing, local key-command parsing, approved Enter dispatch, pointer-position scrolling and blank Notepad canvas typing.
+- GitHub Actions validation is running for the implementation commits. Live Windows testing is still required; automated tests cannot prove that every target application accepts the simulated keyboard input or scroll event.
