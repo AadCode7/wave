@@ -9,9 +9,13 @@ class FakeMouse:
     def __init__(self):
         self.position = None
         self.clicks = []
+        self.scrolls = []
 
     def click(self, button, count):
         self.clicks.append((button, count))
+
+    def scroll(self, dx, dy):
+        self.scrolls.append((dx, dy))
 
 
 class FakeKeyboard:
@@ -614,6 +618,76 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         self.assertEqual(target["label"], "Notepad document canvas")
         self.assertEqual(target["x"], 720)
         self.assertEqual(target["y"], 556)
+
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_scroll_uses_current_pointer_location_instead_of_forcing_screen_centre(self, _platform):
+        mouse = FakeMouse()
+        mouse.position = (420, 360)
+        result = execute_approved_step(
+            {"operation": "scroll", "direction": "down", "amount": 4},
+            self.model,
+            approved=True,
+            now=self.now,
+            foreground_title="Example App",
+            mouse_controller=mouse,
+        )
+        self.assertEqual(mouse.position, (420, 360))
+        self.assertEqual(mouse.scrolls, [(0, -4)])
+        self.assertEqual(result["scroll_position"], {"x": 420, "y": 360})
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_enter_key_is_sent_to_keyboard_controller(self, _platform):
+        keyboard = FakeKeyboard()
+        result = execute_approved_step(
+            {"operation": "press_key", "key": "ENTER"},
+            self.model,
+            approved=True,
+            now=self.now,
+            foreground_title="Example App",
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(result["key_sent"], "ENTER")
+        self.assertEqual(len(keyboard.pressed), 1)
+        self.assertEqual(keyboard.pressed, keyboard.released)
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_typing_into_semantic_notepad_document_canvas_executes(self, _platform):
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {"screen": {"width": 1920, "height": 1080}},
+            "elements": [{
+                "id": "canvas",
+                "role": "input",
+                "element_type": "document_canvas",
+                "text": "Notepad document canvas",
+                "bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
+                "actionable": True,
+                "evidence": [{
+                    "id": "profile_notepad_document_canvas",
+                    "source": "app_profile",
+                    "text": "Notepad document canvas",
+                }],
+                "relationships": [],
+            }],
+        }
+        step = {
+            "operation": "type_text",
+            "target_element_id": "canvas",
+            "target_label": "Notepad document canvas",
+            "target_bounds": {"x": 126, "y": 178, "width": 1188, "height": 756},
+            "evidence_ids": ["profile_notepad_document_canvas"],
+            "text_value": "hello from WAVE",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Notepad", mouse_controller=mouse,
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["input_text_sent"])
+        self.assertEqual(keyboard.typed, ["hello from WAVE"])
 
 
 if __name__ == "__main__":
