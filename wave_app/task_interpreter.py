@@ -44,12 +44,36 @@ def _fallback_actions(
     import re
 
     actions: list[dict[str, Any]] = []
+    key_command = re.fullmatch(
+        r"\\s*(?:press|hit|tap)\\s+(?:the\\s+)?([A-Za-z+]+(?:\\s*\\+\\s*[A-Za-z]+)*)"
+        r"(?:\\s+key)?[.!]?\\s*",
+        instruction,
+        re.IGNORECASE,
+    )
+    if key_command:
+        key = "+".join(part.strip().upper() for part in key_command.group(1).split("+"))
+        actions.append({
+            "operation": "press_key",
+            "target": "",
+            "target_phrase": "",
+            "value": "",
+            "text_value": "",
+            "key": key,
+            "direction": "",
+            "amount": 0,
+            "description": f"Press {key}",
+            "expected_outcome": "The requested keyboard action is sent to the focused application",
+            "verb": "press",
+            "required_role": "any",
+            "position_hint": "",
+            "target_kind": "",
+        })
     direct_type = re.fullmatch(
         r"\s*type\s+(.+?)\s+into\s+(.+?)\s*[.!]?\s*",
         instruction,
         re.IGNORECASE,
     )
-    if direct_type:
+    elif direct_type:
         typed_value, target_phrase = direct_type.groups()
         typed_value = typed_value.strip().strip("\"'")
         target_phrase = target_phrase.strip()
@@ -339,7 +363,7 @@ def _normalise_actions(
         if operation in {"click", "double_click", "right_click", "type_text"} and _normalise_label(target) in window_titles:
             raise ValueError(
                 f"Action {index} targets an application window title, not a visible control. "
-                "The application must be activated and its current screen inspected first."
+                "Choose a directly observed control or editable field, not the application title."
             )
         if operation == "activate_window" and _normalise_label(target) not in window_titles:
             raise ValueError(f"Action {index} must identify an open application window by its exact observed title.")
