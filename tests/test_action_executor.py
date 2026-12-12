@@ -208,14 +208,38 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(mouse.clicks[0][1], 1)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_foreground_change_is_rejected(self, _platform):
+    def test_foreground_window_identity_does_not_block_desktop_coordinate_action(self, _platform):
         mouse = FakeMouse()
-        with self.assertRaises(ActionExecutionError):
-            execute_approved_step(
-                self.step, self.model, approved=True, now=self.now,
-                foreground_title="Different App", mouse_controller=mouse,
-            )
-        self.assertEqual(mouse.clicks, [])
+        result = execute_approved_step(
+            self.step, self.model, approved=True, now=self.now,
+            foreground_title="Different App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.clicks, [("left", 1)])
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_ocr_text_can_be_double_clicked_as_a_coordinate_target(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "ocr_folder", "role": "text", "element_type": "text",
+            "text": "DSP", "actionable": False,
+            "bounds": {"x": 300, "y": 220, "width": 70, "height": 24},
+            "relationships": [],
+            "evidence": [{"id": "ocr_dsp", "source": "ocr", "text": "DSP"}],
+        }]}
+        step = {
+            "operation": "double_click", "target_element_id": "ocr_folder",
+            "target_label": "DSP",
+            "target_bounds": {"x": 300, "y": 220, "width": 70, "height": 24},
+            "evidence_ids": ["ocr_dsp"],
+        }
+        mouse = FakeMouse()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Different App", mouse_controller=mouse,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(mouse.position, (335, 232))
+        self.assertEqual(mouse.clicks, [("left", 1), ("left", 1)])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_revalidates_same_control_when_uia_element_ids_are_reordered(self, _platform):
