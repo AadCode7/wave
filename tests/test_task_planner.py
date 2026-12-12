@@ -268,7 +268,7 @@ class TaskPlannerTests(unittest.TestCase):
         self.assertFalse(plan["steps"])
         self.assertEqual(len(plan["target_candidates"]), 2)
 
-    def test_ocr_text_without_clickability_evidence_is_rejected(self):
+    def test_ocr_text_can_be_selected_as_a_coordinate_target(self):
         model = self.make_model()
         model["elements"].append({
             "id": "screen_ocr_0001", "role": "text", "text": "Privacy policy",
@@ -281,8 +281,9 @@ class TaskPlannerTests(unittest.TestCase):
             }],
         })
         plan = build_task_plan("click Privacy policy", model)
-        self.assertEqual(plan["status"], "blocked")
-        self.assertFalse(plan["steps"])
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["steps"][0]["operation"], "click_text")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_ocr_0001")
 
     def test_actionable_uia_text_can_be_clicked(self):
         model = self.make_model()
