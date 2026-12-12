@@ -7,6 +7,7 @@ only component allowed to send input to Windows.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -17,7 +18,11 @@ from wave_app.task_interpreter import (
     visible_target_inventory,
 )
 from wave_app.task_planner import build_task_plan
-from wave_app.worker_agents import resolve_pointer_action, resolve_text_entry_action
+from wave_app.worker_agents import (
+    resolve_keyboard_action,
+    resolve_pointer_action,
+    resolve_text_entry_action,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -253,6 +258,41 @@ def text_entry_worker_node(state: WaveAgentState) -> dict[str, Any]:
     }
 
 
+
+def keyboard_action_worker_node(state: WaveAgentState) -> dict[str, Any]:
+    """Validate a keypress against explicit user intent and the local allowlist."""
+    result = dict(state.get("result") or {})
+    actions = result.get("actions") or []
+    if not actions or result.get("goal_complete") or result.get("deferred"):
+        return {
+            "worker_feedback": "",
+            "worker_report": {"status": "skipped", "reason": "No keyboard action to resolve."},
+            "trace": _trace(state, "keyboard_worker", "skipped", "No keypress proposal."),
+        }
+
+    outcome = resolve_keyboard_action(dict(actions[0]), state["instruction"])
+    if outcome.get("status") != "resolved":
+        feedback = "The proposed keyboard action is not grounded by the Keyboard Worker. " + str(
+            outcome.get("reason") or "The keypress could not be validated."
+        )
+        return {
+            "worker_feedback": feedback,
+            "worker_report": {"status": "blocked", "reason": str(outcome.get("reason") or "")[:500]},
+            "trace": _trace(state, "keyboard_worker", "rejected", feedback),
+        }
+
+    normalized = dict(outcome["action"])
+    result["actions"] = [normalized]
+    report = {"status": "resolved", "operation": "press_key", "key": outcome["key"]}
+    return {
+        "result": result,
+        "worker_feedback": "",
+        "worker_report": report,
+        "trace": _trace(state, "keyboard_worker", "resolved", f"press {outcome['key']}"),
+    }
+
+
+
 def ground_node(state: WaveAgentState) -> dict[str, Any]:
     """Preflight the proposed target against the exact current Screen Model."""
     result = dict(state.get("result") or {})
@@ -373,7 +413,7 @@ def finalize_node(state: WaveAgentState) -> dict[str, Any]:
         "trace": list(state.get("trace") or []),
         "grounding_attempts": int(state.get("grounding_attempts") or 0),
         "worker_report": dict(state.get("worker_report") or {}),
-        "scope": "pointer_actions_text_entry_and_scroll",
+        "scope": "pointer_actions_text_entry_keyboard_and_scroll",
         "grounded": (
             not bool(state.get("grounding_feedback"))
             and not bool(state.get("worker_feedback"))
@@ -395,8 +435,15 @@ def _after_supervisor(state: WaveAgentState) -> str:
     if not result.get("actions") or result.get("goal_complete") or result.get("deferred"):
         return "finalize"
     operation = str((result.get("actions") or [{}])[0].get("operation") or "")
+    instruction = str(state.get("instruction") or "")
     if operation == "type_text":
         return "text_entry_worker"
+    if operation == "press_key" or re.search(
+        r"\\b(?:press|hit|tap)\\s+(?:the\\s+)?(?:CTRL\\+SHIFT\\+N|CTRL\\+L|CTRL\\+A|CTRL\\+C|CTRL\\+V|CTRL\\+X|CTRL\\+F|SHIFT\\+TAB|ALT\\+LEFT|ALT\\+RIGHT|ENTER|TAB|ESC|SPACE|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|UP|DOWN|LEFT|RIGHT|F5)\\b",
+        instruction,
+        re.IGNORECASE,
+    ):
+        return "keyboard_worker"
     return "click_target_worker"
 
 
@@ -423,6 +470,7 @@ def _build_graph():
     graph.add_node("supervisor", supervisor_node)
     graph.add_node("click_target_worker", click_target_worker_node)
     graph.add_node("text_entry_worker", text_entry_worker_node)
+    graph.add_node("keyboard_worker", keyboard_action_worker_node)
     graph.add_node("ground", ground_node)
     graph.add_node("recovery_supervisor", recovery_supervisor_node)
     graph.add_node("finalize", finalize_node)
@@ -436,10 +484,12 @@ def _build_graph():
     graph.add_conditional_edges("supervisor", _after_supervisor, {
         "click_target_worker": "click_target_worker",
         "text_entry_worker": "text_entry_worker",
+        "keyboard_worker": "keyboard_worker",
         "finalize": "finalize",
     })
     graph.add_edge("click_target_worker", "ground")
     graph.add_edge("text_entry_worker", "ground")
+    graph.add_edge("keyboard_worker", "ground")
     graph.add_conditional_edges("ground", _after_ground, {
         "recovery_supervisor": "recovery_supervisor",
         "finalize": "finalize",
