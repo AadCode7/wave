@@ -39,7 +39,7 @@ User goal -> local screen summary + exact-label inventory -> one-step Goal Super
 
 ## Threading
 
-Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. UI Automation enumerates only the current foreground window; background windows are excluded from click-target discovery to avoid duplicate labels from other applications or browser windows. Gemini requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
+Screen capture/OCR/UI Automation run in a QThread, separate from the Qt rendering loop. UI Automation supplements OCR by enumerating visible top-level windows across the captured desktop; minimized and off-screen windows are excluded, and duplicate physical controls are consolidated. Gemini requests run in a daemon worker thread so the overlay remains responsive. Worker-to-GUI updates use Qt signals.
 
 ## Safety boundary
 
@@ -72,13 +72,13 @@ The overlay starts a workflow on the next completed scan event after the user su
 
 ## Controlled Action Executor v1.0
 
-`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, foreground application title, target role, direct label evidence, original screen position and screen bounds. UI Automation IDs and evidence IDs can be regenerated when traversal order changes; the executor therefore re-identifies a control using its exact observed label and proximity to its planned position. Label-only fallback is prohibited, and ambiguous revalidation fails closed. The text-target path accepts exact direct OCR/UIA evidence without a fixed confidence cutoff and does not claim the text is a hyperlink. Multiple matches must be resolved by an explicit user selection. Only then does it send the approved click gesture, verified-input text, allowlisted key chord or bounded scroll through pynput.
+`action_executor.py` is a narrow desktop I/O boundary. It accepts a single workflow step and its current Screen Model, but refuses to act unless the GUI has supplied explicit approval. It validates the schema version, target role, direct label evidence, original screen position and screen bounds. Foreground-window identity is diagnostic context and does not gate desktop-wide coordinate actions. UI Automation IDs and evidence IDs can be regenerated when traversal order changes; the executor therefore re-identifies a control using its exact observed label and proximity to its planned position. Label-only fallback is prohibited, and ambiguous revalidation fails closed. The text-target path accepts exact direct OCR/UIA evidence without a fixed confidence cutoff and does not claim the text is a hyperlink. Multiple matches must be resolved by an explicit user selection. Only then does it send the approved click gesture, verified-input text, allowlisted key chord or bounded scroll through pynput.
 
 The executor has no planner, language model, or workflow loop. It can type an exact supplied value into a directly observed, actionable Screen Model input, send allowlisted key chords, perform bounded scrolling and send a double-click when the plan identifies a directly observed actionable item. Text entry is single-line, capped at 2,000 characters, inserts at the current caret and does not clear existing field contents. The executor validates the target, value and approval before moving the pointer; it clicks the input once, waits briefly for focus to settle, and dispatches Unicode through the Windows SendInput API (test-injected keyboard controllers remain supported). It reports that focus was requested, not verified. Windows accepting keyboard events is not proof that the application committed the value. It cannot submit forms or execute unattended batches. The workflow manager records that text was sent and records its character count, not its contents. Workflow and task-plan diagnostic JSON redact typed values. The manager advances when the next scan event arrives, without timestamp comparison. Failed validation requests a fresh capture and replans the same action without marking it complete.
 
 ## Approved-click handoff and matching safeguards
 
-The control panel can receive keyboard focus while the user enters instructions or approves a step. Before executing, WAVE hides the panel, requests another scan, and invokes the executor against the resulting Screen Model. Capture timestamp ordering is not checked. After the capture, the panel is restored without activating it. The executor still verifies foreground application, exact label, role, original position, evidence and screen bounds. A failed check sends no input and returns the same step for revalidation.
+The control panel can receive keyboard focus while the user enters instructions or approves a step. Before executing, WAVE hides the panel, requests another scan, and invokes the executor against the resulting Screen Model. Capture timestamp ordering is not checked. After the capture, the panel is restored without activating it. The executor verifies the exact label, role, original position, evidence and screen bounds. A failed check sends no input and returns the same step for revalidation.
 
 Target matching gives priority to an exact normalized target-label match over broader labels containing extra qualifiers. For example, Click on Sign In selects an exact Sign In label ahead of Sign In using Google. Candidate deduplication also recognizes an OCR text region and a UI Automation control as one physical target when their normalized labels match and their hitboxes substantially overlap. The actionable semantic control is preferred. Separate same-label controls at distinct positions remain ambiguous.
 
@@ -199,7 +199,7 @@ Supported operations in this phase:
 
 Desktop open detection uses the Screen Model's desktop classification or a known Windows desktop foreground title. Implicit desktop double-clicks are limited to directly observed shell item types such as ListItem and TreeItem. If the target is not identified as a shell item, the worker refuses to infer a double-click.
 
-The current scroll executor sends the wheel event at the centre of the captured screen. Selecting a particular scrollable pane is not yet supported.
+The scroll executor sends the wheel event at the current mouse pointer location so the user can select the intended pane by positioning the pointer. If the pointer cannot be read or is outside the captured screen, it falls back to the screen centre.
 
 All operations continue through the existing approval prompt and ActionExecutor. The executor independently revalidates capture age, foreground application, target role, exact label, evidence and position. The worker cannot execute actions or bypass approval.
 
@@ -234,3 +234,12 @@ Tesseract remains the local OCR engine and its default observation cap is now 50
 Foreground-window identity is no longer a global ActionExecutor gate. The captured foreground title is context, not a prerequisite for a desktop coordinate action. Application activation remains a separate operation. Timestamp ordering remains disabled as previously documented.
 
 Not yet implemented in this phase: browser DOM/CDP attachment, screenshot-based visual object recognition, and generic arbitrary-region typing without an observed editable control or explicitly grounded position. Those require separate adapters and tests rather than being implied by OCR.
+
+
+## Keyboard Worker and pointer-position scrolling
+
+The LangGraph supervisor routes explicit keyboard commands to a dedicated Keyboard Worker. The worker requires a key command in the original user instruction, validates the chord against the same allowlist used by ActionExecutor, and rejects any disagreement between the user's requested key and the supervisor's proposed key. The local fallback parser also recognizes direct commands such as Press Enter and Press Ctrl+L. The worker only returns a normalized proposal; it never sends keyboard input.
+
+The ActionExecutor sends a scroll event at the current pointer location. This makes the scroll target controllable without inventing a target region from OCR. The pointer is not moved when it is already within the captured desktop bounds; an unavailable or out-of-bounds pointer falls back to the screen centre. Wheel amounts remain bounded to 1-8 units.
+
+The Text Entry Worker remains restricted to actionable input-role elements with direct UI Automation/DOM evidence or the verified Notepad document-canvas profile. A blank Notepad canvas is assigned its explicit semantic label during executor revalidation so the approved typing action can complete. OCR-only text is never treated as proof of an editable field.
