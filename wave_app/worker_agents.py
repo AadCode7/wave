@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from wave_app.task_planner import build_task_plan
+from wave_app.action_executor import _ALLOWED_KEY_CHORDS
 
 _CLICKABLE_ROLES = {"interactive_control", "ui_control", "text"}
 _DIRECT_SOURCES = {"uia", "dom"}
@@ -390,6 +391,56 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         "screen_model": projected,
         "step": step,
         "action": normalized,
+    }
+
+
+
+_KEY_COMMAND = re.compile(
+    r"\\b(?:press|hit|tap)\\s+(?:the\\s+)?"
+    r"(CTRL\\+SHIFT\\+N|CTRL\\+L|CTRL\\+A|CTRL\\+C|CTRL\\+V|CTRL\\+X|CTRL\\+F|"
+    r"SHIFT\\+TAB|ALT\\+LEFT|ALT\\+RIGHT|ENTER|TAB|ESC|SPACE|BACKSPACE|DELETE|"
+    r"HOME|END|PAGEUP|PAGEDOWN|UP|DOWN|LEFT|RIGHT|F5)\\b",
+    re.IGNORECASE,
+)
+
+
+def resolve_keyboard_action(
+    action: dict[str, Any],
+    instruction: str,
+) -> dict[str, Any]:
+    """Ground a key press in explicit user wording and the executor allowlist."""
+    match = _KEY_COMMAND.search(" ".join(str(instruction or "").split()))
+    if not match:
+        return {
+            "status": "blocked",
+            "reason": "Keyboard input requires an explicit user command such as 'press Enter' or 'press Ctrl+L'.",
+        }
+
+    requested = "+".join(part.strip().upper() for part in match.group(1).split("+"))
+    proposed = "+".join(
+        part.strip().upper()
+        for part in str(action.get("key") or requested).split("+")
+    )
+    if requested not in _ALLOWED_KEY_CHORDS:
+        return {
+            "status": "blocked",
+            "reason": f"The requested key combination '{requested}' is not in WAVE's keyboard allowlist.",
+        }
+    if proposed != requested:
+        return {
+            "status": "blocked",
+            "reason": (
+                f"The user requested '{requested}', but the supervisor proposed '{proposed}'. "
+                "WAVE will not substitute a different key combination."
+            ),
+        }
+
+    normalized = {**action, "operation": "press_key", "key": requested}
+    return {
+        "status": "resolved",
+        "reason": "",
+        "action": normalized,
+        "key": requested,
     }
 
 
