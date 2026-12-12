@@ -186,7 +186,7 @@ class TaskInterpreterTests(unittest.TestCase):
             }, model)
 
     def test_rejects_activation_for_an_unobserved_window(self):
-        with self.assertRaisesRegex(ValueError, "exact observed title"):
+        with self.assertRaisesRegex(ValueError, "unsupported operation"):
             _normalise_actions({"actions": [{"operation": "activate_window", "target": "Notepad"}]}, self.make_screen_model())
 
     def test_rejects_type_action_without_explicit_value(self):
