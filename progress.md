@@ -574,3 +574,15 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 - Updated the Gemini supervisor contract to distinguish pointer actions from text entry.
 - Changed double-click dispatch from a single `click(count=2)` call to two separate left-button press/release cycles with a 100 ms interval. Approval and local target/foreground validation remain unchanged.
 - Added worker, graph-routing and executor regression tests. CI validation pending.
+
+
+## 2026-12-12: Desktop-wide perception rebuild, Phase 1
+
+- Replaced foreground-only UIA enumeration with visible-window enumeration across the captured desktop.
+- Skips minimized and off-screen windows; clips partially visible controls to desktop bounds; caps scanning at 30 windows, 500 controls per window and 1,500 controls total.
+- Preserves each UIA observation's source window title and process name in the Screen Model.
+- Increased the default Tesseract text-region budget from 160 to 500.
+- OCR observations can now ground coordinate-based click, double-click and right-click actions. They remain labelled as OCR evidence, not semantic controls.
+- Removed foreground-window identity as a global prerequisite for desktop coordinate actions. Application activation remains a distinct operation.
+- Added tests for multiple visible windows, minimized/off-screen filtering, OCR target resolution, OCR double-click execution and provenance metadata.
+- Browser DOM access and arbitrary blank-region typing are explicitly deferred to subsequent phases; image-based control recognition is deferred as requested.
