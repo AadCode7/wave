@@ -523,6 +523,84 @@ class PerceptionEngine:
                 logger.warning("Windows UI Automation failed: %s", exc)
                 self._last_uia_warning = now
 
+    def _foreground_editable_context(self, snapshot: ScreenSnapshot) -> None:
+        """Add only the foreground app's focused editable control to the OCR model.
+
+        Full UIA tree crawling is intentionally not used by the active scanner.
+        This narrow probe supplies the missing semantic evidence for a text field
+        the user has already focused, while OCR remains responsible for the
+        rest of the desktop.
+        """
+        if not self.config.enable_windows_ui or platform.system() != "Windows":
+            return
+        try:
+            snapshot.application_windows = _enumerate_application_windows()
+            from pywinauto import Desktop
+
+            desktop = Desktop(backend="uia")
+            foreground = _get_active_window(desktop)
+            if foreground is None:
+                return
+            try:
+                snapshot.active_window = foreground.window_text() or snapshot.active_window
+            except Exception:
+                pass
+
+            focused = None
+            try:
+                focused = foreground.get_focus()
+            except Exception as exc:
+                logger.debug("Could not inspect foreground focused control: %s", exc)
+            if focused is None:
+                return
+
+            try:
+                control_type = str(focused.element_info.control_type or "").casefold()
+                if control_type not in {"edit", "document"}:
+                    return
+                rect = focused.rectangle()
+                x1, y1 = int(rect.left), int(rect.top)
+                x2, y2 = int(rect.right), int(rect.bottom)
+                x1, y1 = max(0, x1), max(0, y1)
+                x2 = min(int(snapshot.screen_width), x2)
+                y2 = min(int(snapshot.screen_height), y2)
+                if x2 <= x1 or y2 <= y1:
+                    return
+                try:
+                    text = (focused.window_text() or "").strip()[:300]
+                except Exception:
+                    text = ""
+                title = str(snapshot.active_window or "")
+                metadata = next(
+                    (
+                        item for item in snapshot.application_windows
+                        if item.get("foreground")
+                    ),
+                    {},
+                )
+                snapshot.add_element(ScreenElement(
+                    element_id="uia_focused_editable",
+                    element_type="edit",
+                    text=text,
+                    bounds=(x1, y1, x2 - x1, y2 - y1),
+                    confidence=1.0,
+                    source="uia",
+                    clickable=False,
+                    parent=title,
+                    window_title=title,
+                    process_name=str(metadata.get("process_name") or ""),
+                ))
+                logger.debug(
+                    "Focused editable control observed: type=%s bounds=(%d,%d,%d,%d)",
+                    control_type, x1, y1, x2 - x1, y2 - y1,
+                )
+            except Exception as exc:
+                logger.debug("Focused control was not a usable editable field: %s", exc)
+        except Exception as exc:
+            # OCR still provides a complete visual scan if the accessibility
+            # provider is unavailable or the application does not expose focus.
+            logger.debug("Focused editable-control probe unavailable: %s", exc)
+
     def scan_once(self) -> tuple[ScreenSnapshot, np.ndarray]:
         started = time.perf_counter()
         capture_started_at = datetime.now(timezone.utc).isoformat()
@@ -530,12 +608,11 @@ class PerceptionEngine:
         snapshot = ScreenSnapshot.create(width, height)
         snapshot.captured_at = capture_started_at
         snapshot.changed_percent = self._change_percent(frame)
-        # Keep the active perception path deliberately simple: one full virtual-
-        # desktop capture, then local Tesseract text + bounding boxes. UIA window
-        # enumeration is disabled here because it introduced competing labels,
-        # foreground-window decisions and incorrect target selection. The legacy
-        # helper remains available for isolated diagnostics/tests.
+        # OCR remains the full-desktop perception source. A narrow UIA probe
+        # adds only the foreground app's currently focused editable field (and
+        # window metadata needed for verified app profiles such as Notepad).
         self._ocr(frame, snapshot)
+        self._foreground_editable_context(snapshot)
         self._capture_count += 1
         logger.info(
             "SCAN #%d | %dx%d | changed=%.2f%% | elements=%d | elapsed=%.0fms",
