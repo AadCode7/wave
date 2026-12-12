@@ -16,6 +16,8 @@ class ScreenElement:
     source: str
     clickable: bool = False
     parent: str | None = None
+    window_title: str = ""
+    process_name: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
