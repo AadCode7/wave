@@ -16,13 +16,13 @@ class FocusedTypingGroundingTests(unittest.TestCase):
         model = {
             "capture": {"active_window": "Untitled - Notepad", "screen": {"width": 1200, "height": 800}},
             "elements": [{
-                "id": "uia_focused_editable",
+                "id": "screen_0000",
                 "role": "input",
                 "element_type": "edit",
                 "text": "",
                 "actionable": True,
                 "bounds": {"x": 100, "y": 140, "width": 900, "height": 580},
-                "evidence": [{"id": "focused", "source": "uia", "text": ""}],
+                "evidence": [{"id": "uia_focused_editable", "source": "uia", "text": ""}],
             }],
         }
         result = resolve_text_entry_action({
@@ -31,20 +31,20 @@ class FocusedTypingGroundingTests(unittest.TestCase):
             "text_value": "Hello from WAVE",
         }, model)
         self.assertEqual(result["status"], "resolved")
-        self.assertEqual(result["target_element_id"], "uia_focused_editable")
+        self.assertEqual(result["target_element_id"], "screen_0000")
         self.assertEqual(result["step"]["target_bounds"], model["elements"][0]["bounds"])
         self.assertEqual(result["step"]["text_value"], "Hello from WAVE")
 
     def test_missing_target_uses_only_one_observed_focused_field(self):
         model = {
             "elements": [{
-                "id": "uia_focused_editable",
+                "id": "screen_0000",
                 "role": "input",
                 "element_type": "edit",
                 "text": "",
                 "actionable": True,
                 "bounds": {"x": 20, "y": 30, "width": 300, "height": 100},
-                "evidence": [{"id": "focused", "source": "uia", "text": ""}],
+                "evidence": [{"id": "uia_focused_editable", "source": "uia", "text": ""}],
             }],
         }
         result = resolve_text_entry_action({
