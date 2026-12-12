@@ -223,3 +223,12 @@ WAVE does not reject a Screen Model because its capture timestamp is old, missin
 ## Text entry and double-click execution
 
 Typing now has its own LangGraph Text Entry Worker. It accepts only directly evidenced editable inputs and passes the exact text to the existing approval-controlled executor. Double-clicks are dispatched as two distinct clicks with a 100 ms interval rather than one backend-specific count=2 call.
+
+
+## Desktop-wide perception foundation
+
+WAVE now reads UI Automation controls from all visible top-level Windows windows that intersect the captured desktop, rather than limiting UIA to the foreground window. Minimized and off-screen windows are skipped, controls are clipped to desktop bounds, and each UIA observation retains its source window title and process name. The foreground title remains context metadata, not a prerequisite for pointer or typing actions.
+
+Tesseract remains the local text-position reader. The default OCR observation budget is increased to 500 text regions. OCR text is now a valid coordinate target for click, double-click and right-click requests when the requested label uniquely resolves. This does not claim that OCR text is semantically clickable; it means WAVE can click the observed text location.
+
+This is the first rebuild phase. Browser DOM access and image-based visual control recognition are not included yet. The current browser path continues to use Windows UI Automation and OCR.
