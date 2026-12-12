@@ -197,6 +197,8 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "label": label[:160],
             "role": role,
             "actionable": bool(element.get("actionable")),
+            "sources": sorted({str(source).casefold() for source in (element.get("sources") or [])} | {str(item.get("source") or "").casefold() for item in (element.get("evidence") or []) if isinstance(item, dict)}),
+            "window_title": str(element.get("window_title") or ""),
             "position": f"{vertical}-{horizontal}",
             "bounds": {
                 "x": bounds["x"], "y": bounds["y"],
@@ -225,6 +227,8 @@ def visible_target_inventory(screen_model: dict[str, Any]) -> list[dict[str, Any
             "label": item["label"],
             "role": item["role"],
             "actionable": item["actionable"],
+            "sources": item["sources"],
+            "window_title": item["window_title"],
             "position": item["position"],
             "bounds": item["bounds"],
         })
@@ -245,13 +249,20 @@ def _canonical_visible_target(
     if operation == "click":
         inventory = [
             item for item in inventory
-            if item["role"] in {"interactive_control", "ui_control", "text"}
-            and item["actionable"]
+            if (
+                item["role"] in {"interactive_control", "ui_control"} and item["actionable"]
+            ) or (
+                item["role"] == "text" and "ocr" in item.get("sources", [])
+            )
         ]
     elif operation in {"double_click", "right_click"}:
         inventory = [
             item for item in inventory
-            if item["role"] == "interactive_control" and item["actionable"]
+            if (
+                item["role"] == "interactive_control" and item["actionable"]
+            ) or (
+                item["role"] == "text" and "ocr" in item.get("sources", [])
+            )
         ]
     elif operation == "type_text":
         # The execution boundary accepts text only for Screen Model input roles.
@@ -444,14 +455,14 @@ class GeminiTaskDecomposer:
                 "For scroll, direction must be up/down/left/right and amount 1-8; target must be empty. "
                 "Use double_click only when the user explicitly asks for a double-click, asks to open a folder, "
                 "or asks to open a folder/application icon on the desktop. Use right_click only when the user "
-                "explicitly asks for a right-click. For right_click, target a labelled actionable control. "
+                "explicitly asks for a right-click. For right_click, target a labelled actionable control or a directly observed OCR text region by its coordinates. "
                 "Return strict "
                 "JSON with goal_summary, goal_complete and actions. actions must contain either "
                 "exactly ONE action or be empty only when goal_complete=true. Each action has "
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
                 "overall user goal has already been achieved. "
-                "The Pointer Worker handles click, double_click, right_click and scroll. The Text Entry Worker handles type_text only when the target is a directly observed editable input. "
+                "The Pointer Worker handles click, double_click, right_click and scroll. It may use an OCR text region as a coordinate target; this does not mean the text is semantically clickable. The Text Entry Worker handles type_text only when the target is a directly observed editable input. "
                 "For all targeted mouse actions, choose a labelled target marked actionable=true in the "
                 "visible-target inventory. Do not treat ordinary OCR text as clickable. "
                 "For scroll, use only the requested direction and a bounded amount; do not invent a target. "
