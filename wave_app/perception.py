@@ -534,7 +534,20 @@ class PerceptionEngine:
         if not self.config.enable_windows_ui or platform.system() != "Windows":
             return
         try:
-            snapshot.application_windows = _enumerate_application_windows()
+            # WAVE's own control panel must never be mistaken for the
+            # user's active text field.
+            windows = _enumerate_application_windows()
+            snapshot.application_windows = [
+                item for item in windows
+                if item.get("process_id") != os.getpid()
+            ]
+            foreground_metadata = next(
+                (item for item in windows if item.get("foreground")),
+                {},
+            )
+            if foreground_metadata.get("process_id") == os.getpid():
+                return
+
             from pywinauto import Desktop
 
             desktop = Desktop(backend="uia")
