@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from wave_app.worker_agents import resolve_click_target, resolve_pointer_action
+from wave_app.worker_agents import resolve_click_target, resolve_pointer_action, resolve_keyboard_action
 
 
 class ClickTargetWorkerTests(unittest.TestCase):
@@ -349,6 +349,40 @@ class ClickTargetWorkerTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "blocked")
         self.assertIn("supports click, double-click", result["reason"])
+
+
+    def test_keyboard_worker_resolves_explicit_enter_command(self):
+        result = resolve_keyboard_action(
+            {"operation": "press_key", "key": "ENTER"},
+            "Press Enter",
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["action"]["operation"], "press_key")
+        self.assertEqual(result["key"], "ENTER")
+
+    def test_keyboard_worker_rejects_keypress_without_explicit_user_intent(self):
+        result = resolve_keyboard_action(
+            {"operation": "press_key", "key": "ENTER"},
+            "Continue with the next step",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("explicit user command", result["reason"])
+
+    def test_keyboard_worker_rejects_supervisor_key_substitution(self):
+        result = resolve_keyboard_action(
+            {"operation": "press_key", "key": "CTRL+L"},
+            "Press Enter",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("will not substitute", result["reason"])
+
+    def test_keyboard_worker_rejects_keys_outside_executor_allowlist(self):
+        result = resolve_keyboard_action(
+            {"operation": "press_key", "key": "CTRL+ALT+DELETE"},
+            "Press Ctrl+Alt+Delete",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("not in WAVE's keyboard allowlist", result["reason"])
 
 
 if __name__ == "__main__":
