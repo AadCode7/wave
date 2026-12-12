@@ -349,6 +349,13 @@ class PerceptionEngine:
             logger.warning("OCR failed (screen capture continues): %s", exc)
 
     def _windows_ui(self, snapshot: ScreenSnapshot) -> None:
+        """Read controls from every visible on-screen top-level window.
+
+        The screenshot is the source of truth for what occupies the desktop.
+        UI Automation is supplemental structured metadata: it is no longer
+        restricted to the foreground window. Controls outside the captured
+        desktop, minimized windows and empty non-editable nodes are discarded.
+        """
         if not self.config.enable_windows_ui or platform.system() != "Windows":
             return
         try:
@@ -356,42 +363,81 @@ class PerceptionEngine:
 
             desktop = Desktop(backend="uia")
             snapshot.application_windows = _enumerate_application_windows()
-            active = _get_active_window(desktop)
-            if active is not None:
+            foreground = _get_active_window(desktop)
+            if foreground is not None:
                 try:
-                    snapshot.active_window = active.window_text() or "Untitled window"
+                    snapshot.active_window = foreground.window_text() or "Unknown window"
                 except Exception:
                     snapshot.active_window = "Unknown window"
 
-            # The screenshot is a view of the desktop, but UI Automation
-            # targets must belong to the foreground window. Scanning background
-            # windows creates false duplicates (for example, Sign in controls
-            # from another browser window that is not currently on screen).
-            ordered_windows = [active] if active is not None else []
-            if active is None:
-                logger.warning(
-                    "Windows UI Automation skipped: no foreground window handle was available"
-                )
+            windows_by_title = {
+                str(item.get("title") or "").strip().casefold(): item
+                for item in snapshot.application_windows
+            }
+            try:
+                visible_windows = desktop.windows(visible_only=True)
+            except TypeError:
+                visible_windows = desktop.windows()
+            except Exception:
+                visible_windows = []
 
+            def window_priority(window):
+                try:
+                    title = (window.window_text() or "").strip().casefold()
+                except Exception:
+                    title = ""
+                metadata = windows_by_title.get(title, {})
+                return (0 if metadata.get("foreground") else 1, title)
+
+            visible_windows = sorted(list(visible_windows or []), key=window_priority)
+            screen_left, screen_top = 0, 0
+            screen_right = int(snapshot.screen_width)
+            screen_bottom = int(snapshot.screen_height)
             added = 0
-            for window in ordered_windows:
+            visited = set()
+            skipped_windows = 0
+
+            for window in visible_windows[:30]:
+                if added >= 1500:
+                    break
                 try:
                     if hasattr(window, "is_visible") and not window.is_visible():
                         continue
+                    title = (window.window_text() or "").strip()[:200] or "Untitled window"
+                    metadata = windows_by_title.get(title.casefold(), {})
+                    if metadata.get("minimized"):
+                        continue
+                    window_rect = window.rectangle()
+                    wx1, wy1 = int(window_rect.left), int(window_rect.top)
+                    wx2, wy2 = int(window_rect.right), int(window_rect.bottom)
+                    if wx2 <= screen_left or wy2 <= screen_top or wx1 >= screen_right or wy1 >= screen_bottom:
+                        continue
                     descendants = window.descendants()
-                except Exception:
+                except Exception as exc:
+                    skipped_windows += 1
+                    logger.debug("Could not enumerate visible UIA window: %s", exc)
                     continue
 
+                window_added = 0
                 for control in descendants:
-                    if added >= 250:
+                    if added >= 1500 or window_added >= 500:
                         break
                     try:
-                        text = (control.window_text() or "").strip()
                         rect = control.rectangle()
-                        width, height = rect.right - rect.left, rect.bottom - rect.top
+                        x1, y1 = int(rect.left), int(rect.top)
+                        x2, y2 = int(rect.right), int(rect.bottom)
+                        if x2 <= screen_left or y2 <= screen_top or x1 >= screen_right or y1 >= screen_bottom:
+                            continue
+                        # Clip partially visible controls to the captured desktop.
+                        x1, y1 = max(screen_left, x1), max(screen_top, y1)
+                        x2, y2 = min(screen_right, x2), min(screen_bottom, y2)
+                        width, height = x2 - x1, y2 - y1
+                        if width <= 0 or height <= 0:
+                            continue
+
+                        text = (control.window_text() or "").strip()
                         control_type = control.element_info.control_type or "control"
-                        # Empty Edit/Document controls identify blank editable surfaces.
-                        if (not text and control_type not in {"Edit", "Document"}) or width <= 0 or height <= 0:
+                        if not text and control_type not in {"Edit", "Document"}:
                             continue
                         if not text and control_type == "Document":
                             try:
@@ -399,33 +445,47 @@ class PerceptionEngine:
                                     continue
                             except Exception:
                                 continue
+
+                        signature = (
+                            control_type.casefold(), " ".join(text.casefold().split()),
+                            x1, y1, width, height,
+                        )
+                        if signature in visited:
+                            continue
+                        visited.add(signature)
                         clickable = control_type in {
                             "Button", "Hyperlink", "TabItem", "MenuItem",
                             "CheckBox", "RadioButton", "ToggleButton", "SplitButton",
                             "ListItem", "TreeItem", "Slider", "Spinner", "ScrollBar",
                         }
                         snapshot.add_element(ScreenElement(
-                            element_id=f"uia_{added:03d}",
+                            element_id=f"uia_{added:04d}",
                             element_type=("edit" if control_type == "Document" else control_type.lower()),
                             text=text[:300],
-                            bounds=(rect.left, rect.top, width, height),
+                            bounds=(x1, y1, width, height),
                             confidence=1.0,
                             source="uia",
                             clickable=clickable,
+                            parent=title,
+                            window_title=title,
+                            process_name=str(metadata.get("process_name") or ""),
                         ))
                         added += 1
+                        window_added += 1
                     except Exception:
                         continue
-                if added >= 250:
-                    break
 
             now = time.monotonic()
             if now - self._last_uia_log >= 10:
                 logger.info(
-                    "Windows UI Automation: %d controls detected; active window=%s",
-                    added, snapshot.active_window,
+                    "Windows UI Automation: %d controls across %d visible windows "
+                    "(%d skipped); foreground=%s",
+                    added, min(len(visible_windows), 30), skipped_windows,
+                    snapshot.active_window,
                 )
                 self._last_uia_log = now
+            if not visible_windows:
+                snapshot.notes.append("Windows UI Automation found no visible top-level windows.")
         except Exception as exc:
             snapshot.notes.append(f"Windows UI Automation unavailable: {exc}")
             now = time.monotonic()
