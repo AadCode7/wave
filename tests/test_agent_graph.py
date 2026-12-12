@@ -193,6 +193,37 @@ class LangGraphOrchestrationTests(unittest.TestCase):
             ["observe", "screen_analyst", "supervisor", "text_entry_worker", "ground"],
         )
 
+
+    def test_graph_routes_explicit_keypress_through_keyboard_worker(self):
+        expected = {
+            "source": "local_fallback",
+            "goal_summary": "Press Enter",
+            "actions": [{
+                "operation": "press_key",
+                "target": "",
+                "target_phrase": "",
+                "key": "ENTER",
+                "value": "",
+                "text_value": "",
+                "direction": "",
+                "amount": 0,
+                "description": "Press Enter",
+            }],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(object(), "Press Enter", self.make_model(), mode="initial")
+        self.assertEqual(result["actions"][0]["operation"], "press_key")
+        self.assertEqual(result["actions"][0]["key"], "ENTER")
+        self.assertEqual(result["agent_graph"]["worker_report"]["key"], "ENTER")
+        self.assertTrue(result["agent_graph"]["grounded"])
+        self.assertIn(
+            "keyboard_worker",
+            [item["node"] for item in result["agent_graph"]["trace"]],
+        )
+
+
     def test_graph_fails_closed_without_a_valid_screen_capture(self):
         result = run_agent_graph(
             object(), "Click Continue", {"elements": []}, mode="initial"
