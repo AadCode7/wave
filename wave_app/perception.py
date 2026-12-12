@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import platform
 import time
 from threading import Event
@@ -120,6 +121,7 @@ def _enumerate_application_windows(user32=None) -> list[dict[str, Any]]:
                 "visible": True,
                 "minimized": bool(user32.IsIconic(handle)),
                 "foreground": handle == foreground,
+                "z_order": len(windows),
             })
         except Exception:
             logger.debug("Could not inspect a top-level application window", exc_info=True)
@@ -407,6 +409,11 @@ class PerceptionEngine:
                     metadata = windows_by_title.get(title.casefold(), {})
                     if metadata.get("minimized"):
                         continue
+                    if metadata.get("process_id") == os.getpid():
+                        # WAVE's own overlay/control panel is excluded from the
+                        # captured application surface and must not become a target.
+                        continue
+                    current_z_order = metadata.get("z_order", 10_000)
                     window_rect = window.rectangle()
                     wx1, wy1 = int(window_rect.left), int(window_rect.top)
                     wx2, wy2 = int(window_rect.right), int(window_rect.bottom)
@@ -433,6 +440,29 @@ class PerceptionEngine:
                         x2, y2 = min(screen_right, x2), min(screen_bottom, y2)
                         width, height = x2 - x1, y2 - y1
                         if width <= 0 or height <= 0:
+                            continue
+
+                        center_x, center_y = x1 + width / 2, y1 + height / 2
+                        occluded = False
+                        for other in snapshot.application_windows:
+                            other_z = other.get("z_order")
+                            other_bounds = other.get("bounds") or {}
+                            if (
+                                other.get("title", "").casefold() == title.casefold()
+                                or type(other_z) is not int
+                                or type(current_z_order) is not int
+                                or other_z >= current_z_order
+                            ):
+                                continue
+                            if not all(type(other_bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+                                continue
+                            if (
+                                other_bounds["x"] <= center_x <= other_bounds["x"] + other_bounds["width"]
+                                and other_bounds["y"] <= center_y <= other_bounds["y"] + other_bounds["height"]
+                            ):
+                                occluded = True
+                                break
+                        if occluded:
                             continue
 
                         text = (control.window_text() or "").strip()
