@@ -38,8 +38,9 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(model["capture"]["screen"], {"width": 1000, "height": 800})
         self.assertEqual(model["capture"]["application_windows"][0]["title"], "Untitled - Notepad")
         button = next(item for item in model["elements"] if item["text"] == "Continue")
-        self.assertEqual(button["window_title"], "")
-        self.assertEqual(button["evidence"][0]["window_title"], "")
+        self.assertEqual(button["window_title"], "Example")
+        self.assertEqual(button["process_name"], "chrome.exe")
+        self.assertEqual(button["evidence"][0]["window_title"], "Example")
 
     def test_duplicate_ocr_is_retained_as_evidence_not_duplicate_element(self):
         snapshot = self.make_snapshot()
