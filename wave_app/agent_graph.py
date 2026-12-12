@@ -439,7 +439,7 @@ def _after_supervisor(state: WaveAgentState) -> str:
     if operation == "type_text":
         return "text_entry_worker"
     if operation == "press_key" or re.search(
-        r"\b(?:press|hit|tap)\s+(?:the\s+)?(?:CTRL\+SHIFT\+N|CTRL\+L|CTRL\+A|CTRL\+C|CTRL\+V|CTRL\+X|CTRL\+F|SHIFT\+TAB|ALT\+LEFT|ALT\+RIGHT|ENTER|TAB|ESC|SPACE|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|UP|DOWN|LEFT|RIGHT|F5)\b",
+        r"\b(?:press|hit|tap)\s+(?:the\s+)?[A-Za-z]+(?:\s*\+\s*[A-Za-z]+)*\b",
         instruction,
         re.IGNORECASE,
     ):
