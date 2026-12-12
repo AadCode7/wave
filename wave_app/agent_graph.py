@@ -159,8 +159,8 @@ def click_target_worker_node(state: WaveAgentState) -> dict[str, Any]:
         feedback = (
             "The proposed pointer action is not grounded by the Pointer Worker. "
             + str(outcome.get("reason") or "The target is not safely clickable.")
-            + " Do not use OCR-only text or a non-actionable label as a click target. "
-            "Choose another directly evidenced target or explain what is missing."
+            + " OCR text may be used as a coordinate target when its exact visible label is observed. "
+            "Do not claim that OCR proves semantic clickability."
         )
         return {
             "worker_feedback": feedback,
