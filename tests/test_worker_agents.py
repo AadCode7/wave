@@ -99,7 +99,7 @@ class ClickTargetWorkerTests(unittest.TestCase):
             model,
         )
         self.assertEqual(result["status"], "blocked")
-        self.assertIn("No exact OCR match", result["reason"])
+        self.assertIn("No exact visible-text match", result["reason"])
 
     def test_supervisor_cannot_replace_the_users_requested_folder_with_another_visible_label(self):
         model = self.make_model()
