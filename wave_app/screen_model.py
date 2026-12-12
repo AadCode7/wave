@@ -53,6 +53,8 @@ def _element_evidence(item) -> dict[str, Any]:
         "source": item.source,
         "text": item.text,
         "confidence": round(max(0.0, min(1.0, float(item.confidence))), 3),
+        "window_title": str(getattr(item, "window_title", "") or ""),
+        "process_name": str(getattr(item, "process_name", "") or ""),
     }
 
 
@@ -187,6 +189,8 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             "role": role,
             "element_type": item.element_type,
             "text": item.text,
+            "window_title": str(getattr(item, "window_title", "") or ""),
+            "process_name": str(getattr(item, "process_name", "") or ""),
             "bounds": box,
             "center": {"x": round(center_x, 1), "y": round(center_y, 1)},
             "normalized_bounds": {
