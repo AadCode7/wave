@@ -169,6 +169,7 @@ class EmptyEditableSurfaceTests(unittest.TestCase):
         foreground.window_text.return_value = "Untitled - Notepad"
         foreground.descendants.return_value = [control]
         desktop = Mock()
+        desktop.windows.return_value = [foreground]
         fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
         engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True))
         snapshot = ScreenSnapshot.create(1920, 1080)
