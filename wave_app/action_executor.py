@@ -507,6 +507,8 @@ def execute_approved_step(
             pointer_x, pointer_y = width // 2, height // 2
         if not (0 <= pointer_x < width and 0 <= pointer_y < height):
             pointer_x, pointer_y = width // 2, height // 2
+        # When pointer metadata is unavailable, move to the documented centre fallback.
+        mouse_controller.position = (pointer_x, pointer_y)
         dx = amount if direction == "right" else -amount if direction == "left" else 0
         dy = amount if direction == "up" else -amount if direction == "down" else 0
         mouse_controller.scroll(dx, dy)
