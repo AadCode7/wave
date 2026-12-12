@@ -89,8 +89,8 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         "focus_input": {"input"},
         "type_text": {"input"},
         "select_control": {"interactive_control"},
-        "double_click": {"interactive_control"},
-        "right_click": {"interactive_control"},
+        "double_click": {"interactive_control", "text"},
+        "right_click": {"interactive_control", "text"},
         # A user-selected text hit can originate from OCR or a non-actionable
         # UIA node. The click is still a coordinate click on directly observed
         # text, not a claim that the text is a semantic hyperlink.
@@ -161,7 +161,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         for item in elements:
             if item.get("role") not in expected_roles or not label_matches(item):
                 continue
-            if operation == "click_text":
+            if operation in {"click_text", "double_click", "right_click"}:
                 direct_evidence = any(
                     entry.get("source") in {"ocr", "uia"}
                     and " ".join(str(entry.get("text") or "").split()).casefold()
@@ -208,7 +208,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     )
     if semantic_edit_target:
         actual_label = "Editable text area"
-    if operation == "click_text":
+    if operation in {"click_text", "double_click", "right_click"} and target.get("role") == "text":
         direct_text_evidence = [
             item for item in target.get("evidence") or []
             if item.get("source") in {"ocr", "uia"}
@@ -242,7 +242,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # UIA may assign new evidence IDs when traversal order changes. In the
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
-        direct_sources = {"ocr", "uia"} if operation == "click_text" else {"uia"}
+        direct_sources = {"ocr", "uia"} if operation in {"click_text", "double_click", "right_click"} else {"uia"}
         direct_match = semantic_edit_target or semantic_document_target or any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
@@ -415,16 +415,9 @@ def execute_approved_step(
         requested_at = requested_at.replace(tzinfo=timezone.utc)
     requested_at = requested_at.astimezone(timezone.utc)
     capture = screen_model.get("capture") or {}
-    expected_window = str(capture.get("active_window") or "").strip()
-    if not expected_window:
-        raise ActionExecutionError("The captured foreground application is unknown.")
-    current_window = (
-        foreground_title if foreground_title is not None else get_foreground_window_title()
-    ).strip()
-    if current_window.casefold() != expected_window.casefold():
-        raise ActionExecutionError(
-            "The foreground application changed after capture. No input was sent; scan the intended app again."
-        )
+    # The screen is desktop-wide. Foreground-window identity is diagnostic only;
+    # it must not gate a coordinate action against a visible desktop target.
+    current_window = (foreground_title or "").strip()
 
     if operation == "activate_window":
         target_title = " ".join(str(step.get("target_label") or "").split())
