@@ -45,8 +45,8 @@ def _fallback_actions(
 
     actions: list[dict[str, Any]] = []
     key_command = re.fullmatch(
-        r"\\s*(?:press|hit|tap)\\s+(?:the\\s+)?([A-Za-z+]+(?:\\s*\\+\\s*[A-Za-z]+)*)"
-        r"(?:\\s+key)?[.!]?\\s*",
+        r"\s*(?:press|hit|tap)\s+(?:the\s+)?([A-Za-z+]+(?:\s*\+\s*[A-Za-z]+)*)"
+        r"(?:\s+key)?[.!]?\s*",
         instruction,
         re.IGNORECASE,
     )
