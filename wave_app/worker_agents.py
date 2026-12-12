@@ -356,6 +356,69 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             "candidate_count": 0,
         }
 
+    # A verified Notepad process gets a semantic document-canvas target even
+    # when Windows UI Automation exposes no Edit/Document node. In that case,
+    # the application profile is the grounding evidence: click inside the
+    # measured client-area canvas, then send the exact requested text.
+    notepad_canvas = [
+        element for element in editable
+        if str(element.get("element_type") or "").casefold() == "document_canvas"
+        and "app_profile" in {
+            str(item.get("source") or "").casefold()
+            for item in (element.get("evidence") or []) if isinstance(item, dict)
+        }
+    ]
+    active_title = " ".join(str(
+        (screen_model.get("capture") or {}).get("active_window") or ""
+    ).casefold().split())
+    app_windows = (screen_model.get("capture") or {}).get("application_windows") or []
+    notepad_is_foreground = (
+        "notepad" in active_title
+        or any(
+            item.get("foreground") is True
+            and "notepad" in " ".join(str(item.get("title") or "").casefold().split())
+            for item in app_windows
+        )
+    )
+    if len(notepad_canvas) == 1 and notepad_is_foreground and (
+        "notepad" in target.casefold()
+        or target.casefold() == "notepad document canvas"
+    ):
+        canvas = notepad_canvas[0]
+        evidence_ids = [
+            str(item.get("id")) for item in (canvas.get("evidence") or [])
+            if isinstance(item, dict) and item.get("id")
+        ]
+        bounds = dict(canvas.get("bounds") or {})
+        step = {
+            "operation": operation,
+            "target_element_id": str(canvas.get("id") or ""),
+            "target_label": str(canvas.get("text") or "Notepad document canvas"),
+            "target_bounds": bounds,
+            "evidence_ids": evidence_ids,
+            "text_value": value,
+        }
+        normalized = {
+            **action,
+            "operation": operation,
+            "target": step["target_label"],
+            "target_phrase": step["target_label"],
+            "text_value": value,
+            "value": value,
+            "required_role": "input",
+        }
+        return {
+            "status": "resolved",
+            "reason": "",
+            "candidate_count": 1,
+            "target_element_id": step["target_element_id"],
+            "target_label": step["target_label"],
+            "target_role": "input",
+            "screen_model": {**screen_model, "elements": [canvas]},
+            "step": step,
+            "action": normalized,
+        }
+
     projected = dict(screen_model)
     projected["elements"] = editable
     instruction = f"type into {target}" + (f" with {value}" if operation == "type_text" else "")
