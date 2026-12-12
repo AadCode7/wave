@@ -592,7 +592,7 @@ class PerceptionEngine:
                     if user32.GetGUIThreadInfo(thread_id, ctypes.byref(focus_info)):
                         focus_hwnd = int(focus_info.hwndFocus or 0)
                         if focus_hwnd:
-                            focused = desktop.window(handle=focus_hwnd)
+                            focused = desktop.window(handle=focus_hwnd).wrapper_object()
             except Exception as exc:
                 logger.debug("Win32 focused-control lookup failed: %s", exc)
 
