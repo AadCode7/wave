@@ -152,8 +152,8 @@ def _requested_pointer_target(instruction: str) -> str:
     """Extract the object explicitly named by the user, not by the supervisor."""
     text = " ".join(str(instruction or "").split())
     quoted = re.search(
-        r"\\b(?:double[\\s-]+click|right[\\s-]+click|click|open|select|choose|tap)"
-        r"\\s+(?:on\\s+)?(?:the\\s+)?['\\\"]([^'\\\"]+)['\\\"]",
+        r"\b(?:double[\s-]+click|right[\s-]+click|click|open|select|choose|tap)"
+        r"\s+(?:on\s+)?(?:the\s+)?['\"]([^'\"]+)['\"]",
         text,
         re.IGNORECASE,
     )
@@ -161,17 +161,16 @@ def _requested_pointer_target(instruction: str) -> str:
         value = quoted.group(1).strip()
     else:
         unquoted = re.search(
-            r"\\b(?:double[\\s-]+click|right[\\s-]+click|click|open|select|choose|tap)"
-            r"\\s+(?:on\\s+)?(?:the\\s+)?(.+?)(?:[.!?]|$)",
+            r"\b(?:double[\s-]+click|right[\s-]+click|click|open|select|choose|tap)"
+            r"\s+(?:on\s+)?(?:the\s+)?(.+?)(?:[.!?]|$)",
             text,
             re.IGNORECASE,
         )
         if not unquoted:
             return ""
         value = unquoted.group(1).strip()
-    value = re.sub(r"\\s+(?:folder|directory|file|item)$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+(?:folder|directory|file|item)$", "", value, flags=re.IGNORECASE)
     return " ".join(value.casefold().split())
-
 
 def resolve_pointer_action(
     action: dict[str, Any],
