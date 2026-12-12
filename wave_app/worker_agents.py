@@ -153,7 +153,7 @@ def _requested_pointer_target(instruction: str) -> str:
     text = " ".join(str(instruction or "").split())
     quoted = re.search(
         r"\b(?:double[\s-]+click|right[\s-]+click|click|open|select|choose|tap)"
-        r"\s+(?:on\s+)?(?:the\s+)?['\"]([^'\"]+)['\"]",
+        r"\s+(?:(?:twice|two\s+times)\s+)?(?:on\s+)?(?:the\s+)?['\"]([^'\"]+)['\"]",
         text,
         re.IGNORECASE,
     )
@@ -162,7 +162,7 @@ def _requested_pointer_target(instruction: str) -> str:
     else:
         unquoted = re.search(
             r"\b(?:double[\s-]+click|right[\s-]+click|click|open|select|choose|tap)"
-            r"\s+(?:on\s+)?(?:the\s+)?(.+?)(?:[.!?]|$)",
+            r"\s+(?:(?:twice|two\s+times)\s+)?(?:on\s+)?(?:the\s+)?(.+?)(?:[.!?]|$)",
             text,
             re.IGNORECASE,
         )
