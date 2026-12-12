@@ -101,6 +101,40 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("No exact OCR match", result["reason"])
 
+    def test_supervisor_cannot_replace_the_users_requested_folder_with_another_visible_label(self):
+        model = self.make_model()
+        model["elements"] = [
+            {
+                "id": "sheffield_folder",
+                "role": "text",
+                "element_type": "text",
+                "text": "Sheffield",
+                "bounds": {"x": 250, "y": 180, "width": 100, "height": 24},
+                "actionable": False,
+                "sources": ["ocr"],
+                "evidence": [{"id": "ocr_sheffield", "source": "ocr", "text": "Sheffield"}],
+            },
+            {
+                "id": "schemas_folder",
+                "role": "text",
+                "element_type": "text",
+                "text": "schemas",
+                "bounds": {"x": 420, "y": 180, "width": 90, "height": 24},
+                "actionable": False,
+                "sources": ["ocr"],
+                "evidence": [{"id": "ocr_schemas", "source": "ocr", "text": "schemas"}],
+            },
+        ]
+        # Simulate the supervisor incorrectly returning Sheffield even though
+        # the user's original instruction explicitly requested schemas.
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "Sheffield", "target_phrase": "Sheffield"},
+            "Double click on 'schemas folder'",
+            model,
+        )
+        self.assertNotEqual(result["status"], "resolved")
+        self.assertNotEqual(result.get("target_element_id"), "sheffield_folder")
+
     def test_ocr_target_selects_exact_match_when_similar_labels_are_present(self):
         model = self.make_model()
         model["elements"] = [
