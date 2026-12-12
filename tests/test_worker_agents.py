@@ -385,5 +385,74 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertIn("not in WAVE's keyboard allowlist", result["reason"])
 
 
+class NotepadNaturalTypingResolutionTests(unittest.TestCase):
+    def test_type_text_in_notepad_resolves_to_canvas_click_target(self):
+        from wave_app.worker_agents import resolve_text_entry_action
+
+        canvas = {
+            "id": "notepad_canvas",
+            "role": "input",
+            "element_type": "document_canvas",
+            "text": "Notepad document canvas",
+            "bounds": {"x": 120, "y": 160, "width": 900, "height": 600},
+            "actionable": True,
+            "sources": ["app_profile"],
+            "evidence": [{
+                "id": "canvas_evidence",
+                "source": "app_profile",
+                "text": "Notepad document canvas",
+            }],
+            "relationships": [],
+        }
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "active_window": "Untitled - Notepad",
+                "screen": {"width": 1920, "height": 1080},
+                "application_windows": [{
+                    "title": "Untitled - Notepad",
+                    "process_name": "notepad.exe",
+                    "foreground": True,
+                }],
+            },
+            "elements": [canvas],
+        }
+        result = resolve_text_entry_action({
+            "operation": "type_text",
+            "target": "Notepad",
+            "target_phrase": "Notepad",
+            "text_value": "Hello World",
+        }, model)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "notepad_canvas")
+        self.assertEqual(result["step"]["operation"], "type_text")
+        self.assertEqual(result["step"]["target_bounds"], canvas["bounds"])
+        self.assertEqual(result["step"]["text_value"], "Hello World")
+        self.assertEqual(result["action"]["target_phrase"], "Notepad document canvas")
+
+    def test_notepad_canvas_is_not_used_when_notepad_is_not_foreground(self):
+        from wave_app.worker_agents import resolve_text_entry_action
+
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "active_window": "Google Chrome",
+                "screen": {"width": 1920, "height": 1080},
+            },
+            "elements": [{
+                "id": "canvas", "role": "input", "element_type": "document_canvas",
+                "text": "Notepad document canvas",
+                "bounds": {"x": 100, "y": 100, "width": 800, "height": 500},
+                "actionable": True, "sources": ["app_profile"],
+                "evidence": [{"id": "canvas_evidence", "source": "app_profile", "text": "Notepad document canvas"}],
+            }],
+        }
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Notepad",
+            "target_phrase": "Notepad", "text_value": "Hello World",
+        }, model)
+        self.assertEqual(result["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
