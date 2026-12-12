@@ -372,5 +372,30 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["text_value"], "hello")
 
 
+    def test_local_fallback_parses_type_text_in_notepad(self):
+        model = self.make_screen_model()
+        model["capture"]["active_window"] = "Untitled - Notepad"
+        model["capture"]["application_windows"] = [{
+            "title": "Untitled - Notepad",
+            "process_name": "notepad.exe",
+            "foreground": True,
+        }]
+        model["elements"] = [{
+            "id": "notepad_canvas",
+            "role": "input",
+            "element_type": "document_canvas",
+            "text": "Notepad document canvas",
+            "bounds": {"x": 120, "y": 160, "width": 900, "height": 600},
+            "actionable": True,
+            "sources": ["app_profile"],
+            "evidence": [{"id": "canvas_evidence", "source": "app_profile", "text": "Notepad document canvas"}],
+        }]
+        actions = _fallback_actions("Type Hello World in Notepad", model)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["operation"], "type_text")
+        self.assertEqual(actions[0]["text_value"], "Hello World")
+        self.assertEqual(actions[0]["target_phrase"], "Notepad document canvas")
+
+
 if __name__ == "__main__":
     unittest.main()
