@@ -69,8 +69,10 @@ def _fallback_actions(
             "target_kind": "",
         })
     else:
+        # Handle the natural instruction form directly. The application name is
+        # context for locating its editable canvas, not the literal typing target.
         direct_type = re.fullmatch(
-            r"\s*type\s+(.+?)\s+into\s+(.+?)\s*[.!]?\s*",
+            r"\s*type\s+(?:the\s+text\s+)?(.+?)\s+(?:in|into)\s+(.+?)\s*[.!]?\s*",
             instruction,
             re.IGNORECASE,
         )
