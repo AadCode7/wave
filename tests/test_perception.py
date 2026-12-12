@@ -65,44 +65,95 @@ class ForegroundWindowTests(unittest.TestCase):
         self.assertIsNone(result)
 
 
-class ForegroundOnlyAutomationTests(unittest.TestCase):
-    def test_only_foreground_window_is_enumerated_for_click_targets(self):
+class VisibleWindowAutomationTests(unittest.TestCase):
+    def test_reads_controls_from_all_visible_windows_not_only_foreground(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
 
         from wave_app.perception import PerceptionEngine
         from wave_app.screen_graph import ScreenSnapshot
 
-        rect = SimpleNamespace(left=100, top=120, right=220, bottom=156)
-        control = Mock()
-        control.window_text.return_value = "Sign In"
-        control.rectangle.return_value = rect
-        control.element_info.control_type = "Button"
+        def make_control(label, x):
+            control = Mock()
+            control.window_text.return_value = label
+            control.rectangle.return_value = SimpleNamespace(
+                left=x, top=120, right=x + 120, bottom=156
+            )
+            control.element_info.control_type = "Button"
+            return control
 
         foreground = Mock()
         foreground.window_text.return_value = "Active Browser"
-        foreground.descendants.return_value = [control]
+        foreground.rectangle.return_value = SimpleNamespace(
+            left=0, top=0, right=1000, bottom=800
+        )
+        foreground.descendants.return_value = [make_control("Sign In", 100)]
+
+        background = Mock()
+        background.window_text.return_value = "Visible File Explorer"
+        background.rectangle.return_value = SimpleNamespace(
+            left=50, top=40, right=900, bottom=760
+        )
+        background.descendants.return_value = [make_control("DSP", 300)]
 
         desktop = Mock()
-        desktop.windows.side_effect = AssertionError(
-            "Background windows must not be enumerated as click targets"
-        )
-
+        desktop.windows.return_value = [foreground, background]
         fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
-        config = SimpleNamespace(enable_windows_ui=True)
-        engine = PerceptionEngine(config)
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True))
         snapshot = ScreenSnapshot.create(1000, 800)
 
+        window_metadata = [
+            {"title": "Active Browser", "foreground": True, "minimized": False},
+            {"title": "Visible File Explorer", "foreground": False, "minimized": False},
+        ]
         with patch("wave_app.perception.platform.system", return_value="Windows"), \
              patch("wave_app.perception._get_active_window", return_value=foreground), \
+             patch("wave_app.perception._enumerate_application_windows", return_value=window_metadata), \
              patch.dict("sys.modules", {"pywinauto": fake_pywinauto}):
             engine._windows_ui(snapshot)
 
         self.assertEqual(snapshot.active_window, "Active Browser")
-        self.assertEqual(len(snapshot.elements), 1)
-        self.assertEqual(snapshot.elements[0].text, "Sign In")
-        self.assertTrue(snapshot.elements[0].clickable)
-        desktop.windows.assert_not_called()
+        self.assertEqual({item.text for item in snapshot.elements}, {"Sign In", "DSP"})
+        self.assertEqual(
+            {item.window_title for item in snapshot.elements},
+            {"Active Browser", "Visible File Explorer"},
+        )
+        desktop.windows.assert_called_once_with(visible_only=True)
+
+    def test_ignores_minimized_windows_and_controls_outside_the_desktop(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from wave_app.perception import PerceptionEngine
+        from wave_app.screen_graph import ScreenSnapshot
+
+        control = Mock()
+        control.window_text.return_value = "Offscreen"
+        control.rectangle.return_value = SimpleNamespace(
+            left=1200, top=120, right=1400, bottom=156
+        )
+        control.element_info.control_type = "Button"
+        window = Mock()
+        window.window_text.return_value = "Minimized app"
+        window.rectangle.return_value = SimpleNamespace(
+            left=0, top=0, right=1000, bottom=800
+        )
+        window.descendants.return_value = [control]
+        desktop = Mock()
+        desktop.windows.return_value = [window]
+        fake_pywinauto = SimpleNamespace(Desktop=Mock(return_value=desktop))
+        engine = PerceptionEngine(SimpleNamespace(enable_windows_ui=True))
+        snapshot = ScreenSnapshot.create(1000, 800)
+
+        with patch("wave_app.perception.platform.system", return_value="Windows"), \
+             patch("wave_app.perception._get_active_window", return_value=None), \
+             patch("wave_app.perception._enumerate_application_windows", return_value=[
+                 {"title": "Minimized app", "minimized": True, "foreground": False}
+             ]), \
+             patch.dict("sys.modules", {"pywinauto": fake_pywinauto}):
+            engine._windows_ui(snapshot)
+
+        self.assertEqual(snapshot.elements, [])
 
 class EmptyEditableSurfaceTests(unittest.TestCase):
     def test_blank_edit_control_is_retained_for_empty_documents(self):
