@@ -161,6 +161,7 @@ def _requested_pointer_target(instruction: str) -> str:
         if not unquoted:
             return ""
         value = unquoted.group(1).strip()
+    value = re.sub(r"^(?:folder|directory|file|item)\s+", "", value, flags=re.IGNORECASE)
     value = re.sub(r"\s+(?:folder|directory|file|item)$", "", value, flags=re.IGNORECASE)
     return " ".join(value.casefold().split())
 
@@ -238,7 +239,11 @@ def resolve_pointer_action(
     # resolving any coordinates. This prevents a real but unrelated OCR label
     # (for example Sheffield) from passing merely because it exists on screen.
     requested_target = _requested_pointer_target(user_instruction)
-    if requested_target and " ".join(target.casefold().split()) != requested_target:
+    normalized_proposal = re.sub(
+        r"\s+(?:folder|directory|file|item)$", "", target, flags=re.IGNORECASE
+    )
+    normalized_proposal = " ".join(normalized_proposal.casefold().split())
+    if requested_target and normalized_proposal != requested_target:
         return {
             "status": "blocked",
             "reason": (
