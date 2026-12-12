@@ -162,7 +162,7 @@ def _requested_pointer_target(instruction: str) -> str:
             return ""
         value = unquoted.group(1).strip()
     value = re.sub(r"^(?:folder|directory|file|item)\s+", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"\s+(?:folder|directory|file|item)$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+(?:folder|directory|file|item|twice|two\s+times)$", "", value, flags=re.IGNORECASE)
     return " ".join(value.casefold().split())
 
 def resolve_pointer_action(
