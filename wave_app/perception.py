@@ -530,7 +530,11 @@ class PerceptionEngine:
         snapshot = ScreenSnapshot.create(width, height)
         snapshot.captured_at = capture_started_at
         snapshot.changed_percent = self._change_percent(frame)
-        self._windows_ui(snapshot)
+        # Keep the active perception path deliberately simple: one full virtual-
+        # desktop capture, then local Tesseract text + bounding boxes. UIA window
+        # enumeration is disabled here because it introduced competing labels,
+        # foreground-window decisions and incorrect target selection. The legacy
+        # helper remains available for isolated diagnostics/tests.
         self._ocr(frame, snapshot)
         self._capture_count += 1
         logger.info(
