@@ -141,7 +141,7 @@ WAVE_OCR_LANGUAGE=eng
 ```
 Keep Tesseract installed and make sure `TESSERACT_CMD` points to its executable. The panel's **Rescan now** button requests a scan immediately; if a scan is in progress, the request remains queued and the next scan starts without the normal polling delay. Check `logs/wave.log` for the panel rescan request, both OCR passes, detected text-region count and UI Automation count.
 
-The planner understands `double-click DSP`, `click DSP twice`, `click twice on DSP`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on an actionable, directly observed UI Automation item. WAVE asks for approval, re-captures after the control panel closes, verifies the same label and position, then sends two clicks. It does not infer a folder from OCR text alone.
+The planner understands `double-click DSP`, `click DSP twice`, `click twice on DSP`, `click two times on DSP`, and `open folder DSP`. Folder-open intent is planned as a double-click on a directly observed exact OCR text region or actionable UI Automation item. OCR supplies a coordinate hitbox, not proof that the text is semantically a folder. WAVE asks for approval, re-captures after the control panel closes, verifies the same label and position, then sends two clicks.
 
 ## Optional Gemini text reasoning
 
