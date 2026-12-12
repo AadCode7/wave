@@ -208,7 +208,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     )
     if semantic_edit_target:
         actual_label = "Editable text area"
-    if operation in {"click_text", "double_click", "right_click"} and target.get("role") == "text":
+    if operation in {"click_text", "double_click", "right_click"} and target.get("role") in {"text", "ui_control"}:
         direct_text_evidence = [
             item for item in target.get("evidence") or []
             if item.get("source") in {"ocr", "uia"}
