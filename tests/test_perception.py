@@ -231,6 +231,29 @@ class MultiPassOCRTests(unittest.TestCase):
         self.assertEqual(fake_tesseract.image_to_data.call_count, 2)
 
 
+class OCROnlyDesktopScanTests(unittest.TestCase):
+    def test_scan_once_does_not_enumerate_or_activate_windows(self):
+        import numpy as np
+        from unittest.mock import Mock, patch
+
+        from wave_app.perception import PerceptionEngine
+
+        engine = PerceptionEngine(SimpleNamespace())
+        engine.capture = Mock(return_value=(np.zeros((800, 1200, 3), dtype=np.uint8), 1200, 800))
+        engine._change_percent = Mock(return_value=0.0)
+        engine._windows_ui = Mock(side_effect=AssertionError("UIA must not run in OCR-only mode"))
+        engine._ocr = Mock()
+
+        with patch.object(engine, "_windows_ui") as windows_ui:
+            snapshot, frame = engine.scan_once()
+
+        windows_ui.assert_not_called()
+        engine._ocr.assert_called_once()
+        self.assertEqual(snapshot.screen_width, 1200)
+        self.assertEqual(snapshot.screen_height, 800)
+        self.assertEqual(frame.shape[:2], (800, 1200))
+        self.assertEqual(snapshot.application_windows, [])
+
 class ForcedScanRequestTests(unittest.TestCase):
     def test_scan_request_is_thread_safe_and_remains_pending_until_worker_consumes_it(self):
         from wave_app.perception import PerceptionWorker
