@@ -167,6 +167,7 @@ class EmptyEditableSurfaceTests(unittest.TestCase):
         control.element_info.control_type = "Edit"
         foreground = Mock()
         foreground.window_text.return_value = "Untitled - Notepad"
+        foreground.rectangle.return_value = SimpleNamespace(left=100, top=80, right=1000, bottom=700)
         foreground.descendants.return_value = [control]
         desktop = Mock()
         desktop.windows.return_value = [foreground]
