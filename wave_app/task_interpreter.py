@@ -68,33 +68,62 @@ def _fallback_actions(
             "position_hint": "",
             "target_kind": "",
         })
-    direct_type = re.fullmatch(
-        r"\s*type\s+(.+?)\s+into\s+(.+?)\s*[.!]?\s*",
-        instruction,
-        re.IGNORECASE,
-    )
-    elif direct_type:
-        typed_value, target_phrase = direct_type.groups()
-        typed_value = typed_value.strip().strip("\"'")
-        target_phrase = target_phrase.strip()
-        actions.append({
-            "operation": "type_text",
-            "target": target_phrase,
-            "target_phrase": target_phrase,
-            "value": typed_value,
-            "text_value": typed_value,
-            "key": "",
-            "direction": "",
-            "amount": 0,
-            "description": "Type the requested text",
-            "expected_outcome": "The requested text appears in the editable area",
-            "verb": "type",
-            "required_role": "input",
-            "position_hint": "",
-            "target_kind": "",
-        })
     else:
-        for item in _parse_actions(instruction):
+        direct_type = re.fullmatch(
+            r"\s*type\s+(.+?)\s+into\s+(.+?)\s*[.!]?\s*",
+            instruction,
+            re.IGNORECASE,
+        )
+        if direct_type:
+            typed_value, target_phrase = direct_type.groups()
+            typed_value = typed_value.strip().strip("\\\"'")
+            target_phrase = target_phrase.strip()
+            actions.append({
+                "operation": "type_text",
+                "target": target_phrase,
+                "target_phrase": target_phrase,
+                "value": typed_value,
+                "text_value": typed_value,
+                "key": "",
+                "direction": "",
+                "amount": 0,
+                "description": "Type the requested text",
+                "expected_outcome": "The requested text appears in the editable area",
+                "verb": "type",
+                "required_role": "input",
+                "position_hint": "",
+                "target_kind": "",
+            })
+        else:
+            for item in _parse_actions(instruction):
+                operation = item.get("operation", "select_control")
+                if operation == "inspect_element":
+                    continue
+                if operation == "focus_input":
+                    operation = "type_text" if item.get("text_value") else "focus_input"
+                if operation == "select_control":
+                    operation = "click"
+                if operation not in {"click", "double_click", "right_click", "scroll", "type_text", "focus_input"}:
+                    operation = "click"
+                target = item.get("target_phrase", "")
+                value = item.get("text_value", "")
+                actions.append({
+                    "operation": operation,
+                    "target": target,
+                    "target_phrase": target,
+                    "value": value,
+                    "text_value": value,
+                    "key": "",
+                    "direction": item.get("direction", ""),
+                    "amount": int(item.get("amount") or 0),
+                    "description": f"{item.get('verb', 'select')} {target}".strip(),
+                    "expected_outcome": "The requested visible control or field is acted on",
+                    "verb": item.get("verb", "click"),
+                    "required_role": item.get("required_role", "any"),
+                    "position_hint": item.get("position_hint", ""),
+                    "target_kind": item.get("target_kind", ""),
+                })
+
             operation = item.get("operation", "select_control")
             if operation == "inspect_element":
                 continue
