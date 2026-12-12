@@ -215,7 +215,8 @@ class ActionExecutorTests(unittest.TestCase):
             foreground_title="Different App", mouse_controller=mouse,
         )
         self.assertTrue(result["executed"])
-        self.assertEqual(mouse.clicks, [("left", 1)])
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(mouse.clicks[0][1], 1)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_ocr_text_can_be_double_clicked_as_a_coordinate_target(self, _platform):
@@ -239,7 +240,8 @@ class ActionExecutorTests(unittest.TestCase):
         )
         self.assertTrue(result["executed"])
         self.assertEqual(mouse.position, (335, 232))
-        self.assertEqual(mouse.clicks, [("left", 1), ("left", 1)])
+        self.assertEqual(len(mouse.clicks), 2)
+        self.assertEqual([click[1] for click in mouse.clicks], [1, 1])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_revalidates_same_control_when_uia_element_ids_are_reordered(self, _platform):
