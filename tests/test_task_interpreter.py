@@ -177,14 +177,13 @@ class TaskInterpreterTests(unittest.TestCase):
         actions = _fallback_actions("Type hello typing test into Notepad", model)
         self.assertFalse(any(item["operation"] == "activate_window" for item in actions))
 
-    def test_accepts_activation_for_an_exact_observed_background_window(self):
+    def test_rejects_activation_for_an_exact_observed_background_window(self):
         model = self.make_screen_model()
         model["capture"]["application_windows"] = [{"title": "Untitled - Notepad", "foreground": False}]
-        actions, _, _ = _normalise_actions({
-            "actions": [{"operation": "activate_window", "target": "Untitled - Notepad"}]
-        }, model)
-        self.assertEqual(actions[0]["operation"], "activate_window")
-        self.assertEqual(actions[0]["target_phrase"], "Untitled - Notepad")
+        with self.assertRaisesRegex(ValueError, "unsupported operation"):
+            _normalise_actions({
+                "actions": [{"operation": "activate_window", "target": "Untitled - Notepad"}]
+            }, model)
 
     def test_rejects_activation_for_an_unobserved_window(self):
         with self.assertRaisesRegex(ValueError, "exact observed title"):
@@ -208,16 +207,16 @@ class TaskInterpreterTests(unittest.TestCase):
                 "actions": [{"operation": "run_shell_command"}]
             })
 
-    def test_local_fallback_activates_named_background_app_before_typing(self):
+    def test_local_fallback_does_not_activate_named_background_app_before_typing(self):
         model = self.make_screen_model()
         model["capture"]["application_windows"] = [
             {"title": "Untitled - Notepad", "foreground": False}
         ]
         actions = _fallback_actions("Type hello typing test into Notepad", model)
-        self.assertEqual([item["operation"] for item in actions], ["activate_window", "type_text"])
-        self.assertEqual(actions[0]["target_phrase"], "Untitled - Notepad")
-        self.assertEqual(actions[1]["target_phrase"], "Editable text area")
-        self.assertEqual(actions[1]["text_value"], "hello typing test")
+        self.assertFalse(any(item["operation"] == "activate_window" for item in actions))
+        self.assertEqual(actions[0]["operation"], "type_text")
+        self.assertEqual(actions[0]["target_phrase"], "Editable text area")
+        self.assertEqual(actions[0]["text_value"], "hello typing test")
 
     def test_local_fallback_uses_notepad_canvas_when_uia_edit_is_absent(self):
         model = self.make_screen_model()
