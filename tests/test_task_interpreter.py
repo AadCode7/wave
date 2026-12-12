@@ -161,6 +161,22 @@ class TaskInterpreterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "application window title"):
             _normalise_actions({"actions": [{"operation": "click", "target": "Untitled - Notepad"}]}, model)
 
+    def test_rejects_activate_window_because_desktop_actions_use_visible_screen_targets(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{"title": "File Explorer", "foreground": False}]
+        with self.assertRaisesRegex(ValueError, "unsupported operation"):
+            _normalise_actions({
+                "actions": [{"operation": "activate_window", "target": "File Explorer"}]
+            }, model)
+
+    def test_fallback_does_not_insert_foreground_activation_before_typing(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [
+            {"title": "Untitled - Notepad", "foreground": False}
+        ]
+        actions = _fallback_actions("Type hello typing test into Notepad", model)
+        self.assertFalse(any(item["operation"] == "activate_window" for item in actions))
+
     def test_accepts_activation_for_an_exact_observed_background_window(self):
         model = self.make_screen_model()
         model["capture"]["application_windows"] = [{"title": "Untitled - Notepad", "foreground": False}]
