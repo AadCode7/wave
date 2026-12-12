@@ -396,10 +396,10 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
 
 
 _KEY_COMMAND = re.compile(
-    r"\\b(?:press|hit|tap)\\s+(?:the\\s+)?"
-    r"(CTRL\\+SHIFT\\+N|CTRL\\+L|CTRL\\+A|CTRL\\+C|CTRL\\+V|CTRL\\+X|CTRL\\+F|"
-    r"SHIFT\\+TAB|ALT\\+LEFT|ALT\\+RIGHT|ENTER|TAB|ESC|SPACE|BACKSPACE|DELETE|"
-    r"HOME|END|PAGEUP|PAGEDOWN|UP|DOWN|LEFT|RIGHT|F5)\\b",
+    r"\b(?:press|hit|tap)\s+(?:the\s+)?"
+    r"(CTRL\+SHIFT\+N|CTRL\+L|CTRL\+A|CTRL\+C|CTRL\+V|CTRL\+X|CTRL\+F|"
+    r"SHIFT\+TAB|ALT\+LEFT|ALT\+RIGHT|ENTER|TAB|ESC|SPACE|BACKSPACE|DELETE|"
+    r"HOME|END|PAGEUP|PAGEDOWN|UP|DOWN|LEFT|RIGHT|F5)\b",
     re.IGNORECASE,
 )
 
