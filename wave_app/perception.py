@@ -560,10 +560,48 @@ class PerceptionEngine:
                 pass
 
             focused = None
+            # Ask Windows which child HWND owns the keyboard focus. This is
+            # more reliable than assuming the foreground top-level window is
+            # itself the editable control.
             try:
-                focused = foreground.get_focus()
+                from ctypes import wintypes
+
+                user32 = ctypes.windll.user32
+                foreground_hwnd = int(user32.GetForegroundWindow() or 0)
+                process_id = wintypes.DWORD()
+                thread_id = int(user32.GetWindowThreadProcessId(
+                    foreground_hwnd, ctypes.byref(process_id)
+                )) if foreground_hwnd else 0
+
+                class GUITHREADINFO(ctypes.Structure):
+                    _fields_ = [
+                        ("cbSize", wintypes.DWORD),
+                        ("flags", wintypes.DWORD),
+                        ("hwndActive", wintypes.HWND),
+                        ("hwndFocus", wintypes.HWND),
+                        ("hwndCapture", wintypes.HWND),
+                        ("hwndMenuOwner", wintypes.HWND),
+                        ("hwndMoveSize", wintypes.HWND),
+                        ("hwndCaret", wintypes.HWND),
+                        ("rcCaret", wintypes.RECT),
+                    ]
+
+                if thread_id:
+                    focus_info = GUITHREADINFO()
+                    focus_info.cbSize = ctypes.sizeof(GUITHREADINFO)
+                    if user32.GetGUIThreadInfo(thread_id, ctypes.byref(focus_info)):
+                        focus_hwnd = int(focus_info.hwndFocus or 0)
+                        if focus_hwnd:
+                            focused = desktop.window(handle=focus_hwnd)
             except Exception as exc:
-                logger.debug("Could not inspect foreground focused control: %s", exc)
+                logger.debug("Win32 focused-control lookup failed: %s", exc)
+
+            if focused is None:
+                # Fallback for pywinauto backends that expose a focus wrapper.
+                try:
+                    focused = foreground.get_focus()
+                except Exception as exc:
+                    logger.debug("Could not inspect foreground focused control: %s", exc)
             if focused is None:
                 return
 
