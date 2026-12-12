@@ -73,12 +73,13 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["target_element_id"], "help_link")
         self.assertEqual(result["step"]["operation"], "click_text")
 
-    def test_rejects_ordinary_ocr_text_as_click_target(self):
+    def test_ocr_text_is_resolved_as_a_coordinate_click_target(self):
         model = self.make_model()
         model["elements"] = [model["elements"][2]]
         result = resolve_click_target(self.click("Terms and conditions"), model)
-        self.assertEqual(result["status"], "blocked")
-        self.assertIn("OCR-only text", result["reason"])
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "plain_ocr_text")
+        self.assertEqual(result["step"]["operation"], "click_text")
 
     def test_rejects_input_fields_as_click_targets(self):
         model = self.make_model()
