@@ -446,6 +446,27 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             for item in app_windows
         )
     )
+    if not notepad_is_foreground:
+        # A Notepad profile is valid only while Notepad is the foreground app.
+        # Do not let the generic fuzzy planner reuse that canvas for a different
+        # active application just because both labels contain a matching token.
+        editable = [
+            element for element in editable
+            if not (
+                str(element.get("element_type") or "").casefold() == "document_canvas"
+                and any(
+                    str(item.get("source") or "").casefold() == "app_profile"
+                    for item in (element.get("evidence") or []) if isinstance(item, dict)
+                )
+            )
+        ]
+        notepad_canvas = []
+        if not editable:
+            return {
+                "status": "blocked",
+                "reason": "The Notepad document canvas is not a valid target because Notepad is not the foreground application.",
+                "candidate_count": 0,
+            }
     if len(notepad_canvas) == 1 and notepad_is_foreground and (
         "notepad" in target.casefold()
         or target.casefold() == "notepad document canvas"
