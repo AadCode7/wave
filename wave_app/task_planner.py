@@ -125,13 +125,13 @@ def _parse_actions(instruction: str) -> list[dict[str, str]]:
             phrase = ""
             operation, role = "scroll", "any"
         elif verb in _RIGHT_CLICK_VERBS:
-            operation, role = "right_click", "interactive_control"
+            operation, role = "right_click", "any"
         elif verb in _INPUT_VERBS:
             operation, role = ("type_text" if text_value else "focus_input"), "input"
         elif verb in _DOUBLE_CLICK_VERBS or double_click_suffix or double_click_prefix or (
             verb in {"open", "launch"} and target_kind in {"folder", "directory"}
         ):
-            operation, role = "double_click", "interactive_control"
+            operation, role = "double_click", "any"
             if verb in {"open", "launch"} and target_kind in {"folder", "directory"}:
                 verb = "open folder"
         elif verb in _SELECT_VERBS:
@@ -285,7 +285,7 @@ def _match_action(
         evidence_sources.update(
             str(source).casefold() for source in (element.get("sources") or [])
         )
-        has_direct_click_evidence = bool(evidence_sources.intersection({"uia", "dom"}))
+        has_direct_click_evidence = bool(evidence_sources.intersection({"uia", "dom", "ocr"}))
         is_interactive_control = (
             role == "interactive_control"
             and bool(element.get("actionable"))
@@ -297,13 +297,18 @@ def _match_action(
             and action["operation"] in {"focus_input", "type_text", "inspect_element"}
         )
         is_visible_text_target = (
-            action["operation"] in {"select_control", "click_text"}
+            action["operation"] in {"select_control", "click_text", "double_click", "right_click"}
             and role in {"text", "ui_control"}
-            and bool(element.get("actionable"))
             and has_direct_click_evidence
             and bool(str(element.get("text") or "").strip())
+            and (
+                bool(element.get("actionable"))
+                or "ocr" in evidence_sources
+            )
         )
-        if action["operation"] in {"double_click", "right_click"} and not is_interactive_control:
+        if action["operation"] in {"double_click", "right_click"} and not (
+            is_interactive_control or is_visible_text_target
+        ):
             continue
         if not (is_interactive_control or is_input_target or is_visible_text_target):
             continue
