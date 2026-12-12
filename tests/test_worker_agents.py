@@ -81,6 +81,58 @@ class ClickTargetWorkerTests(unittest.TestCase):
         self.assertEqual(result["target_element_id"], "plain_ocr_text")
         self.assertEqual(result["step"]["operation"], "click_text")
 
+    def test_ocr_target_must_match_exactly_not_a_similar_folder_name(self):
+        model = self.make_model()
+        model["elements"] = [{
+            "id": "sheffield_folder",
+            "role": "text",
+            "element_type": "text",
+            "text": "Sheffield",
+            "bounds": {"x": 250, "y": 180, "width": 100, "height": 24},
+            "actionable": False,
+            "sources": ["ocr"],
+            "evidence": [{"id": "ocr_sheffield", "source": "ocr", "text": "Sheffield"}],
+        }]
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "schemas", "target_phrase": "schemas"},
+            "Double click schemas folder",
+            model,
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("No exact OCR match", result["reason"])
+
+    def test_ocr_target_selects_exact_match_when_similar_labels_are_present(self):
+        model = self.make_model()
+        model["elements"] = [
+            {
+                "id": "sheffield_folder",
+                "role": "text",
+                "element_type": "text",
+                "text": "Sheffield",
+                "bounds": {"x": 250, "y": 180, "width": 100, "height": 24},
+                "actionable": False,
+                "sources": ["ocr"],
+                "evidence": [{"id": "ocr_sheffield", "source": "ocr", "text": "Sheffield"}],
+            },
+            {
+                "id": "schemas_folder",
+                "role": "text",
+                "element_type": "text",
+                "text": "schemas",
+                "bounds": {"x": 420, "y": 180, "width": 90, "height": 24},
+                "actionable": False,
+                "sources": ["ocr"],
+                "evidence": [{"id": "ocr_schemas", "source": "ocr", "text": "schemas"}],
+            },
+        ]
+        result = resolve_pointer_action(
+            {"operation": "click", "target": "schemas", "target_phrase": "schemas"},
+            "Double click schemas folder",
+            model,
+        )
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "schemas_folder")
+
     def test_rejects_input_fields_as_click_targets(self):
         model = self.make_model()
         model["elements"] = [model["elements"][3]]
