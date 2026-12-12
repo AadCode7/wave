@@ -600,4 +600,4 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 
 ### Regression coverage
 - Added tests for explicit keyboard worker validation, key substitution rejection, allowlist rejection, LangGraph keyboard routing, local key-command parsing, approved Enter dispatch, pointer-position scrolling and blank Notepad canvas typing.
-- GitHub Actions validation is running for the implementation commits. Live Windows testing is still required; automated tests cannot prove that every target application accepts the simulated keyboard input or scroll event.
+- GitHub Actions run [48937527545](https://github.com/AadCode7/wave/actions/runs/48937527545) passed: Python compilation succeeded and all 197 unit tests passed. Live Windows testing is still required; automated tests cannot prove that every target application accepts the simulated keyboard input or scroll event.
