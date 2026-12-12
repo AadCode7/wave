@@ -358,7 +358,7 @@ class PerceptionEngine:
         restricted to the foreground window. Controls outside the captured
         desktop, minimized windows and empty non-editable nodes are discarded.
         """
-        if not self.config.enable_windows_ui or platform.system() != "Windows":
+        if not getattr(self.config, "enable_windows_ui", False) or platform.system() != "Windows":
             return
         try:
             from pywinauto import Desktop
