@@ -334,7 +334,12 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     # It grounds typing after the user has clicked into an otherwise blank field.
     focused_editable = [
         element for element in screen_model.get("elements") or []
-        if str(element.get("id") or "") == "uia_focused_editable"
+        if any(
+            isinstance(item, dict)
+            and str(item.get("id") or "") == "uia_focused_editable"
+            and str(item.get("source") or "").casefold() == "uia"
+            for item in (element.get("evidence") or [])
+        )
         and element.get("role") == "input"
         and element.get("actionable") is True
         and str(element.get("element_type") or "").casefold() == "edit"
@@ -347,7 +352,13 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         "", "editable text area", "focused text field", "current text field",
         "focused field", "current field", "text field", "input field",
     }
-    if len(focused_editable) == 1 and target.casefold() in generic_targets:
+    active_title_for_focus = " ".join(str(
+        (screen_model.get("capture") or {}).get("active_window") or ""
+    ).casefold().split())
+    target_is_foreground_app = bool(target) and target.casefold() in active_title_for_focus
+    if len(focused_editable) == 1 and (
+        target.casefold() in generic_targets or target_is_foreground_app
+    ):
         field = focused_editable[0]
         bounds = dict(field.get("bounds") or {})
         evidence_ids = [
