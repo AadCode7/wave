@@ -587,6 +587,39 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(result["amount"], 8)
 
 
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_scroll_uses_current_pointer_location_instead_of_forcing_screen_centre(self, _platform):
+        mouse = FakeMouse()
+        mouse.position = (420, 360)
+        result = execute_approved_step(
+            {"operation": "scroll", "direction": "down", "amount": 4},
+            self.model,
+            approved=True,
+            now=self.now,
+            foreground_title="Example App",
+            mouse_controller=mouse,
+        )
+        self.assertEqual(mouse.position, (420, 360))
+        self.assertEqual(mouse.scrolls, [(0, -4)])
+        self.assertEqual(result["scroll_position"], {"x": 420, "y": 360})
+
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_approved_enter_key_is_sent_to_keyboard_controller(self, _platform):
+        keyboard = FakeKeyboard()
+        result = execute_approved_step(
+            {"operation": "press_key", "key": "ENTER"},
+            self.model,
+            approved=True,
+            now=self.now,
+            foreground_title="Example App",
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["executed"])
+        self.assertEqual(result["key_sent"], "ENTER")
+        self.assertEqual(len(keyboard.pressed), 1)
+        self.assertEqual(keyboard.pressed, keyboard.released)
+
+
 class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
     def test_app_profile_canvas_is_revalidated_as_an_input_target(self):
         from wave_app.action_executor import _resolve_target
@@ -620,37 +653,6 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         self.assertEqual(target["y"], 556)
 
 
-    @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_scroll_uses_current_pointer_location_instead_of_forcing_screen_centre(self, _platform):
-        mouse = FakeMouse()
-        mouse.position = (420, 360)
-        result = execute_approved_step(
-            {"operation": "scroll", "direction": "down", "amount": 4},
-            self.model,
-            approved=True,
-            now=self.now,
-            foreground_title="Example App",
-            mouse_controller=mouse,
-        )
-        self.assertEqual(mouse.position, (420, 360))
-        self.assertEqual(mouse.scrolls, [(0, -4)])
-        self.assertEqual(result["scroll_position"], {"x": 420, "y": 360})
-
-    @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_approved_enter_key_is_sent_to_keyboard_controller(self, _platform):
-        keyboard = FakeKeyboard()
-        result = execute_approved_step(
-            {"operation": "press_key", "key": "ENTER"},
-            self.model,
-            approved=True,
-            now=self.now,
-            foreground_title="Example App",
-            keyboard_controller=keyboard,
-        )
-        self.assertTrue(result["executed"])
-        self.assertEqual(result["key_sent"], "ENTER")
-        self.assertEqual(len(keyboard.pressed), 1)
-        self.assertEqual(keyboard.pressed, keyboard.released)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_typing_into_semantic_notepad_document_canvas_executes(self, _platform):
@@ -682,7 +684,7 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         }
         mouse, keyboard = FakeMouse(), FakeKeyboard()
         result = execute_approved_step(
-            step, model, approved=True, now=self.now,
+            step, model, approved=True, now=datetime.now(timezone.utc),
             foreground_title="Notepad", mouse_controller=mouse,
             keyboard_controller=keyboard,
         )
