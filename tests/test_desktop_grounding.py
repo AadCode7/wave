@@ -8,6 +8,7 @@ from wave_app.action_executor import _resolve_target
 from wave_app.config import AppConfig
 from wave_app.perception import PerceptionEngine
 from wave_app.screen_graph import ScreenSnapshot
+from wave_app.screen_model import build_screen_model
 from wave_app.worker_agents import resolve_text_entry_action
 
 
@@ -97,6 +98,16 @@ class ForegroundEditableProbeTests(unittest.TestCase):
         self.assertEqual(snapshot.elements[0].element_type, "edit")
         self.assertEqual(snapshot.elements[0].bounds, (40, 50, 500, 300))
         self.assertEqual(snapshot.elements[0].source, "uia")
+
+        # The real screen-model builder replaces element IDs, so the worker
+        # must recognize the focused field through its preserved evidence ID.
+        model = build_screen_model(snapshot)
+        result = resolve_text_entry_action({
+            "operation": "type_text",
+            "text_value": "Focused field test",
+        }, model)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_label"], "Editable text area")
 
 
 class OcrCoordinateClickTests(unittest.TestCase):
