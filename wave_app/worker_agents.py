@@ -396,7 +396,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
 
 
 _KEY_COMMAND = re.compile(
-    r"\\b(?:press|hit|tap)\\s+(?:the\\s+)?([A-Za-z]+(?:\\s*\\+\\s*[A-Za-z]+)*)\\b",
+    r"\b(?:press|hit|tap)\s+(?:the\s+)?([A-Za-z]+(?:\s*\+\s*[A-Za-z]+)*)\b",
     re.IGNORECASE,
 )
 
