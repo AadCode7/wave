@@ -132,7 +132,7 @@ class TaskInterpreterTests(unittest.TestCase):
         }, model)
         self.assertEqual(actions[0]["target_phrase"], "Screen, sleep, & hibernate")
 
-    def test_click_canonicalization_ignores_non_actionable_text(self):
+    def test_click_canonicalization_can_use_ocr_text_as_coordinate_target(self):
         model = self.make_screen_model()
         model["elements"].append({
             "id": "ocr_power",
@@ -144,7 +144,7 @@ class TaskInterpreterTests(unittest.TestCase):
         })
         self.assertEqual(
             _canonical_visible_target("Power", "click", model),
-            "Power & battery",
+            "Power",
         )
 
     def test_visible_inventory_prioritises_observed_targets(self):
@@ -153,6 +153,7 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertTrue(inventory[0]["actionable"])
         self.assertIn("position", inventory[0])
         self.assertEqual(inventory[0]["bounds"], {"x": 300, "y": 240, "width": 420, "height": 42})
+        self.assertEqual(inventory[0]["sources"], ["uia"])
 
     def test_rejects_application_window_title_as_click_target(self):
         model = self.make_screen_model()
