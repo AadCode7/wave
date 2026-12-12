@@ -387,7 +387,7 @@ class PerceptionEngine:
                 except Exception:
                     title = ""
                 metadata = windows_by_title.get(title, {})
-                return (0 if metadata.get("foreground") else 1, title)
+                return 0 if metadata.get("foreground") else 1
 
             visible_windows = sorted(list(visible_windows or []), key=window_priority)
             screen_left, screen_top = 0, 0
