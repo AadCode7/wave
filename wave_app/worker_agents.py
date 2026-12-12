@@ -31,8 +31,6 @@ def build_clickable_screen_model(screen_model: dict[str, Any]) -> dict[str, Any]
     for element in screen_model.get("elements") or []:
         if str(element.get("role") or "") not in _CLICKABLE_ROLES:
             continue
-        if element.get("actionable") is not True:
-            continue
         label = " ".join(str(element.get("text") or "").split())
         if not label:
             continue
@@ -48,7 +46,13 @@ def build_clickable_screen_model(screen_model: dict[str, Any]) -> dict[str, Any]
             for item in (element.get("evidence") or [])
             if isinstance(item, dict)
         )
-        if not sources.intersection(_DIRECT_SOURCES):
+        # OCR does not prove semantic clickability, but it does provide a
+        # directly observed text hitbox that can be used for coordinate input.
+        if not sources.intersection(_DIRECT_SOURCES | {"ocr"}):
+            continue
+        if element.get("actionable") is not True and not (
+            str(element.get("role") or "") == "text" and "ocr" in sources
+        ):
             continue
         clickable_elements.append(element)
 
