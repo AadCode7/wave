@@ -112,7 +112,7 @@ The executor supports:
 - `scroll`: bounded scrolling in the foreground application
 - existing `select_control`, `double_click` and `click_text` actions
 
-Every action requires explicit approval. Foreground-window identity is checked for all actions; capture timestamp age is not checked. Targeted actions additionally require exact direct evidence, role, label and position. A `type_text` action must resolve to an input role, never merely a button or other interactive control. It clicks that verified input once before typing. Single-click and double-click actions use the centre of the revalidated hitbox and report the actual number of mouse clicks sent. Key-only and scroll actions do not invent a screen target; they are still gated by fresh capture, foreground identity and approval. The executor reports that input was sent, not that the application accepted it.
+Every action requires explicit approval. Foreground-window identity is checked for all actions; capture timestamp age is not checked. Targeted actions additionally require exact direct evidence, role, label and position. A `type_text` action must resolve to an input role, never merely a button or other interactive control. It clicks that verified input once before typing. Single-click and double-click actions use the centre of the revalidated hitbox and report the actual number of mouse clicks sent. Key-only and scroll actions do not invent a screen target; they are still gated by a valid Screen Model and explicit approval. The executor reports that input was sent, not that the application accepted it.
 
  
 ## Application context versus screen controls
@@ -201,7 +201,7 @@ Desktop open detection uses the Screen Model's desktop classification or a known
 
 The scroll executor sends the wheel event at the current mouse pointer location so the user can select the intended pane by positioning the pointer. If the pointer cannot be read or is outside the captured screen, it falls back to the screen centre.
 
-All operations continue through the existing approval prompt and ActionExecutor. The executor independently revalidates capture age, foreground application, target role, exact label, evidence and position. The worker cannot execute actions or bypass approval.
+All operations continue through the existing approval prompt and ActionExecutor. The executor independently revalidates the Screen Model, target role, exact label, evidence, original position and screen bounds. The worker cannot execute actions or bypass approval.
 
 
 ## Right-side control panel
