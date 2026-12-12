@@ -124,33 +124,7 @@ def _fallback_actions(
                     "target_kind": item.get("target_kind", ""),
                 })
 
-            operation = item.get("operation", "select_control")
-            if operation == "inspect_element":
-                continue
-            if operation == "focus_input":
-                operation = "type_text" if item.get("text_value") else "focus_input"
-            if operation == "select_control":
-                operation = "click"
-            if operation not in {"click", "double_click", "right_click", "scroll", "type_text", "focus_input"}:
-                operation = "click"
-            target = item.get("target_phrase", "")
-            value = item.get("text_value", "")
-            actions.append({
-                "operation": operation,
-                "target": target,
-                "target_phrase": target,
-                "value": value,
-                "text_value": value,
-                "key": "",
-                "direction": item.get("direction", ""),
-                "amount": int(item.get("amount") or 0),
-                "description": f"{item.get('verb', 'select')} {target}".strip(),
-                "expected_outcome": "The requested visible control or field is acted on",
-                "verb": item.get("verb", "click"),
-                "required_role": item.get("required_role", "any"),
-                "position_hint": item.get("position_hint", ""),
-                "target_kind": item.get("target_kind", ""),
-            })
+
 
     capture = (screen_model or {}).get("capture") or {}
     windows = capture.get("application_windows") or []
