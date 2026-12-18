@@ -119,8 +119,49 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
     screen_width, screen_height = screen.get("width", 0), screen.get("height", 0)
     max_distance = max(20.0, min(screen_width, screen_height) * 0.015)
 
+    visual_surface_target = (
+        operation in {"focus_input", "type_text"}
+        and step.get("grounding_method") == "label_to_nearby_input"
+        and bool(str(step.get("associated_label") or "").strip())
+        and proposed_label.casefold().startswith("visual input surface near:")
+    )
+
+    def visual_surface_is_grounded(item: dict[str, Any]) -> bool:
+        if not visual_surface_target or item.get("role") != "input" or not item.get("actionable"):
+            return False
+        bounds = item.get("bounds") or {}
+        label_text = " ".join(str(step.get("associated_label") or "").casefold().split())
+        if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+            return False
+        labels = []
+        for candidate in elements:
+            observed = " ".join(str(candidate.get("text") or "").casefold().split())
+            if observed != label_text or candidate.get("role") not in {"text", "ui_control", "interactive_control"}:
+                continue
+            sources = {str(source).casefold() for source in (candidate.get("sources") or [])}
+            sources.update(
+                str(entry.get("source") or "").casefold()
+                for entry in (candidate.get("evidence") or []) if isinstance(entry, dict)
+            )
+            if not sources.intersection({"uia", "dom", "ocr"}):
+                continue
+            label_bounds = candidate.get("bounds") or {}
+            if not all(type(label_bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+                continue
+            overlap = max(
+                0, min(bounds["x"] + bounds["width"], label_bounds["x"] + label_bounds["width"])
+                - max(bounds["x"], label_bounds["x"])
+            )
+            gap = abs(bounds["y"] - (label_bounds["y"] + label_bounds["height"]))
+            same_column = overlap > 0 or abs(bounds["x"] - label_bounds["x"]) <= max(28, label_bounds["width"] // 3)
+            if same_column and bounds["y"] >= label_bounds["y"] + label_bounds["height"] - 4 and gap <= max(100, label_bounds["height"] * 5):
+                labels.append(candidate)
+        return len(labels) == 1
+
     def label_matches(item: dict[str, Any]) -> bool:
         observed = " ".join(str(item.get("text") or "").split())
+        if visual_surface_is_grounded(item):
+            return True
         if (
             not observed
             and operation in {"focus_input", "type_text"}
@@ -213,6 +254,8 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         actual_label = "Editable text area"
     if semantic_document_target:
         actual_label = "Notepad document canvas"
+    if visual_surface_is_grounded(target):
+        actual_label = proposed_label
     ocr_coordinate_target = (
         operation == "select_control"
         and target.get("role") == "text"
@@ -258,7 +301,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
         direct_sources = {"ocr", "uia"} if operation in {"click_text", "double_click", "right_click"} else {"uia"}
-        direct_match = semantic_edit_target or semantic_document_target or any(
+        direct_match = semantic_edit_target or semantic_document_target or visual_surface_is_grounded(target) or any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
                 == proposed_label.casefold()
