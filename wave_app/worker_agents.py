@@ -412,6 +412,81 @@ def _typing_label_candidates(screen_model: dict[str, Any], label: str) -> list[d
     return best
 
 
+def _typing_control_candidates(screen_model: dict[str, Any]) -> list[dict[str, Any]]:
+    """Collect grounded edit controls from UIA/DOM, focused control, and app profiles."""
+    candidates = []
+    for element in screen_model.get("elements") or []:
+        if element.get("role") != "input" or element.get("actionable") is not True:
+            continue
+        kind = str(element.get("element_type") or "").casefold()
+        bounds = element.get("bounds") or {}
+        if kind not in {
+            "edit", "document", "document_canvas", "textbox", "input", "textarea",
+            "searchbox", "combobox", "rich_edit", "rich_edit_control",
+        }:
+            continue
+        if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+            continue
+        if bounds.get("width", 0) <= 0 or bounds.get("height", 0) <= 0:
+            continue
+        sources = {
+            str(item.get("source") or "").casefold()
+            for item in (element.get("evidence") or [])
+            if isinstance(item, dict)
+        }
+        sources.update(str(source).casefold() for source in (element.get("sources") or []))
+        focused = any(
+            isinstance(item, dict)
+            and str(item.get("id") or "") == "uia_focused_editable"
+            and str(item.get("source") or "").casefold() == "uia"
+            for item in (element.get("evidence") or [])
+        )
+        directly_grounded = (
+            ("uia" in sources and kind in {
+                "edit", "document", "document_canvas", "searchbox", "combobox",
+                "rich_edit", "rich_edit_control",
+            })
+            or ("dom" in sources and kind in {
+                "input", "textarea", "textbox", "edit", "searchbox", "combobox",
+            })
+            or ("app_profile" in sources and kind == "document_canvas")
+            or focused
+        )
+        if directly_grounded:
+            candidates.append(element)
+    return candidates
+
+
+def _typing_target_matches(element: dict[str, Any], target: str) -> bool:
+    """Match a requested app/field name to control metadata, not its label hitbox."""
+    wanted = " ".join(str(target or "").casefold().split())
+    if not wanted:
+        return False
+    metadata = [
+        str(element.get("text") or ""),
+        str(element.get("name") or ""),
+        str(element.get("automation_id") or ""),
+        str(element.get("element_type") or ""),
+        str(element.get("control_type") or ""),
+        str(element.get("placeholder") or ""),
+        str(element.get("help_text") or ""),
+    ]
+    evidence = element.get("evidence") or []
+    metadata.extend(
+        str(item.get("text") or "") for item in evidence if isinstance(item, dict)
+    )
+    normalized = [" ".join(value.casefold().split()) for value in metadata if value]
+    if wanted in normalized:
+        return True
+    # Generic destinations refer to the currently focused edit control.
+    return wanted in {
+        "text box", "textbox", "text field", "input field", "search box",
+        "searchbox", "search field", "message box", "editor", "document",
+        "document area", "text area", "editable area", "current field",
+        "focused field", "focused input", "focused textbox",
+    }
+
+
 def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     """Resolve typing only against directly observed editable controls."""
     operation = str(action.get("operation") or "").strip().casefold()
@@ -425,21 +500,15 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     if len(value) > 2000 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         return {"status": "blocked", "reason": "Text entry accepts up to 2,000 single-line characters.", "candidate_count": 0}
 
-    # This ID is emitted only by the foreground focused-control UIA probe.
-    # It grounds typing after the user has clicked into an otherwise blank field.
+    # Build a unified list of grounded typing surfaces. OCR text alone is
+    # deliberately excluded because it can be a nearby label, button or title.
+    editable = _typing_control_candidates(screen_model)
     focused_editable = [
-        element for element in screen_model.get("elements") or []
+        element for element in editable
         if any(
             isinstance(item, dict)
             and str(item.get("id") or "") == "uia_focused_editable"
             and str(item.get("source") or "").casefold() == "uia"
-            for item in (element.get("evidence") or [])
-        )
-        and element.get("role") == "input"
-        and element.get("actionable") is True
-        and str(element.get("element_type") or "").casefold() == "edit"
-        and any(
-            isinstance(item, dict) and str(item.get("source") or "").casefold() == "uia"
             for item in (element.get("evidence") or [])
         )
     ]
