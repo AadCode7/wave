@@ -478,6 +478,24 @@ def _typing_target_matches(element: dict[str, Any], target: str) -> bool:
     normalized = [" ".join(value.casefold().split()) for value in metadata if value]
     if wanted in normalized:
         return True
+    # UIA commonly exposes names such as SearchBox, EmailInput or
+    # MessageTextBox. Split camel-case and match semantic control tokens.
+    tokenized = [
+        " ".join(re.sub(r"([a-z])([A-Z])", r"\\1 \\2", value).casefold().split())
+        for value in metadata if value
+    ]
+    if any(wanted in value.split() for value in tokenized):
+        return True
+    control_kind = " ".join(str(element.get("element_type") or "").casefold().split())
+    aliases = {
+        "search": {"searchbox", "search field", "search input"},
+        "email": {"email input", "email textbox", "email field"},
+        "message": {"message input", "message textbox", "message field"},
+        "password": {"password input", "password textbox", "password field"},
+        "username": {"username input", "username textbox", "username field"},
+    }
+    if wanted in aliases and control_kind in aliases[wanted]:
+        return True
     # Generic destinations refer to the currently focused edit control.
     return wanted in {
         "text box", "textbox", "text field", "input field", "search box",
