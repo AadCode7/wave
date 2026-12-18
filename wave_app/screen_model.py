@@ -22,6 +22,22 @@ def _normalise_text(value: str) -> str:
     return re.sub(r"\s+", " ", (value or "").casefold()).strip()
 
 
+def _is_notepad_window(window: dict[str, Any]) -> bool:
+    """Recognize Notepad even when Windows omits its executable name.
+
+    Prefer executable identity. Packaged builds may expose the foreground
+    window through ApplicationFrameHost, or provide no process image name.
+    In those cases require the distinctive Notepad title suffix.
+    """
+    process_name = str(window.get("process_name") or "").casefold().strip()
+    if process_name in {"notepad.exe", "notepadapp.exe"}:
+        return True
+    if process_name not in {"", "applicationframehost.exe"}:
+        return False
+    title = " ".join(str(window.get("title") or "").split())
+    return bool(re.search(r"(?:^|[-–—]\\s*)notepad(?:$|\\s|\\()", title, re.IGNORECASE))
+
+
 def _bounds(element) -> dict[str, int]:
     x, y, width, height = element.bounds
     return {"x": int(x), "y": int(y), "width": int(width), "height": int(height)}
@@ -278,7 +294,7 @@ def build_screen_model(snapshot) -> dict[str, Any]:
     # application profile, not a generic guess that every window is editable.
     foreground_windows = [
         item for item in (getattr(snapshot, "application_windows", []) or [])
-        if item.get("foreground") and str(item.get("process_name") or "").casefold() == "notepad.exe"
+        if item.get("foreground") and _is_notepad_window(item)
     ]
     if foreground_windows and not any(
         item.get("role") == "input"
