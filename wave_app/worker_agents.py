@@ -691,10 +691,15 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     notepad_canvas = [
         element for element in editable
         if str(element.get("element_type") or "").casefold() == "document_canvas"
-        and "app_profile" in {
-            str(item.get("source") or "").casefold()
-            for item in (element.get("evidence") or []) if isinstance(item, dict)
-        }
+        and (
+            "app_profile" in {
+                str(item.get("source") or "").casefold()
+                for item in (element.get("evidence") or []) if isinstance(item, dict)
+            }
+            or "app_profile" in {
+                str(source).casefold() for source in (element.get("sources") or [])
+            }
+        )
     ]
     active_title = " ".join(str(
         (screen_model.get("capture") or {}).get("active_window") or ""
@@ -716,9 +721,14 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             element for element in editable
             if not (
                 str(element.get("element_type") or "").casefold() == "document_canvas"
-                and any(
-                    str(item.get("source") or "").casefold() == "app_profile"
-                    for item in (element.get("evidence") or []) if isinstance(item, dict)
+                and (
+                    any(
+                        str(item.get("source") or "").casefold() == "app_profile"
+                        for item in (element.get("evidence") or []) if isinstance(item, dict)
+                    )
+                    or "app_profile" in {
+                        str(source).casefold() for source in (element.get("sources") or [])
+                    }
                 )
             )
         ]
