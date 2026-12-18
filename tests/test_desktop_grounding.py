@@ -69,6 +69,58 @@ class FocusedTypingGroundingTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
 
 
+class SmartTypingSurfaceTests(unittest.TestCase):
+    def make_element(self, element_id, kind, text, x=100, y=100, width=300, height=35, name="", automation_id="", source="uia"):
+        return {
+            "id": element_id, "role": "input", "element_type": kind, "text": text,
+            "name": name, "automation_id": automation_id,
+            "bounds": {"x": x, "y": y, "width": width, "height": height},
+            "actionable": True, "sources": [source],
+            "evidence": [{"id": element_id + "_evidence", "source": source, "text": text}],
+        }
+
+    def resolve(self, element, target, value="sample text", active="Mail App"):
+        return resolve_text_entry_action({
+            "operation": "type_text", "target": target, "target_phrase": target,
+            "text_value": value,
+        }, {"capture": {"active_window": active}, "elements": [element]})
+
+    def test_named_searchbox_resolves_by_control_type(self):
+        element = self.make_element("search", "searchbox", "", automation_id="SearchBox")
+        result = self.resolve(element, "Search")
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "search")
+
+    def test_named_textbox_resolves_by_accessible_name(self):
+        element = self.make_element("email", "edit", "", name="Email address")
+        result = self.resolve(element, "Email address", "test@example.com")
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "email")
+
+    def test_generic_current_field_uses_observed_focus(self):
+        element = self.make_element("focused", "edit", "")
+        element["evidence"] = [
+            {"id": "uia_focused_editable", "source": "uia", "text": ""},
+            {"id": "focused_evidence", "source": "uia", "text": ""},
+        ]
+        result = self.resolve(element, "focused field", "hello")
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "focused")
+
+    def test_ocr_only_region_never_becomes_typing_target(self):
+        element = self.make_element("ocr", "textbox", "", source="ocr")
+        result = self.resolve(element, "Search")
+        self.assertEqual(result["status"], "blocked")
+
+    def test_two_searchboxes_matching_same_name_are_blocked(self):
+        first = self.make_element("search_one", "searchbox", "", automation_id="Search")
+        second = self.make_element("search_two", "searchbox", "", automation_id="Search", x=500)
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Search", "text_value": "query",
+        }, {"capture": {"active_window": "Browser"}, "elements": [first, second]})
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("will not guess", result["reason"])
+
 class LabelToInputGroundingTests(unittest.TestCase):
     def make_model(self, fields):
         return {
