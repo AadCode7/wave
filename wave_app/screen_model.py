@@ -35,7 +35,7 @@ def _is_notepad_window(window: dict[str, Any]) -> bool:
     if process_name not in {"", "applicationframehost.exe"}:
         return False
     title = " ".join(str(window.get("title") or "").split())
-    return bool(re.search(r"(?:^|[-–—]\\s*)notepad(?:$|\\s|\\()", title, re.IGNORECASE))
+    return bool(re.search(r"(?:^|[-–—]\s*)notepad(?:$|\s|\()", title, re.IGNORECASE))
 
 
 def _bounds(element) -> dict[str, int]:
