@@ -547,7 +547,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
                 if isinstance(item, dict) and item.get("id")
             ]
             bounds = dict(field.get("bounds") or {})
-            field_label = str(field.get("text") or target)
+            field_label = str(field.get("text") or f"Visual input surface near: {target}")
             step = {
                 "operation": operation,
                 "target_element_id": str(field.get("id") or ""),
@@ -555,6 +555,8 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
                 "target_bounds": bounds,
                 "evidence_ids": evidence_ids,
                 "text_value": value,
+                "grounding_method": "label_to_nearby_input",
+                "associated_label": target,
             }
             normalized = {
                 **action,
@@ -572,7 +574,14 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
                 "target_element_id": step["target_element_id"],
                 "target_label": field_label,
                 "target_role": "input",
-                "screen_model": {**screen_model, "elements": [field]},
+                "screen_model": {
+                    **screen_model,
+                    "elements": [field] + [
+                        element for element in (screen_model.get("elements") or [])
+                        if " ".join(str(element.get("text") or "").casefold().split())
+                        == " ".join(target.casefold().split())
+                    ],
+                },
                 "step": step,
                 "action": normalized,
                 "grounding_method": "label_to_nearby_input",
