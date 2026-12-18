@@ -785,6 +785,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             "target_bounds": bounds,
             "evidence_ids": evidence_ids,
             "text_value": value,
+            "grounding_method": "notepad_document_canvas",
         }
         normalized = {
             **action,
@@ -805,6 +806,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             "screen_model": {**screen_model, "elements": [canvas]},
             "step": step,
             "action": normalized,
+            "grounding_method": "notepad_document_canvas",
         }
 
     projected = dict(screen_model)
