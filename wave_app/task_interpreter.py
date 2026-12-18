@@ -615,6 +615,7 @@ class GeminiTaskDecomposer:
                 "actions": actions,
                 "warning": "",
                 "goal_complete": goal_complete,
+                "typing_intent_enforced": bool(explicit_typing),
             }
         except GeminiRateLimitError as exc:
             logger.warning("Gemini task supervisor rate limited: %s", exc)
