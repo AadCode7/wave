@@ -596,6 +596,13 @@ class GeminiTaskDecomposer:
                 )
             parsed = json.loads(response_text)
             actions, summary, goal_complete = _normalise_actions(parsed, screen_model)
+            if explicit_typing:
+                # User's explicit typing command takes precedence over a
+                # model-proposed click on a matching static label.
+                actions = fallback
+                goal_complete = False
+                parsed["goal_summary"] = parsed.get("goal_summary") or instruction
+                parsed["typing_intent_enforced"] = True
             logger.info(
                 "Supervisor selected next action: source=gemini action=%s complete=%s summary=%s",
                 actions[0]["operation"] if actions else "none",
