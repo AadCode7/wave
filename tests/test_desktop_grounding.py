@@ -69,6 +69,63 @@ class FocusedTypingGroundingTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
 
 
+class LabelToInputGroundingTests(unittest.TestCase):
+    def make_model(self, fields):
+        return {
+            "capture": {"active_window": "Mail App"},
+            "elements": fields,
+        }
+
+    def element(self, element_id, role, kind, text, x, y, width, height):
+        source = "uia"
+        return {
+            "id": element_id,
+            "role": role,
+            "element_type": kind,
+            "text": text,
+            "bounds": {"x": x, "y": y, "width": width, "height": height},
+            "actionable": role == "input",
+            "evidence": [{"id": element_id + "_evidence", "source": source, "text": text}],
+        }
+
+    def test_email_label_resolves_to_input_below_not_label_bounds(self):
+        model = self.make_model([
+            self.element("email_label", "text", "Text", "Email", 100, 100, 70, 22),
+            self.element("email_box", "input", "Edit", "", 100, 130, 320, 36),
+        ])
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Email",
+            "text_value": "aadit@example.com",
+        }, model)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "email_box")
+        self.assertEqual(result["step"]["target_bounds"], model["elements"][1]["bounds"])
+        self.assertEqual(result["step"]["text_value"], "aadit@example.com")
+        self.assertEqual(result["grounding_method"], "label_to_nearby_input")
+
+    def test_label_does_not_resolve_to_button_or_ocr_only_region(self):
+        model = self.make_model([
+            self.element("email_label", "text", "Text", "Email", 100, 100, 70, 22),
+            self.element("email_button", "interactive_control", "Button", "Email", 100, 130, 120, 36),
+        ])
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Email", "text_value": "x",
+        }, model)
+        self.assertEqual(result["status"], "blocked")
+
+    def test_duplicate_nearby_inputs_are_not_guessed(self):
+        model = self.make_model([
+            self.element("email_label", "text", "Text", "Email", 100, 100, 70, 22),
+            self.element("input_one", "input", "Edit", "", 100, 130, 320, 36),
+            self.element("input_two", "input", "Edit", "", 100, 135, 320, 36),
+        ])
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Email", "text_value": "x",
+        }, model)
+        self.assertEqual(result["status"], "blocked")
+        self.assertGreater(result["candidate_count"], 1)
+
+
 class ForegroundEditableProbeTests(unittest.TestCase):
     def test_probe_adds_only_the_currently_focused_editable_control(self):
         focused = SimpleNamespace(
