@@ -327,22 +327,29 @@ def _typing_label_candidates(screen_model: dict[str, Any], label: str) -> list[d
     wanted = " ".join(str(label or "").casefold().split())
     if not wanted:
         return []
-    elements = [
-        element for element in (screen_model.get("elements") or [])
-        if element.get("role") == "input"
-        and element.get("actionable") is True
-        and str(element.get("element_type") or "").casefold()
-        in {"edit", "document", "textbox", "input", "textarea"}
-        and all(type((element.get("bounds") or {}).get(key)) is int
-                for key in ("x", "y", "width", "height"))
-        and (element.get("bounds") or {}).get("width", 0) > 0
-        and (element.get("bounds") or {}).get("height", 0) > 0
-        and any(
-            str(item.get("source") or "").casefold() in {"uia", "dom"}
+    elements = []
+    for element in (screen_model.get("elements") or []):
+        if element.get("role") != "input" or element.get("actionable") is not True:
+            continue
+        kind = str(element.get("element_type") or "").casefold()
+        bounds = element.get("bounds") or {}
+        if kind not in {"edit", "document", "textbox", "input", "textarea"}:
+            continue
+        if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+            continue
+        if bounds.get("width", 0) <= 0 or bounds.get("height", 0) <= 0:
+            continue
+        sources = {
+            str(item.get("source") or "").casefold()
             for item in (element.get("evidence") or [])
             if isinstance(item, dict)
-        )
-    ]
+        }
+        sources.update(str(source).casefold() for source in (element.get("sources") or []))
+        # Screen-model normalization can merge OCR/UIA evidence. Trust the
+        # original source list rather than requiring one evidence item only.
+        if not sources.intersection({"uia", "dom"}):
+            continue
+        elements.append(element)
     labels = [
         element for element in (screen_model.get("elements") or [])
         if " ".join(str(element.get("text") or "").casefold().split()) == wanted
