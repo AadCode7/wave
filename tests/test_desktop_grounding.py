@@ -266,5 +266,32 @@ class OcrCoordinateClickTests(unittest.TestCase):
         self.assertEqual(target["y"], 192)
 
 
+    def test_visual_label_can_ground_nonstandard_uia_pane_as_typing_surface(self):
+        # Some Windows/browser controls expose their input area as Pane or
+        # Custom rather than Edit/TextBox. The label + nearby rectangle still
+        # identifies a plausible focus target; executor clicks it before typing.
+        label = {
+            "id": "search_label", "role": "text", "element_type": "text",
+            "text": "Search", "bounds": {"x": 100, "y": 80, "width": 70, "height": 24},
+            "actionable": False, "sources": ["uia"],
+            "evidence": [{"id": "search_label_evidence", "source": "uia", "text": "Search"}],
+        }
+        surface = {
+            "id": "search_surface", "role": "input", "element_type": "pane",
+            "text": "", "name": "", "automation_id": "SearchSurface",
+            "bounds": {"x": 100, "y": 110, "width": 420, "height": 38},
+            "actionable": True, "sources": ["uia"],
+            "evidence": [{"id": "search_surface_evidence", "source": "uia", "text": ""}],
+        }
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Search",
+            "target_phrase": "Search", "text_value": "machine learning",
+        }, {"capture": {"active_window": "Browser"}, "elements": [label, surface]})
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "search_surface")
+        self.assertEqual(result["grounding_method"], "label_to_nearby_input")
+        self.assertEqual(result["step"]["target_bounds"], surface["bounds"])
+
+
 if __name__ == "__main__":
     unittest.main()
