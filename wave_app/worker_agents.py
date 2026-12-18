@@ -633,6 +633,57 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
             "candidate_count": 0,
         }
 
+    # If the user named a specific input by its UIA/DOM metadata (e.g.
+    # Search, Email, Message), match that control directly before trying
+    # label-to-nearby-field geometry. Never use a static label's own bounds.
+    direct_named = [
+        element for element in editable
+        if target and _typing_target_matches(element, target)
+    ]
+    if len(direct_named) == 1:
+        field = direct_named[0]
+        evidence_ids = [
+            str(item.get("id")) for item in (field.get("evidence") or [])
+            if isinstance(item, dict) and item.get("id")
+        ]
+        bounds = dict(field.get("bounds") or {})
+        field_label = str(field.get("text") or target)
+        step = {
+            "operation": operation,
+            "target_element_id": str(field.get("id") or ""),
+            "target_label": field_label,
+            "target_bounds": bounds,
+            "evidence_ids": evidence_ids,
+            "text_value": value,
+        }
+        normalized = {
+            **action,
+            "operation": operation,
+            "target": field_label,
+            "target_phrase": field_label,
+            "text_value": value,
+            "value": value,
+            "required_role": "input",
+        }
+        return {
+            "status": "resolved",
+            "reason": "",
+            "candidate_count": 1,
+            "target_element_id": step["target_element_id"],
+            "target_label": field_label,
+            "target_role": "input",
+            "screen_model": {**screen_model, "elements": [field]},
+            "step": step,
+            "action": normalized,
+            "grounding_method": "direct_input_metadata",
+        }
+    if len(direct_named) > 1:
+        return {
+            "status": "blocked",
+            "reason": f"Several editable controls match '{target}'. WAVE will not guess which one to use.",
+            "candidate_count": len(direct_named),
+        }
+
     # A verified Notepad process gets a semantic document-canvas target even
     # when Windows UI Automation exposes no Edit/Document node. In that case,
     # the application profile is the grounding evidence: click inside the
