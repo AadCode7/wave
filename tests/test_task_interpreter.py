@@ -372,6 +372,16 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["text_value"], "hello")
 
 
+    def test_explicit_typing_intent_extracts_exact_value_and_label(self):
+        from wave_app.task_interpreter import _explicit_typing_intent
+        result = _explicit_typing_intent('Type "Aadit Test" in Email')
+        self.assertEqual(result, {"value": "Aadit Test", "label": "Email"})
+
+    def test_explicit_typing_intent_handles_enter_text_in_field(self):
+        from wave_app.task_interpreter import _explicit_typing_intent
+        result = _explicit_typing_intent("Enter aadit@example.com into Email")
+        self.assertEqual(result, {"value": "aadit@example.com", "label": "Email"})
+
     def test_local_fallback_parses_type_text_in_notepad(self):
         model = self.make_screen_model()
         model["capture"]["active_window"] = "Untitled - Notepad"
