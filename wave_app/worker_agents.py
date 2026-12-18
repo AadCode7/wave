@@ -317,6 +317,90 @@ def resolve_pointer_action(
 
 
 
+def _typing_label_candidates(screen_model: dict[str, Any], label: str) -> list[dict[str, Any]]:
+    """Return directly observed input candidates matching a form label.
+
+    A label such as Email is commonly a separate StaticText/label element.
+    Resolve it to a nearby editable control using UIA relationships and
+    geometry, never by clicking the label or treating it as the input itself.
+    """
+    wanted = " ".join(str(label or "").casefold().split())
+    if not wanted:
+        return []
+    elements = [
+        element for element in (screen_model.get("elements") or [])
+        if element.get("role") == "input"
+        and element.get("actionable") is True
+        and str(element.get("element_type") or "").casefold()
+        in {"edit", "document", "textbox", "input", "textarea"}
+        and all(type((element.get("bounds") or {}).get(key)) is int
+                for key in ("x", "y", "width", "height"))
+        and (element.get("bounds") or {}).get("width", 0) > 0
+        and (element.get("bounds") or {}).get("height", 0) > 0
+        and any(
+            str(item.get("source") or "").casefold() in {"uia", "dom"}
+            for item in (element.get("evidence") or [])
+            if isinstance(item, dict)
+        )
+    ]
+    labels = [
+        element for element in (screen_model.get("elements") or [])
+        if " ".join(str(element.get("text") or "").casefold().split()) == wanted
+        and element.get("role") in {"text", "ui_control", "interactive_control"}
+        and any(
+            str(item.get("source") or "").casefold() in {"uia", "dom"}
+            for item in (element.get("evidence") or [])
+            if isinstance(item, dict)
+        )
+    ]
+    if not elements or not labels:
+        return []
+
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for field in elements:
+        fb = field["bounds"]
+        fx, fy = fb["x"] + fb["width"] / 2, fb["y"] + fb["height"] / 2
+        for label_element in labels:
+            lb = label_element["bounds"]
+            lx, ly = lb["x"] + lb["width"] / 2, lb["y"] + lb["height"] / 2
+            horizontal_overlap = max(
+                0, min(fb["x"] + fb["width"], lb["x"] + lb["width"])
+                - max(fb["x"], lb["x"])
+            )
+            vertical_gap = min(
+                abs(fb["y"] - (lb["y"] + lb["height"])),
+                abs(lb["y"] - (fb["y"] + fb["height"])),
+            )
+            horizontal_gap = min(
+                abs(fb["x"] - (lb["x"] + lb["width"])),
+                abs(lb["x"] - (fb["x"] + fb["width"])),
+            )
+            # Prefer the common form layout: label directly above a textbox
+            # with aligned left edges or overlapping horizontal span.
+            same_column = horizontal_overlap > 0 or abs(fb["x"] - lb["x"]) <= max(28, lb["width"] // 3)
+            below_label = fb["y"] >= lb["y"] + lb["height"] - 4
+            close = vertical_gap <= max(100, lb["height"] * 5) if same_column else horizontal_gap <= 90
+            if not (same_column and below_label and close):
+                continue
+            distance = abs(fb["y"] - (lb["y"] + lb["height"])) + abs(fb["x"] - lb["x"]) * 0.25
+            scored.append((distance, field))
+
+    if not scored:
+        return []
+    scored.sort(key=lambda item: item[0])
+    best_distance = scored[0][0]
+    best = []
+    seen_ids = set()
+    for distance, field in scored:
+        if distance > best_distance + 12:
+            break
+        field_id = str(field.get("id") or "")
+        if field_id not in seen_ids:
+            best.append(field)
+            seen_ids.add(field_id)
+    return best
+
+
 def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     """Resolve typing only against directly observed editable controls."""
     operation = str(action.get("operation") or "").strip().casefold()
@@ -352,6 +436,53 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         "", "editable text area", "focused text field", "current text field",
         "focused field", "current field", "text field", "input field",
     }
+    # A form field is often named by a separate label above it (e.g. Email).
+    # Map that label to the nearby real input; never click/type into the label.
+    if target and target.casefold() not in generic_targets:
+        label_candidates = _typing_label_candidates(screen_model, target)
+        if len(label_candidates) == 1:
+            field = label_candidates[0]
+            evidence_ids = [
+                str(item.get("id")) for item in (field.get("evidence") or [])
+                if isinstance(item, dict) and item.get("id")
+            ]
+            bounds = dict(field.get("bounds") or {})
+            field_label = str(field.get("text") or target)
+            step = {
+                "operation": operation,
+                "target_element_id": str(field.get("id") or ""),
+                "target_label": field_label,
+                "target_bounds": bounds,
+                "evidence_ids": evidence_ids,
+                "text_value": value,
+            }
+            normalized = {
+                **action,
+                "operation": operation,
+                "target": field_label,
+                "target_phrase": field_label,
+                "text_value": value,
+                "value": value,
+                "required_role": "input",
+            }
+            return {
+                "status": "resolved",
+                "reason": "",
+                "candidate_count": 1,
+                "target_element_id": step["target_element_id"],
+                "target_label": field_label,
+                "target_role": "input",
+                "screen_model": {**screen_model, "elements": [field]},
+                "step": step,
+                "action": normalized,
+                "grounding_method": "label_to_nearby_input",
+            }
+        if len(label_candidates) > 1:
+            return {
+                "status": "blocked",
+                "reason": f"Several editable fields appear near the label '{target}'. WAVE needs a clearer target.",
+                "candidate_count": len(label_candidates),
+            }
     active_title_for_focus = " ".join(str(
         (screen_model.get("capture") or {}).get("active_window") or ""
     ).casefold().split())
