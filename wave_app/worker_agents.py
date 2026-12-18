@@ -354,10 +354,14 @@ def _typing_label_candidates(screen_model: dict[str, Any], label: str) -> list[d
         element for element in (screen_model.get("elements") or [])
         if " ".join(str(element.get("text") or "").casefold().split()) == wanted
         and element.get("role") in {"text", "ui_control", "interactive_control"}
-        and any(
-            str(item.get("source") or "").casefold() in {"uia", "dom"}
-            for item in (element.get("evidence") or [])
-            if isinstance(item, dict)
+        and (
+            bool(set(str(source).casefold() for source in (element.get("sources") or []))
+                .intersection({"uia", "dom"}))
+            or any(
+                str(item.get("source") or "").casefold() in {"uia", "dom"}
+                for item in (element.get("evidence") or [])
+                if isinstance(item, dict)
+            )
         )
     ]
     if not elements or not labels:
