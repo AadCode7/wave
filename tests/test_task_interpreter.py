@@ -372,6 +372,39 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["text_value"], "hello")
 
 
+    def test_explicit_typing_intent_overrides_gemini_click_on_label(self):
+        config = AppConfig(enable_gemini=True, gemini_api_key="test-key", gemini_model="test-text-model")
+        response_payload = {
+            "candidates": [{
+                "content": {"parts": [{"text": json.dumps({
+                    "goal_summary": "Fill the email form",
+                    "goal_complete": False,
+                    "actions": [{"operation": "click", "target": "Email"}],
+                })}]}
+            }]
+        }
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(response_payload).encode("utf-8")
+        response.__exit__.return_value = False
+        model = self.make_screen_model()
+        model["elements"] = [{
+            "id": "email_label", "role": "text", "element_type": "Text",
+            "text": "Email", "bounds": {"x": 100, "y": 100, "width": 70, "height": 22},
+            "actionable": False, "sources": ["uia"],
+            "evidence": [{"id": "label", "source": "uia", "text": "Email"}],
+        }]
+        with (
+            patch("wave_app.task_interpreter.build_gemini_request", side_effect=lambda payload, key, model: payload),
+            patch("wave_app.task_interpreter.open_gemini_url", return_value=response),
+        ):
+            result = GeminiTaskDecomposer(config).decompose(
+                "Type aadit@example.com in Email", model,
+            )
+        self.assertEqual(result["actions"][0]["operation"], "type_text")
+        self.assertEqual(result["actions"][0]["target"], "Email")
+        self.assertEqual(result["actions"][0]["text_value"], "aadit@example.com")
+        self.assertTrue(result.get("typing_intent_enforced", False))
+
     def test_explicit_typing_intent_extracts_exact_value_and_label(self):
         from wave_app.task_interpreter import _explicit_typing_intent
         result = _explicit_typing_intent('Type "Aadit Test" in Email')
