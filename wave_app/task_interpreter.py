@@ -168,6 +168,25 @@ def _fallback_actions(
             break
     return actions[:_MAX_FALLBACK_ACTIONS]
 
+def _explicit_typing_intent(instruction: str) -> dict[str, str] | None:
+    """Extract exact user text and the named input label before model supervision."""
+    import re
+
+    text = " ".join(str(instruction or "").split())
+    patterns = [
+        r"\b(?:type|enter|write|input|fill\s+in)\s+['\"](.+?)['\"]\s+(?:in|into|to)\s+(?:the\s+)?(.+?)\s*[.!?]?$",
+        r"\b(?:type|enter|write|input|fill\s+in)\s+(.+?)\s+(?:in|into|to)\s+(?:the\s+)?(.+?)\s*[.!?]?$",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if not match:
+            continue
+        value, label = (part.strip().strip("\\\"'") for part in match.groups())
+        if value and label and len(value) <= 2000:
+            return {"value": value, "label": label}
+    return None
+
+
 def _normalise_label(value: str) -> str:
     return " ".join(str(value or "").casefold().split())
 
@@ -437,11 +456,31 @@ class GeminiTaskDecomposer:
         grounding_feedback: str = "",
         screen_context: str = "",
     ) -> dict[str, Any]:
+        explicit_typing = _explicit_typing_intent(instruction)
         fallback = (
             list(fallback_actions[:1])
             if fallback_actions
             else _fallback_actions(instruction, screen_model)
         )
+        # Preserve the user's exact text and named field even if the model
+        # confuses a nearby static label with the textbox or proposes a click.
+        if explicit_typing:
+            fallback = [{
+                "operation": "type_text",
+                "target": explicit_typing["label"],
+                "target_phrase": explicit_typing["label"],
+                "value": explicit_typing["value"],
+                "text_value": explicit_typing["value"],
+                "key": "",
+                "direction": "",
+                "amount": 0,
+                "description": "Type the exact requested text into the named field",
+                "expected_outcome": "The exact text appears in the editable field associated with the named label",
+                "verb": "type",
+                "required_role": "input",
+                "position_hint": "",
+                "target_kind": "label_associated_input",
+            }]
         if not self.config.gemini_ready:
             return {
                 "source": "local_fallback",
