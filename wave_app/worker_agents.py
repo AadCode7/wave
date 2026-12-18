@@ -331,10 +331,15 @@ def _typing_label_candidates(screen_model: dict[str, Any], label: str) -> list[d
     for element in (screen_model.get("elements") or []):
         if element.get("role") != "input" or element.get("actionable") is not True:
             continue
-        kind = str(element.get("element_type") or "").casefold()
-        bounds = element.get("bounds") or {}
-        if kind not in {"edit", "document", "textbox", "input", "textarea"}:
+        kind = str(element.get("element_type") or element.get("control_type") or "").casefold()
+        # UIA frequently reports visually editable surfaces as Pane, Custom,
+        # Group or an unnamed container. For label-to-field association, accept
+        # those non-button UIA/DOM surfaces too; semantic type alone is not a
+        # reliable indicator of editability. The later geometry + label match
+        # and click-to-focus workflow supplies the stronger grounding.
+        if kind in {"button", "hyperlink", "menuitem", "tab", "listitem", "treeitem", "checkbox", "radiobutton"}:
             continue
+        bounds = element.get("bounds") or {}
         if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
             continue
         if bounds.get("width", 0) <= 0 or bounds.get("height", 0) <= 0:
@@ -418,13 +423,8 @@ def _typing_control_candidates(screen_model: dict[str, Any]) -> list[dict[str, A
     for element in screen_model.get("elements") or []:
         if element.get("role") != "input" or element.get("actionable") is not True:
             continue
-        kind = str(element.get("element_type") or "").casefold()
+        kind = str(element.get("element_type") or element.get("control_type") or "").casefold()
         bounds = element.get("bounds") or {}
-        if kind not in {
-            "edit", "document", "document_canvas", "textbox", "input", "textarea",
-            "searchbox", "combobox", "rich_edit", "rich_edit_control",
-        }:
-            continue
         if not all(type(bounds.get(key)) is int for key in ("x", "y", "width", "height")):
             continue
         if bounds.get("width", 0) <= 0 or bounds.get("height", 0) <= 0:
@@ -441,14 +441,16 @@ def _typing_control_candidates(screen_model: dict[str, Any]) -> list[dict[str, A
             and str(item.get("source") or "").casefold() == "uia"
             for item in (element.get("evidence") or [])
         )
+        # Treat an observed UIA/DOM surface as a possible focus target even
+        # when its provider gives it a non-editable type (Pane/Custom/Group).
+        # Exclude controls that are plainly actions rather than text surfaces.
+        non_text_controls = {
+            "button", "hyperlink", "menuitem", "tab", "listitem", "treeitem",
+            "checkbox", "radiobutton", "slider", "scrollbar", "toolbar",
+        }
         directly_grounded = (
-            ("uia" in sources and kind in {
-                "edit", "document", "document_canvas", "searchbox", "combobox",
-                "rich_edit", "rich_edit_control",
-            })
-            or ("dom" in sources and kind in {
-                "input", "textarea", "textbox", "edit", "searchbox", "combobox",
-            })
+            ("uia" in sources and kind not in non_text_controls)
+            or ("dom" in sources and kind not in non_text_controls)
             or ("app_profile" in sources and kind == "document_canvas")
             or focused
         )
