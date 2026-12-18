@@ -103,6 +103,25 @@ class LabelToInputGroundingTests(unittest.TestCase):
         self.assertEqual(result["step"]["text_value"], "aadit@example.com")
         self.assertEqual(result["grounding_method"], "label_to_nearby_input")
 
+    def test_normalized_merged_uia_sources_are_accepted(self):
+        model = self.make_model([
+            {
+                **self.element("email_label", "text", "Text", "Email", 100, 100, 70, 22),
+                "sources": ["uia", "ocr"],
+                "evidence": [{"id": "email_label", "source": "ocr", "text": "Email"}],
+            },
+            {
+                **self.element("email_box", "input", "Edit", "", 100, 130, 320, 36),
+                "sources": ["uia"],
+                "evidence": [{"id": "email_box", "source": "uia", "text": ""}],
+            },
+        ])
+        result = resolve_text_entry_action({
+            "operation": "type_text", "target": "Email", "text_value": "x",
+        }, model)
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["target_element_id"], "email_box")
+
     def test_label_does_not_resolve_to_button_or_ocr_only_region(self):
         model = self.make_model([
             self.element("email_label", "text", "Text", "Email", 100, 100, 70, 22),
