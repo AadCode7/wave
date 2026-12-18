@@ -1,5 +1,6 @@
 import unittest
 
+from wave_app.worker_agents import resolve_text_entry_action
 from wave_app.screen_graph import ScreenElement, ScreenSnapshot
 from wave_app.screen_model import (
     _normalise_text,
@@ -106,6 +107,47 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(model["interpretation"]["screen_kind"], "document_editor")
         self.assertGreater(canvas["bounds"]["y"], 90)
         self.assertEqual(canvas["bounds"]["x"], 126)
+
+    def test_notepad_title_fallback_builds_canvas_and_resolves_typing(self):
+        snapshot = ScreenSnapshot.create(1920, 1080)
+        snapshot.active_window = "Untitled - Notepad"
+        snapshot.application_windows = [{
+            "title": "Untitled - Notepad",
+            "process_name": "ApplicationFrameHost.exe",
+            "foreground": True,
+            "client_bounds": {"x": 120, "y": 90, "width": 1200, "height": 850},
+        }]
+        model = build_screen_model(snapshot)
+        canvas = next(
+            item for item in model["elements"]
+            if item["element_type"] == "document_canvas"
+        )
+        result = resolve_text_entry_action({
+            "operation": "type_text",
+            "target": "Notepad document canvas",
+            "target_phrase": "Notepad document canvas",
+            "text_value": "Hello from WAVE",
+        }, model)
+        self.assertEqual(canvas["sources"], ["app_profile"])
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["grounding_method"], "notepad_document_canvas")
+        self.assertEqual(result["step"]["target_element_id"], canvas["id"])
+        self.assertEqual(result["step"]["text_value"], "Hello from WAVE")
+
+    def test_unrelated_process_with_notepad_in_middle_of_title_is_not_profiled(self):
+        snapshot = ScreenSnapshot.create(1920, 1080)
+        snapshot.active_window = "Notepad - Browser"
+        snapshot.application_windows = [{
+            "title": "Notepad - Browser",
+            "process_name": "browser.exe",
+            "foreground": True,
+            "client_bounds": {"x": 120, "y": 90, "width": 1200, "height": 850},
+        }]
+        model = build_screen_model(snapshot)
+        self.assertFalse(any(
+            item["element_type"] == "document_canvas"
+            for item in model["elements"]
+        ))
 
     def test_ocr_caption_text_is_not_exposed_as_an_action_target(self):
         snapshot = ScreenSnapshot.create(1200, 800)
