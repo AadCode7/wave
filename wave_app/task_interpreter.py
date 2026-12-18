@@ -181,7 +181,7 @@ def _explicit_typing_intent(instruction: str) -> dict[str, str] | None:
         match = re.search(pattern, text, re.IGNORECASE)
         if not match:
             continue
-        value, label = (part.strip().strip("\\\"'") for part in match.groups())
+        value, label = (part.strip().strip("\\\"\'") for part in match.groups())
         if value and label and len(value) <= 2000:
             return {"value": value, "label": label}
     return None
