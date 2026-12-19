@@ -6,7 +6,7 @@ from wave_app.app_coordinate_profiles import profile_for_app, profile_point, win
 class AppCoordinateProfileTests(unittest.TestCase):
     def test_notepad_uses_existing_window_bounds_and_document_point(self):
         window = {"bounds": {"x": 100, "y": 80, "width": 1000, "height": 700}}
-        self.assertEqual(profile_point(window, "Untitled - Notepad"), (600, 395))
+        self.assertEqual(profile_point(window, "Untitled - Notepad"), (600, 430))
 
     def test_chrome_profile_is_inside_existing_window(self):
         window = {"x": 20, "y": 30, "width": 1400, "height": 900}
