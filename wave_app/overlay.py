@@ -24,6 +24,7 @@ from wave_app.control_panel import WaveControlPanel
 from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
+from wave_app.task_interpreter import explicit_multiline_actions
 from wave_app.action_executor import ActionExecutionError, execute_approved_step
 
 logger = logging.getLogger(__name__)
@@ -311,7 +312,36 @@ class WaveOverlay(QWidget):
 
             def plan_in_background() -> None:
                 try:
-                    result = run_agent_graph(self.config, instruction, model, None, mode="initial")
+                    instruction_lines = [
+                        line.strip() for line in instruction.splitlines() if line.strip()
+                    ]
+                    if len(instruction_lines) >= 2:
+                        explicit_actions = explicit_multiline_actions(instruction, model)
+                        if explicit_actions:
+                            result = {
+                                "source": "explicit_multiline",
+                                "goal_summary": f"Execute {len(explicit_actions)} user-listed steps in order",
+                                "actions": explicit_actions,
+                                "warning": (
+                                    "Each line is a separate action. WAVE will require approval "
+                                    "for each action and capture a fresh screen between actions."
+                                ),
+                                "explicit_sequence": True,
+                            }
+                        else:
+                            result = {
+                                "source": "explicit_multiline",
+                                "goal_summary": "Multi-line action sequence",
+                                "actions": [],
+                                "warning": (
+                                    "Multi-line mode requires exactly one supported action per non-empty line. "
+                                    "Use commands such as 'Click on Pipeline Trace' on separate lines. "
+                                    "No action was executed."
+                                ),
+                                "explicit_sequence": True,
+                            }
+                    else:
+                        result = run_agent_graph(self.config, instruction, model, None, mode="initial")
                 except Exception as exc:
                     logger.exception("Task decomposition worker failed")
                     result = {
@@ -396,6 +426,7 @@ class WaveOverlay(QWidget):
                     action_index = state.get("current_action_index", 0)
                     if (
                         self.config.gemini_ready
+                        and self.workflow_manager.replan_after_each_step
                         and missing_target
                         and self._semantic_replan_attempted_action_index != action_index
                     ):
@@ -616,6 +647,7 @@ class WaveOverlay(QWidget):
                 goal_summary=result.get("goal_summary", payload["instruction"]),
                 plan_source=result.get("source", "local_fallback"),
                 plan_warning=result.get("warning", ""),
+                replan_after_each_step=not bool(result.get("explicit_sequence")),
             )
             self._persist_workflow_state()
             next_action = actions[0]
@@ -691,7 +723,9 @@ class WaveOverlay(QWidget):
             return
         if self.workflow_manager.to_dict().get("status") not in {"idle", "completed", "cancelled"}:
             self.cancel_workflow()
-        self._pending_instruction = " ".join(instruction.split())
+        self._pending_instruction = "\n".join(
+            line.strip() for line in str(instruction).splitlines() if line.strip()
+        )
         self.control_panel.hide()
         self._pending_instruction_after = datetime.now(timezone.utc)
         self.status = "Waiting for an application scan"
