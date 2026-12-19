@@ -673,8 +673,32 @@ def _send_unicode_text(text_value: str) -> str:
             ("dwExtraInfo", ULONG_PTR),
         ]
 
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [
+            ("dx", wintypes.LONG),
+            ("dy", wintypes.LONG),
+            ("mouseData", wintypes.DWORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
+
+    class HARDWAREINPUT(ctypes.Structure):
+        _fields_ = [
+            ("uMsg", wintypes.DWORD),
+            ("wParamL", wintypes.WORD),
+            ("wParamH", wintypes.WORD),
+        ]
+
+    # INPUT contains a union of MOUSEINPUT, KEYBDINPUT and HARDWAREINPUT.
+    # Declaring only KEYBDINPUT makes the 64-bit INPUT structure 32 bytes,
+    # but the Windows API expects 40 bytes because MOUSEINPUT is 32 bytes.
     class INPUT_UNION(ctypes.Union):
-        _fields_ = [("ki", KEYBDINPUT)]
+        _fields_ = [
+            ("mi", MOUSEINPUT),
+            ("ki", KEYBDINPUT),
+            ("hi", HARDWAREINPUT),
+        ]
 
     class INPUT(ctypes.Structure):
         _anonymous_ = ("union",)
