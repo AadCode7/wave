@@ -692,5 +692,34 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         self.assertEqual(keyboard.typed, ["hello from WAVE"])
 
 
+    @patch("wave_app.action_executor._window_rect_for_title", return_value={"x": 100, "y": 80, "width": 1000, "height": 700})
+    @patch("wave_app.action_executor._activate_application_window", return_value="Untitled - Notepad")
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_app_profile_typing_clicks_inside_named_window_without_input_inventory(self, _platform, activate, rect):
+        model = {**self.model, "elements": [], "capture": {
+            **self.model["capture"],
+            "application_windows": [{"title": "Untitled - Notepad", "foreground": False}],
+        }}
+        step = {
+            "operation": "app_profile_type",
+            "target_window_title": "Untitled - Notepad",
+            "target_label": "Untitled - Notepad",
+            "coordinate_profile": "app_default",
+            "text_value": "hello from WAVE",
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["input_text_sent"])
+        self.assertEqual(mouse.position, (600, 395))
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(keyboard.typed, ["hello from WAVE"])
+        activate.assert_called_once_with("Untitled - Notepad")
+        rect.assert_called_once_with("Untitled - Notepad")
+
+
 if __name__ == "__main__":
     unittest.main()
