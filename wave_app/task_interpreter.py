@@ -373,7 +373,7 @@ def _normalise_actions(
         except (TypeError, ValueError):
             amount = 0
 
-        if operation in {"click", "double_click", "right_click", "type_text", "activate_window"} and not target:
+        if operation in {"click", "double_click", "right_click", "type_text", "app_profile_type", "activate_window"} and not target:
             raise ValueError(f"Action {index} requires a visible target label.")
         if operation == "type_text" and not value:
             raise ValueError(f"Action {index} requires the exact text to type.")
