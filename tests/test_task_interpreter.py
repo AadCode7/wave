@@ -469,5 +469,32 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(action["text_value"], "Hello World")
 
 
+    def test_explicit_notepad_typing_bypasses_gemini_and_returns_coordinate_action(self):
+        config = AppConfig(
+            enable_gemini=True,
+            gemini_api_key="test-key",
+            gemini_model="test-text-model",
+        )
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [
+            {"title": "Untitled - Notepad", "process_name": "notepad.exe", "foreground": False}
+        ]
+        model["elements"] = []
+        with (
+            patch("wave_app.task_interpreter.build_gemini_request") as build_request,
+            patch("wave_app.task_interpreter.open_gemini_url") as open_gemini,
+        ):
+            result = GeminiTaskDecomposer(config).decompose(
+                "Type Hello World into Notepad", model,
+            )
+        self.assertEqual(result["source"], "local_coordinate_profile")
+        self.assertEqual(result["actions"][0]["operation"], "app_profile_type")
+        self.assertEqual(result["actions"][0]["target_window_title"], "Untitled - Notepad")
+        self.assertEqual(result["actions"][0]["text_value"], "Hello World")
+        self.assertTrue(result["typing_intent_enforced"])
+        build_request.assert_not_called()
+        open_gemini.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
