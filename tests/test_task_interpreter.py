@@ -10,6 +10,7 @@ from wave_app.task_interpreter import (
     GeminiTaskDecomposer,
     _normalise_actions,
     _fallback_actions,
+    explicit_multiline_actions,
     visible_target_inventory,
     _canonical_visible_target,
 )
@@ -509,6 +510,33 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(action["operation"], "app_profile_type")
         self.assertEqual(action["target_window_title"], "Google Chrome")
         self.assertEqual(action["text_value"], "weather")
+
+
+    def test_explicit_multiline_actions_preserve_each_target_in_order(self):
+        instruction = "Click on Pipeline Trace\nClick on Sign out"
+        actions = explicit_multiline_actions(instruction, self.make_screen_model())
+        self.assertEqual(len(actions), 2)
+        self.assertEqual([item["operation"] for item in actions], ["click", "click"])
+        self.assertEqual(
+            [item["target_phrase"] for item in actions],
+            ["Pipeline Trace", "Sign out"],
+        )
+        self.assertTrue(all(item["require_exact_target"] for item in actions))
+        self.assertEqual(
+            [item["explicit_line_number"] for item in actions],
+            [1, 2],
+        )
+
+    def test_multiline_parser_rejects_lines_with_multiple_or_unsupported_actions(self):
+        self.assertIsNone(explicit_multiline_actions(
+            "Click Pipeline Trace and click Sign out\nClick Continue",
+            self.make_screen_model(),
+        ))
+        self.assertIsNone(explicit_multiline_actions(
+            "Look at Pipeline Trace\nClick Sign out",
+            self.make_screen_model(),
+        ))
+
 
 
 if __name__ == "__main__":
