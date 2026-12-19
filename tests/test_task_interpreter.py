@@ -456,5 +456,18 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(action["text_value"], "Hello World")
 
 
+    def test_explicit_notepad_typing_uses_coordinate_profile_without_window_inventory(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = []
+        model["elements"] = []
+        result = GeminiTaskDecomposer(AppConfig()).decompose(
+            "Type Hello World into Notepad", model,
+        )
+        action = result["actions"][0]
+        self.assertEqual(action["operation"], "app_profile_type")
+        self.assertEqual(action["target_window_title"], "Notepad")
+        self.assertEqual(action["text_value"], "Hello World")
+
+
 if __name__ == "__main__":
     unittest.main()
