@@ -431,5 +431,29 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(state["action_count"], 1)
 
 
+    def test_named_app_coordinate_typing_is_ready_without_editable_input_inventory(self):
+        manager = ScreenTransitionManager()
+        model = self.make_model()
+        model["capture"]["application_windows"] = [
+            {"title": "Untitled - Notepad", "foreground": False}
+        ]
+        state = manager.start(
+            "Type hello into Notepad",
+            model,
+            actions=[{
+                "verb": "type", "target_phrase": "Untitled - Notepad",
+                "target_window_title": "Untitled - Notepad",
+                "operation": "app_profile_type", "required_role": "application_window",
+                "text_value": "hello", "coordinate_profile": "app_default",
+                "description": "Click the app profile point and type",
+            }],
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "app_profile_type")
+        self.assertEqual(step["target_window_title"], "Untitled - Notepad")
+        self.assertEqual(step["text_value"], "hello")
+
+
 if __name__ == "__main__":
     unittest.main()
