@@ -36,11 +36,14 @@ def profile_for_app(value: str) -> dict[str, Any]:
 
 def window_bounds(window: dict[str, Any]) -> dict[str, int] | None:
     """Read screen-space window bounds from WAVE's app-window inventory."""
-    bounds = window.get("bounds") or window.get("rect") or {}
     keys = ("x", "y", "width", "height")
-    if all(type(bounds.get(key)) is int for key in keys):
-        if bounds["width"] > 0 and bounds["height"] > 0:
-            return {key: bounds[key] for key in keys}
+    # Prefer client bounds: they exclude the title bar and borders and are
+    # the correct coordinate space for typing into application content.
+    for bounds in (window.get("client_bounds"), window.get("bounds"), window.get("rect")):
+        bounds = bounds or {}
+        if all(type(bounds.get(key)) is int for key in keys):
+            if bounds["width"] > 0 and bounds["height"] > 0:
+                return {key: bounds[key] for key in keys}
     # Some capture providers expose the four values directly.
     if all(type(window.get(key)) is int for key in keys):
         if window["width"] > 0 and window["height"] > 0:
