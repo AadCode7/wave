@@ -435,9 +435,10 @@ class TaskInterpreterTests(unittest.TestCase):
         }]
         actions = _fallback_actions("Type Hello World in Notepad", model)
         self.assertEqual(len(actions), 1)
-        self.assertEqual(actions[0]["operation"], "type_text")
+        self.assertEqual(actions[0]["operation"], "app_profile_type")
         self.assertEqual(actions[0]["text_value"], "Hello World")
-        self.assertEqual(actions[0]["target_phrase"], "Notepad document canvas")
+        self.assertEqual(actions[0]["target_window_title"], "Untitled - Notepad")
+        self.assertEqual(actions[0]["coordinate_profile"], "app_default")
 
 
 if __name__ == "__main__":
