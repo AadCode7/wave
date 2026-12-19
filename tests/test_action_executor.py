@@ -716,7 +716,7 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
             keyboard_controller=keyboard,
         )
         self.assertTrue(result["input_text_sent"])
-        self.assertEqual(mouse.position, (600, 395))
+        self.assertEqual(mouse.position, (600, 430))
         self.assertEqual(len(mouse.clicks), 1)
         self.assertEqual(keyboard.typed, ["hello from WAVE"])
         activate.assert_called_once_with("Untitled - Notepad")
