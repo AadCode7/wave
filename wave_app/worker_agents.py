@@ -655,10 +655,90 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         valid = all(type(bounds.get(k)) is int for k in ("x", "y", "width", "height"))
         if direct and valid and bounds["width"] > 0 and bounds["height"] > 0:
             editable.append(element)
+    # Application-profile fallback: do not require UIA/OCR to expose an Edit
+    # control. Use the measured client rectangle of a uniquely identified app
+    # window and a stable, app-specific interaction zone. This is intentionally
+    # a coordinate strategy (Ultron-style), not a fabricated editable control.
+    app_windows = (screen_model.get("capture") or {}).get("application_windows") or []
+    profile_name = ""
+    profile_window = None
+    normalized_target = target.casefold()
+    if any(token in normalized_target for token in ("notepad", "text editor", "document")):
+        profile_name = "notepad_canvas"
+        matches = [
+            item for item in app_windows
+            if "notepad" in " ".join(str(item.get("title") or "").casefold().split())
+            or str(item.get("process_name") or "").casefold() in {"notepad.exe", "notepad++.exe"}
+        ]
+    elif any(token in normalized_target for token in ("file explorer", "explorer", "folder window")):
+        profile_name = "explorer_location"
+        matches = [
+            item for item in app_windows
+            if str(item.get("process_name") or "").casefold() == "explorer.exe"
+            or "file explorer" in " ".join(str(item.get("title") or "").casefold().split())
+        ]
+    elif any(token in normalized_target for token in ("chrome", "browser", "address bar", "search bar")):
+        profile_name = "browser_address"
+        matches = [
+            item for item in app_windows
+            if str(item.get("process_name") or "").casefold() in {"chrome.exe", "msedge.exe", "firefox.exe"}
+            or any(browser in " ".join(str(item.get("title") or "").casefold().split()) for browser in ("chrome", "edge", "firefox"))
+        ]
+    else:
+        matches = []
+    if len(matches) == 1:
+        profile_window = matches[0]
+    if profile_window:
+        client = profile_window.get("client_bounds") or profile_window.get("bounds") or {}
+        if all(type(client.get(key)) is int for key in ("x", "y", "width", "height")) and client["width"] > 0 and client["height"] > 0:
+            if profile_name == "notepad_canvas":
+                zone = {"x": client["x"] + int(client["width"] * 0.50), "y": client["y"] + int(client["height"] * 0.45)}
+                label = "Notepad document canvas"
+            else:
+                # Explorer and browsers: stable address/location bar region.
+                zone = {"x": client["x"] + int(client["width"] * 0.50), "y": client["y"] + int(client["height"] * 0.065)}
+                label = "Application location bar"
+            synthetic = {
+                "id": "app_profile_" + profile_name,
+                "role": "input",
+                "element_type": "document_canvas" if profile_name == "notepad_canvas" else "app_profile_input",
+                "text": label,
+                "name": label,
+                "automation_id": profile_name,
+                "bounds": {"x": zone["x"] - 8, "y": zone["y"] - 8, "width": 16, "height": 16},
+                "actionable": True,
+                "sources": ["app_profile"],
+                "evidence": [{"id": "app_profile_" + profile_name, "source": "app_profile", "text": label}],
+                "app_profile": profile_name,
+                "window_title": str(profile_window.get("title") or ""),
+            }
+            step = {
+                "operation": operation,
+                "target_element_id": synthetic["id"],
+                "target_label": label,
+                "target_bounds": dict(synthetic["bounds"]),
+                "evidence_ids": ["app_profile_" + profile_name],
+                "text_value": value,
+                "grounding_method": "app_profile_coordinates",
+                "app_profile": profile_name,
+                "target_window_title": str(profile_window.get("title") or ""),
+            }
+            normalized = {
+                **action, "operation": operation, "target": label, "target_phrase": label,
+                "text_value": value, "value": value, "required_role": "input",
+                "app_profile": profile_name, "target_window_title": str(profile_window.get("title") or ""),
+            }
+            return {
+                "status": "resolved", "reason": "", "candidate_count": 1,
+                "target_element_id": synthetic["id"], "target_label": label,
+                "target_role": "input", "screen_model": {**screen_model, "elements": [synthetic]},
+                "step": step, "action": normalized, "grounding_method": "app_profile_coordinates",
+            }
+
     if not editable:
         return {
             "status": "blocked",
-            "reason": "No directly observed editable field is available. Ordinary text, buttons, titles and guessed regions are not typing targets.",
+            "reason": "No UIA input found; WAVE also tried its fixed app interaction zones but could not uniquely identify a target window.",
             "candidate_count": 0,
         }
 
