@@ -315,6 +315,8 @@ def _match_action(
         if action["required_role"] != "any" and role != action["required_role"]:
             continue
         label, inferred = _display_label(element, by_id)
+        if action.get("require_exact_target") and _normalised_label(label) != _normalised_label(action["target_phrase"]):
+            continue
         score = _score_candidate(target_tokens, label, inferred)
         if score < 0.35:
             continue
@@ -410,6 +412,7 @@ def build_task_plan(
     screen_model: dict[str, Any],
     *,
     now: datetime | None = None,
+    require_exact_target: bool = False,
 ) -> dict[str, Any]:
     """Build an ordered proposal from visible elements; never execute or invent targets."""
     requested_at = now or datetime.now(timezone.utc)
@@ -425,6 +428,9 @@ def build_task_plan(
     steps: list[dict[str, Any]] = []
     status = "blocked"
     actions = _parse_actions(instruction)
+    if require_exact_target:
+        for action in actions:
+            action["require_exact_target"] = True
 
     if not instruction:
         blockers.append("A task instruction is required.")
