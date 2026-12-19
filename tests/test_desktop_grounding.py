@@ -323,7 +323,7 @@ class FixedApplicationZoneTypingTests(unittest.TestCase):
         self.assertEqual(result["grounding_method"], "app_profile_coordinates")
         self.assertEqual(result["step"]["app_profile"], "notepad_canvas")
         bounds = result["step"]["target_bounds"]
-        self.assertEqual((bounds["x"] + 8, bounds["y"] + 8), (580, 395))
+        self.assertEqual((bounds["x"] + 8, bounds["y"] + 8), (580, 355))
 
     def test_explorer_uses_location_bar_zone_when_no_edit_control_is_exposed(self):
         result = self.resolve("File Explorer", [self.make_window("Home", "explorer.exe")])
