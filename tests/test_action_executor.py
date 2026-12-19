@@ -438,29 +438,29 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertEqual(keyboard.typed, [])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
-    def test_type_text_rejects_multiline_before_any_mouse_input(self, _platform):
+    def test_type_text_allows_multiline_text_and_preserves_exact_value(self, _platform):
         model = {**self.model, "elements": [{
-            "id": "email_input", "role": "input", "text": "Email",
+            "id": "email_input", "role": "input", "element_type": "edit", "text": "Email",
             "actionable": True,
             "bounds": {"x": 100, "y": 120, "width": 300, "height": 32},
             "relationships": [],
             "evidence": [{"id": "email_evidence", "source": "uia", "text": "Email"}],
         }]}
+        value = "first line\nsecond line\t😀 !?"
         step = {
             "operation": "type_text", "target_element_id": "email_input",
             "target_label": "Email", "target_bounds": model["elements"][0]["bounds"],
-            "evidence_ids": ["email_evidence"], "text_value": "first line\nsecond line",
+            "evidence_ids": ["email_evidence"], "text_value": value,
         }
         mouse, keyboard = FakeMouse(), FakeKeyboard()
-        with self.assertRaises(ActionExecutionError):
-            execute_approved_step(
-                step, model, approved=True, now=self.now,
-                foreground_title="Example App", mouse_controller=mouse,
-                keyboard_controller=keyboard,
-            )
-        self.assertIsNone(mouse.position)
-        self.assertEqual(mouse.clicks, [])
-        self.assertEqual(keyboard.typed, [])
+        result = execute_approved_step(
+            step, model, approved=True, now=self.now,
+            foreground_title="Example App", mouse_controller=mouse,
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["input_text_sent"])
+        self.assertEqual(keyboard.typed, [value])
+        self.assertEqual(mouse.clicks, [("left", 1)])
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_type_text_rejects_non_input_targets_without_clicking(self, _platform):
@@ -715,7 +715,7 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         }
         mouse, keyboard = FakeMouse(), FakeKeyboard()
         result = execute_approved_step(
-            step, model, approved=True, now=self.now,
+            step, model, approved=True, now=datetime.now(timezone.utc),
             foreground_title="Example App", mouse_controller=mouse,
             keyboard_controller=keyboard,
         )
@@ -729,7 +729,10 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_typing_accepts_punctuation_emoji_and_multiline_text(self, _platform):
-        model = {**self.model, "elements": [{
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {"active_window": "Example App", "screen": {"width": 1000, "height": 800}},
+            "elements": [{
             "id": "screen_blank", "role": "input", "element_type": "edit", "text": "",
             "actionable": True, "bounds": {"x": 100, "y": 100, "width": 700, "height": 500},
             "relationships": [], "evidence": [{"id": "uia_edit", "source": "uia", "text": ""}],
