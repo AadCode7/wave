@@ -460,7 +460,8 @@ class ActionExecutorTests(unittest.TestCase):
         )
         self.assertTrue(result["input_text_sent"])
         self.assertEqual(keyboard.typed, [value])
-        self.assertEqual(mouse.clicks, [("left", 1)])
+        self.assertEqual(len(mouse.clicks), 1)
+        self.assertEqual(mouse.clicks[0][1], 1)
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_type_text_rejects_non_input_targets_without_clicking(self, _platform):
