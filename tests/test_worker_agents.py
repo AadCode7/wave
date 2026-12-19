@@ -340,7 +340,7 @@ class ClickTargetWorkerTests(unittest.TestCase):
             "target_phrase": "Continue", "text_value": "Aadit",
         }, model)
         self.assertEqual(result["status"], "blocked")
-        self.assertIn("No directly observed editable field", result["reason"])
+        self.assertIn("No UIA input found", result["reason"])
 
     def test_rejects_non_click_operations(self):
         result = resolve_click_target(
