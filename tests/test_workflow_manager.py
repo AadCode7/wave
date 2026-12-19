@@ -435,7 +435,12 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         manager = ScreenTransitionManager()
         model = self.make_model()
         model["capture"]["application_windows"] = [
-            {"title": "Untitled - Notepad", "foreground": False}
+            {
+                "title": "Untitled - Notepad",
+                "foreground": False,
+                "bounds": {"x": 0, "y": 0, "width": 960, "height": 540},
+                "client_bounds": {"x": 8, "y": 38, "width": 944, "height": 494},
+            }
         ]
         state = manager.start(
             "Type hello into Notepad",
@@ -453,6 +458,7 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["operation"], "app_profile_type")
         self.assertEqual(step["target_window_title"], "Untitled - Notepad")
         self.assertEqual(step["text_value"], "hello")
+        self.assertEqual(step["target_bounds"], {"x": 472, "y": 277, "width": 16, "height": 16})
 
 
 if __name__ == "__main__":
