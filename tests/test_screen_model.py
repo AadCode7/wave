@@ -130,7 +130,7 @@ class ScreenModelTests(unittest.TestCase):
         }, model)
         self.assertEqual(canvas["sources"], ["app_profile"])
         self.assertEqual(result["status"], "resolved")
-        self.assertEqual(result["grounding_method"], "notepad_document_canvas")
+        self.assertEqual(result["grounding_method"], "app_profile_coordinates")
         self.assertEqual(result["step"]["target_element_id"], canvas["id"])
         self.assertEqual(result["step"]["text_value"], "Hello from WAVE")
 
