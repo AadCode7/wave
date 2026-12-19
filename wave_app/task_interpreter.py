@@ -485,14 +485,21 @@ class GeminiTaskDecomposer:
         # Preserve the user's exact text and named field even if the model
         # confuses a nearby static label with the textbox or proposes a click.
         if explicit_typing:
+            profile_app_name = _known_app_profile_label(explicit_typing["label"])
             named_windows = [
                 item for item in ((screen_model or {}).get("capture") or {}).get("application_windows") or []
                 if item.get("title") and (
                     _normalise_label(explicit_typing["label"]) in _normalise_label(item["title"])
                     or _normalise_label(item["title"]) in _normalise_label(explicit_typing["label"])
+                    or (
+                        bool(profile_app_name)
+                        and (
+                            profile_app_name in _normalise_label(item["title"])
+                            or profile_app_name in _normalise_label(item.get("process_name") or "")
+                        )
+                    )
                 )
             ]
-            profile_app_name = _known_app_profile_label(explicit_typing["label"])
             label_is_app_profile = bool(profile_app_name)
             if len(named_windows) == 1 or label_is_app_profile:
                 app_title = str(named_windows[0]["title"]) if len(named_windows) == 1 else (profile_app_name or explicit_typing["label"])
