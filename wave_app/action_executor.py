@@ -672,11 +672,10 @@ def execute_approved_step(
             button = "right" if operation == "right_click" else "left"
 
     if operation == "type_text":
-        requested_window = " ".join(str(step.get("target_window_title") or "").split())
-        if requested_window:
-            # App-profile typing explicitly names its destination window. Restore
-            # and foreground it before using its measured client-area zone.
-            _activate_application_window(requested_window)
+        # The target coordinates already identify the input point. App-profile
+        # typing activated its named window before calculating that point;
+        # semantic typing focuses its observed input by clicking its bounds.
+        # Do not try to activate a textbox label as if it were a window title.
         mouse_controller.position = (target["x"], target["y"])
         mouse_controller.click(button, 1)
         # Allow the target application to process the focus click before
