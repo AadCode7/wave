@@ -494,8 +494,8 @@ class GeminiTaskDecomposer:
                     or (
                         bool(profile_app_name)
                         and (
-                            profile_app_name in _normalise_label(item["title"])
-                            or profile_app_name in _normalise_label(item.get("process_name") or "")
+                            _normalise_label(profile_app_name) in _normalise_label(item["title"])
+                            or _normalise_label(profile_app_name) in _normalise_label(item.get("process_name") or "")
                         )
                     )
                 )
