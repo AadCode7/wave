@@ -300,6 +300,8 @@ class ScreenTransitionManager:
                     "Application activation changes the foreground context. Capture a Screen Model "
                     "and verify the requested application is foreground before planning any interaction."
                     if operation == "activate_window" else
+                    "The named app is activated, then WAVE clicks its fixed coordinate profile inside the existing window and types. Window placement is unchanged; OCR/UIA input detection is not a prerequisite."
+                    if operation == "app_profile_type" else
                     "This keyboard or scroll action applies to the current foreground application. "
                     "Capture the screen again before planning the next action."
                 ),
