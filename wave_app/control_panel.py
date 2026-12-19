@@ -277,10 +277,10 @@ class WaveControlPanel(QWidget):
         else:
             position_text = "Position: not applicable"
         self.step_label.setText(
-            f"Goal: {goal}\\n\\nStep {step.get('step', '?')}: {step.get('description') or operation}\\n"
-            f"Operation: {operation}\\nTarget: {target}\\n"
+            f"Goal: {goal}\n\nStep {step.get('step', '?')}: {step.get('description') or operation}\n"
+            f"Operation: {operation}\nTarget: {target}\n"
             f"{position_text}"
-            f"{detail}\\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
+            f"{detail}\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
         )
         label = {
             "double_click": "Approve double-click",
