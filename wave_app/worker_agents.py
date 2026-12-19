@@ -451,7 +451,7 @@ def _typing_control_candidates(screen_model: dict[str, Any]) -> list[dict[str, A
         directly_grounded = (
             ("uia" in sources and kind not in non_text_controls)
             or ("dom" in sources and kind not in non_text_controls)
-            or ("app_profile" in sources and kind == "document_canvas")
+            or ("app_profile" in sources and kind == "document_canvas" and notepad_foreground)
             or focused
         )
         if directly_grounded:
