@@ -382,7 +382,7 @@ def _normalise_actions(
             for item in ((screen_model or {}).get("capture") or {}).get("application_windows") or []
             if item.get("title")
         }
-        if operation in {"click", "double_click", "right_click", "type_text"} and _normalise_label(target) in window_titles:
+        if operation in {"click", "double_click", "right_click"} and _normalise_label(target) in window_titles:
             raise ValueError(
                 f"Action {index} targets an application window title, not a visible control. "
                 "Choose a directly observed control or editable field, not the application title."
