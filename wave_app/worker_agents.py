@@ -451,7 +451,7 @@ def _typing_control_candidates(screen_model: dict[str, Any]) -> list[dict[str, A
         directly_grounded = (
             ("uia" in sources and kind not in non_text_controls)
             or ("dom" in sources and kind not in non_text_controls)
-            or ("app_profile" in sources and kind == "document_canvas" and notepad_foreground)
+            or ("app_profile" in sources and kind == "document_canvas")
             or focused
         )
         if directly_grounded:
@@ -517,8 +517,8 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     value = "" if value is None else str(value)
     if operation == "type_text" and not value:
         return {"status": "blocked", "reason": "The typing proposal has no exact text value.", "candidate_count": 0}
-    if len(value) > 2000 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
-        return {"status": "blocked", "reason": "Text entry accepts up to 2,000 single-line characters.", "candidate_count": 0}
+    if len(value) > 2000 or chr(0) in value:
+        return {"status": "blocked", "reason": "Text entry accepts up to 2,000 characters and cannot contain a NUL character.", "candidate_count": 0}
 
     # Build a unified list of grounded typing surfaces. OCR text alone is
     # deliberately excluded because it can be a nearby label, button or title.
