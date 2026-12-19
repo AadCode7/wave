@@ -523,6 +523,30 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
     # Build a unified list of grounded typing surfaces. OCR text alone is
     # deliberately excluded because it can be a nearby label, button or title.
     editable = _typing_control_candidates(screen_model)
+    active_title_for_profile = " ".join(str(
+        (screen_model.get("capture") or {}).get("active_window") or ""
+    ).casefold().split())
+    notepad_foreground = "notepad" in active_title_for_profile or any(
+        item.get("foreground") is True
+        and "notepad" in " ".join(str(item.get("title") or "").casefold().split())
+        for item in ((screen_model.get("capture") or {}).get("application_windows") or [])
+    )
+    if not notepad_foreground:
+        editable = [
+            element for element in editable
+            if not (
+                str(element.get("element_type") or "").casefold() == "document_canvas"
+                and (
+                    "app_profile" in {
+                        str(item.get("source") or "").casefold()
+                        for item in (element.get("evidence") or []) if isinstance(item, dict)
+                    }
+                    or "app_profile" in {
+                        str(source).casefold() for source in (element.get("sources") or [])
+                    }
+                )
+            )
+        ]
     focused_editable = [
         element for element in editable
         if any(
@@ -647,7 +671,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         sources.update(str(source).casefold() for source in (element.get("sources") or []))
         kind = str(element.get("element_type") or "").casefold()
         direct = (
-            ("uia" in sources and kind in {"edit", "document", "document_canvas"})
+            ("uia" in sources and kind in {"edit", "document", "document_canvas", "searchbox", "textbox", "text_box"})
             or ("dom" in sources and kind in {"input", "textarea", "textbox", "edit"})
             or ("app_profile" in sources and kind == "document_canvas")
         )
