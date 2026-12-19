@@ -131,7 +131,7 @@ class ScreenModelTests(unittest.TestCase):
         self.assertEqual(canvas["sources"], ["app_profile"])
         self.assertEqual(result["status"], "resolved")
         self.assertEqual(result["grounding_method"], "app_profile_coordinates")
-        self.assertEqual(result["step"]["target_element_id"], canvas["id"])
+        self.assertEqual(result["step"]["target_element_id"], "app_profile_notepad_canvas")
         self.assertEqual(result["step"]["text_value"], "Hello from WAVE")
 
     def test_unrelated_process_with_notepad_in_middle_of_title_is_not_profiled(self):
