@@ -189,6 +189,24 @@ def _normalise_label(value: str) -> str:
     return " ".join(str(value or "").casefold().split())
 
 
+def _known_app_profile_label(value: str) -> str:
+    """Recognise explicit app names even when the user adds a generic noun."""
+    import re
+
+    label = _normalise_label(value)
+    patterns = (
+        (r"\b(?:notepad|notepad\.exe)\b", "notepad"),
+        (r"\b(?:file explorer|explorer\.exe|explorer)\b", "file explorer"),
+        (r"\b(?:google chrome|chrome(?: browser)?|chrome\.exe)\b", "chrome"),
+        (r"\b(?:microsoft edge|edge browser|edge|msedge\.exe)\b", "edge"),
+        (r"\b(?:firefox(?: browser)?|firefox\.exe)\b", "firefox"),
+    )
+    for pattern, app_name in patterns:
+        if re.search(pattern, label, re.IGNORECASE):
+            return app_name
+    return ""
+
+
 def _canonical_tokens(value: str) -> set[str]:
     """Keep meaningful label words such as 'screen' while dropping action language."""
     import re
@@ -474,8 +492,8 @@ class GeminiTaskDecomposer:
                     or _normalise_label(item["title"]) in _normalise_label(explicit_typing["label"])
                 )
             ]
-            profile_app_names = {"notepad", "file explorer", "chrome", "google chrome", "edge", "microsoft edge", "firefox"}
-            label_is_app_profile = _normalise_label(explicit_typing["label"]) in profile_app_names
+            profile_app_name = _known_app_profile_label(explicit_typing["label"])
+            label_is_app_profile = bool(profile_app_name)
             if len(named_windows) == 1 or label_is_app_profile:
                 app_title = str(named_windows[0]["title"]) if len(named_windows) == 1 else explicit_typing["label"]
                 fallback = [{
