@@ -581,15 +581,13 @@ def execute_approved_step(
 
     if operation == "app_profile_type":
         requested_window = " ".join(str(step.get("target_window_title") or step.get("target_label") or "").split())
-        known_titles = {
-            " ".join(str(item.get("title") or "").split()).casefold()
-            for item in capture.get("application_windows") or []
-            if item.get("title")
-        }
-        if not requested_window or requested_window.casefold() not in known_titles:
+        if not requested_window:
             raise ActionExecutionError(
-                "The named application must be present in WAVE's open-window inventory before coordinate typing."
+                "Coordinate typing needs an application name or title from the instruction."
             )
+        # Resolve directly against live Windows top-level windows. Screen Model
+        # inventory and editable-field/OCR/UIA evidence are intentionally not
+        # required for this coordinate-only typing action.
         _activate_application_window(requested_window)
         from wave_app.app_coordinate_profiles import profile_point
         live_bounds = _window_rect_for_title(requested_window)
