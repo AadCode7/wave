@@ -461,5 +461,81 @@ class ScreenTransitionManagerTests(unittest.TestCase):
         self.assertEqual(step["target_bounds"], {"x": 472, "y": 277, "width": 16, "height": 16})
 
 
+    def test_explicit_two_line_sequence_uses_fresh_screen_and_skips_semantic_substitution(self):
+        manager = ScreenTransitionManager()
+        first = self.make_model()
+        first["elements"] = [{
+            "id": "pipeline",
+            "role": "text",
+            "text": "Pipeline Trace",
+            "bounds": {"x": 200, "y": 220, "width": 150, "height": 26},
+            "confidence": 0.99,
+            "actionable": False,
+            "relationships": [],
+            "evidence": [{"id": "ocr_pipeline", "source": "ocr", "text": "Pipeline Trace"}],
+        }]
+        actions = [
+            {
+                "verb": "click", "target_phrase": "Pipeline Trace",
+                "operation": "click", "require_exact_target": True,
+                "description": "Step 1: Click on Pipeline Trace",
+            },
+            {
+                "verb": "click", "target_phrase": "Sign out",
+                "operation": "click", "require_exact_target": True,
+                "description": "Step 2: Click on Sign out",
+            },
+        ]
+        state = manager.start(
+            "Click on Pipeline Trace\nClick on Sign out",
+            first,
+            actions=actions,
+            goal_summary="Execute 2 user-listed steps in order",
+            plan_source="explicit_multiline",
+            replan_after_each_step=False,
+        )
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["action_count"], 2)
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Pipeline Trace")
+        self.assertFalse(manager.should_replan_after_fresh_capture)
+
+        manager.record_step_executed({
+            "executed": True, "operation": "click_text",
+            "target_label": "Pipeline Trace", "mouse_click_count": 1,
+        })
+        self.assertFalse(manager.should_replan_after_fresh_capture)
+
+        second = self.make_model(
+            (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+        )
+        second["elements"] = [{
+            "id": "sign_out",
+            "role": "text",
+            "text": "Sign out",
+            "bounds": {"x": 840, "y": 60, "width": 90, "height": 24},
+            "confidence": 0.99,
+            "actionable": False,
+            "relationships": [],
+            "evidence": [{"id": "ocr_sign_out", "source": "ocr", "text": "Sign out"}],
+        }]
+        state = manager.on_fresh_screen(second)
+        self.assertEqual(state["status"], "awaiting_user_action")
+        self.assertEqual(state["current_action_index"], 1)
+        self.assertEqual(state["current_plan"]["steps"][0]["target_label"], "Sign out")
+        self.assertEqual(state["current_plan"]["steps"][0]["target_element_id"], "sign_out")
+
+        manager.record_step_executed({
+            "executed": True, "operation": "click_text",
+            "target_label": "Sign out", "mouse_click_count": 1,
+        })
+        final_screen = self.make_model(
+            (datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat()
+        )
+        state = manager.on_fresh_screen(final_screen)
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["completed_action_count"], 2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
