@@ -673,7 +673,7 @@ def resolve_text_entry_action(action: dict[str, Any], screen_model: dict[str, An
         direct = (
             ("uia" in sources and kind in {"edit", "document", "document_canvas", "searchbox", "textbox", "text_box"})
             or ("dom" in sources and kind in {"input", "textarea", "textbox", "edit"})
-            or ("app_profile" in sources and kind == "document_canvas")
+            or ("app_profile" in sources and kind == "document_canvas" and notepad_foreground)
         )
         bounds = element.get("bounds") or {}
         valid = all(type(bounds.get(k)) is int for k in ("x", "y", "width", "height"))
