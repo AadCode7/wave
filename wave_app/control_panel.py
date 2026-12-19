@@ -256,7 +256,7 @@ class WaveControlPanel(QWidget):
         target = step.get("target_label") or "foreground application"
         bounds = step.get("target_bounds") or {}
         detail = ""
-        if step.get("operation") == "type_text":
+        if step.get("operation") in {"type_text", "app_profile_type"}:
             value = str(step.get("text_value") or "")
             preview = value if len(value) <= 160 else value[:157] + "..."
             detail = f"\nText to type: {preview!r}"
@@ -264,12 +264,23 @@ class WaveControlPanel(QWidget):
             detail = f"\nKey: {step.get('key', '')}"
         elif step.get("operation") == "scroll":
             detail = f"\nDirection: {step.get('direction', '')}; amount: {step.get('amount', 3)}"
+        has_position = all(
+            type(bounds.get(key)) is int for key in ("x", "y", "width", "height")
+        ) and bounds.get("width", 0) > 0 and bounds.get("height", 0) > 0
+        if has_position:
+            position_text = (
+                f"Position: x={bounds['x']}, y={bounds['y']}, "
+                f"width={bounds['width']}, height={bounds['height']}"
+            )
+        elif step.get("operation") == "app_profile_type":
+            position_text = "Position: calculated inside the existing application client area"
+        else:
+            position_text = "Position: not applicable"
         self.step_label.setText(
-            f"Goal: {goal}\n\nStep {step.get('step', '?')}: {step.get('description') or operation}\n"
-            f"Operation: {operation}\nTarget: {target}\n"
-            f"Position: x={bounds.get('x', '?')}, y={bounds.get('y', '?')}, "
-            f"width={bounds.get('width', '?')}, height={bounds.get('height', '?')}"
-            f"{detail}\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
+            f"Goal: {goal}\\n\\nStep {step.get('step', '?')}: {step.get('description') or operation}\\n"
+            f"Operation: {operation}\\nTarget: {target}\\n"
+            f"{position_text}"
+            f"{detail}\\nExpected: {step.get('expected_outcome') or 'Review the screen after execution'}"
         )
         label = {
             "double_click": "Approve double-click",
