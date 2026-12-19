@@ -49,6 +49,58 @@ def _fingerprint(model: dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _app_profile_preview_bounds(
+    screen_model: dict[str, Any],
+    action: dict[str, Any],
+) -> dict[str, int]:
+    """Calculate a real, non-zero preview hitbox for an app-profile typing step."""
+    from wave_app.app_coordinate_profiles import profile_for_app, profile_point
+
+    title = " ".join(str(
+        action.get("target_window_title")
+        or action.get("target_phrase")
+        or action.get("target")
+        or ""
+    ).split())
+    if not title:
+        return {}
+
+    capture = screen_model.get("capture") or {}
+    windows = capture.get("application_windows") or []
+    profile_name = profile_for_app(title)["name"]
+    wanted = title.casefold()
+    matches = []
+    for window in windows:
+        observed_title = " ".join(str(window.get("title") or "").split()).casefold()
+        process_name = str(window.get("process_name") or "").casefold()
+        if not observed_title or window.get("visible") is False or window.get("minimized") is True:
+            continue
+        title_match = wanted == observed_title or wanted in observed_title or observed_title in wanted
+        process_match = (
+            (profile_name == "notepad" and process_name in {"notepad.exe", "notepadapp.exe"})
+            or (profile_name == "chrome" and process_name == "chrome.exe")
+            or (profile_name == "edge" and process_name == "msedge.exe")
+            or (profile_name == "firefox" and process_name == "firefox.exe")
+            or (profile_name == "file explorer" and process_name == "explorer.exe")
+        )
+        if title_match or process_match:
+            matches.append(window)
+
+    if len(matches) > 1:
+        foreground = [item for item in matches if item.get("foreground") is True]
+        matches = foreground if len(foreground) == 1 else []
+    if len(matches) != 1:
+        return {}
+
+    try:
+        x, y = profile_point(matches[0], title)
+    except (TypeError, ValueError):
+        return {}
+    # A 16x16 preview box marks the actual click point. It is not a fake
+    # zero-size rectangle and is calculated from the captured client bounds.
+    return {"x": x - 8, "y": y - 8, "width": 16, "height": 16}
+
+
 class ScreenTransitionManager:
     """Coordinate sequential planning across user-confirmed actions and subsequent scans."""
 
@@ -257,6 +309,10 @@ class ScreenTransitionManager:
             capture = screen_model.get("capture") or {}
             captured_at = capture.get("captured_at")
             active_window = str(capture.get("active_window") or "Unknown")
+            preview_bounds = (
+                _app_profile_preview_bounds(screen_model, action)
+                if operation == "app_profile_type" else {}
+            )
             self.current_plan = {
                 "schema": {"name": "wave.task_plan", "version": "1.2"},
                 "created_at": datetime.now(timezone.utc).isoformat(),
@@ -283,7 +339,7 @@ class ScreenTransitionManager:
                     "description": action.get("description", operation),
                     "target_element_id": "",
                     "target_label": action.get("target_window_title", action.get("target_phrase", action.get("target", "Current foreground application"))) if operation in {"activate_window", "app_profile_type"} else "Current foreground application",
-                    "target_bounds": {"x": 0, "y": 0, "width": 0, "height": 0},
+                    "target_bounds": preview_bounds,
                     "evidence_ids": [],
                     "depends_on": [self.current_index] if self.current_index else [],
                     "requires_user_approval": True,
