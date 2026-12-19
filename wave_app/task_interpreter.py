@@ -410,6 +410,8 @@ def _normalise_actions(
             verb, role = "right click", "interactive_control"
         elif operation == "type_text":
             verb, role = "type", "input"
+        elif operation == "app_profile_type":
+            verb, role = "type", "application_window"
         elif operation == "press_key":
             verb, role = "press", "any"
         else:
@@ -428,6 +430,8 @@ def _normalise_actions(
             "required_role": role,
             "position_hint": "",
             "target_kind": "",
+            "target_window_title": str(raw.get("target_window_title") or target),
+            "coordinate_profile": str(raw.get("coordinate_profile") or "app_default"),
             "description": " ".join(str(raw.get("description") or f"{verb} {target}").split())[:300],
             "expected_outcome": " ".join(str(raw.get("expected_outcome") or "").split())[:300],
         })
