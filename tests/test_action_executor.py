@@ -77,7 +77,7 @@ class ActionExecutorTests(unittest.TestCase):
         }
         mouse, keyboard = FakeMouse(), FakeKeyboard()
         result = execute_approved_step(
-            step, model, approved=True, now=self.now, foreground_title="Example App",
+            step, model, approved=True, now=datetime.now(timezone.utc), foreground_title="Example App",
             mouse_controller=mouse, keyboard_controller=keyboard,
         )
         self.assertTrue(result["executed"])
@@ -696,12 +696,16 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
     @patch("wave_app.action_executor._activate_application_window", return_value="Untitled - Notepad")
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_app_profile_typing_clicks_inside_named_window_without_input_inventory(self, _platform, activate, rect):
-        model = {**self.model, "elements": [], "capture": {
-            **self.model["capture"],
-            # Deliberately no Screen Model window inventory: executor resolves
-            # the named app from live Windows window titles.
-            "application_windows": [],
-        }}
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.1"},
+            "capture": {
+                "screen": {"width": 1920, "height": 1080},
+                # Deliberately no Screen Model window inventory: executor resolves
+                # the named app from live Windows window titles.
+                "application_windows": [],
+            },
+            "elements": [],
+        }
         step = {
             "operation": "app_profile_type",
             "target_window_title": "Untitled - Notepad",
