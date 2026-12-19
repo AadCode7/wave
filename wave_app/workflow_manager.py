@@ -253,7 +253,7 @@ class ScreenTransitionManager:
 
         action = self.actions[self.current_index]
         operation = action.get("operation", "select_control")
-        if operation in {"press_key", "scroll", "activate_window"}:
+        if operation in {"press_key", "scroll", "activate_window", "app_profile_type"}:
             capture = screen_model.get("capture") or {}
             captured_at = capture.get("captured_at")
             active_window = str(capture.get("active_window") or "Unknown")
@@ -282,7 +282,7 @@ class ScreenTransitionManager:
                     "operation": operation,
                     "description": action.get("description", operation),
                     "target_element_id": "",
-                    "target_label": action.get("target_phrase", action.get("target", "Current foreground application")) if operation == "activate_window" else "Current foreground application",
+                    "target_label": action.get("target_window_title", action.get("target_phrase", action.get("target", "Current foreground application"))) if operation in {"activate_window", "app_profile_type"} else "Current foreground application",
                     "target_bounds": {"x": 0, "y": 0, "width": 0, "height": 0},
                     "evidence_ids": [],
                     "depends_on": [self.current_index] if self.current_index else [],
@@ -291,6 +291,8 @@ class ScreenTransitionManager:
                     "direction": action.get("direction", ""),
                     "amount": action.get("amount", 0),
                     "text_value": action.get("text_value", action.get("value", "")),
+                    "target_window_title": action.get("target_window_title", action.get("target_phrase", "")),
+                    "coordinate_profile": action.get("coordinate_profile", "app_default"),
                     "expected_outcome": action.get("expected_outcome", ""),
                 }],
                 "blockers": [],
@@ -336,6 +338,10 @@ class ScreenTransitionManager:
                 step["operation"] = "type_text"
             elif operation == "activate_window":
                 step["operation"] = "activate_window"
+            elif operation == "app_profile_type":
+                step["operation"] = "app_profile_type"
+                step["target_window_title"] = action.get("target_window_title", action.get("target_phrase", ""))
+                step["coordinate_profile"] = action.get("coordinate_profile", "app_default")
             self.current_plan["instruction"] = self.instruction
             self.current_plan["goal"] = self.goal_summary
             self.current_plan["plan_source"] = self.plan_source
