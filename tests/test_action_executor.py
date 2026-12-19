@@ -785,7 +785,9 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
             [events[index].ki.dwFlags for index in range(1, len(events), 2)],
             [0x0006] * len(expected_units),
         )
-        self.assertGreater(ctypes.sizeof(type(events[0])), 0)
+        expected_input_size = 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28
+        self.assertEqual(ctypes.sizeof(type(events[0])), expected_input_size)
+        self.assertEqual(args[2], expected_input_size)
 
     @patch("wave_app.action_executor._paste_unicode_text_via_clipboard", return_value="clipboard_paste")
     @patch("ctypes.WinDLL")
