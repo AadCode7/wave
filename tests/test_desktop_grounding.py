@@ -293,5 +293,56 @@ class OcrCoordinateClickTests(unittest.TestCase):
         self.assertEqual(result["step"]["target_bounds"], surface["bounds"])
 
 
+
+
+
+class FixedApplicationZoneTypingTests(unittest.TestCase):
+    def make_window(self, title, process, x=80, y=40, width=1000, height=700):
+        return {
+            "title": title, "process_name": process, "foreground": False,
+            "client_bounds": {"x": x, "y": y, "width": width, "height": height},
+        }
+
+    def resolve(self, target, windows):
+        model = {
+            "capture": {
+                "active_window": "Unrelated app",
+                "application_windows": windows,
+                "screen": {"width": 1920, "height": 1080},
+            },
+            "elements": [],
+        }
+        return resolve_text_entry_action({
+            "operation": "type_text", "target": target, "target_phrase": target,
+            "text_value": "Hello World",
+        }, model)
+
+    def test_notepad_uses_fixed_relative_document_canvas_without_uia_edit(self):
+        result = self.resolve("Notepad", [self.make_window("Untitled - Notepad", "notepad.exe")])
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["grounding_method"], "app_profile_coordinates")
+        self.assertEqual(result["step"]["app_profile"], "notepad_canvas")
+        bounds = result["step"]["target_bounds"]
+        self.assertEqual((bounds["x"] + 8, bounds["y"] + 8), (580, 395))
+
+    def test_explorer_uses_location_bar_zone_when_no_edit_control_is_exposed(self):
+        result = self.resolve("File Explorer", [self.make_window("Home", "explorer.exe")])
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["step"]["app_profile"], "explorer_location")
+        self.assertEqual(result["target_label"], "Application location bar")
+
+    def test_chrome_uses_address_bar_zone_when_no_edit_control_is_exposed(self):
+        result = self.resolve("Chrome", [self.make_window("Google Chrome", "chrome.exe")])
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["step"]["app_profile"], "browser_address")
+
+    def test_ambiguous_windows_are_not_arbitrarily_selected(self):
+        result = self.resolve("Notepad", [
+            self.make_window("Untitled - Notepad", "notepad.exe"),
+            self.make_window("Notes - Notepad", "notepad.exe"),
+        ])
+        self.assertEqual(result["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
