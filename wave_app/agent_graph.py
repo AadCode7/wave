@@ -311,6 +311,22 @@ def ground_node(state: WaveAgentState) -> dict[str, Any]:
 
     action = actions[0]
     operation = action.get("operation")
+    if operation == "app_profile_type":
+        window_title = str(action.get("target_window_title") or action.get("target_phrase") or "").strip()
+        if not window_title:
+            feedback = "Coordinate typing requires the named application's window title."
+            return {
+                "grounding_feedback": feedback,
+                "trace": _trace(state, "ground", "rejected", feedback),
+            }
+        return {
+            "grounding_feedback": "",
+            "trace": _trace(
+                state, "ground", "not_required",
+                f"app_profile_type bypasses semantic pointer/input grounding; executor will click the configured in-window coordinate for '{window_title}'",
+            ),
+        }
+
     if operation == "type_text":
         target = str(action.get("target_phrase") or action.get("target") or "").strip()
         value = str(action.get("text_value", action.get("value", "")) or "")
@@ -436,6 +452,11 @@ def _after_supervisor(state: WaveAgentState) -> str:
         return "finalize"
     operation = str((result.get("actions") or [{}])[0].get("operation") or "")
     instruction = str(state.get("instruction") or "")
+    # Coordinate-profile typing is a direct approved executor action. It must
+    # bypass Pointer Worker and Text Entry Worker grounding, which require a
+    # semantic visible control and reject app-profile coordinates by design.
+    if operation == "app_profile_type":
+        return "ground"
     if operation == "type_text":
         return "text_entry_worker"
     if operation == "press_key" or re.search(
