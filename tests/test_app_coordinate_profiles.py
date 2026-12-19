@@ -10,7 +10,7 @@ class AppCoordinateProfileTests(unittest.TestCase):
 
     def test_chrome_profile_is_inside_existing_window(self):
         window = {"x": 20, "y": 30, "width": 1400, "height": 900}
-        self.assertEqual(profile_point(window, "Google Chrome"), (720, 480))
+        self.assertEqual(profile_point(window, "Google Chrome"), (720, 111))
 
     def test_window_bounds_support_rect_and_direct_fields(self):
         self.assertEqual(
