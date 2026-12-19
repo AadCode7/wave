@@ -474,8 +474,10 @@ class GeminiTaskDecomposer:
                     or _normalise_label(item["title"]) in _normalise_label(explicit_typing["label"])
                 )
             ]
-            if len(named_windows) == 1:
-                app_title = str(named_windows[0]["title"])
+            profile_app_names = {"notepad", "file explorer", "chrome", "google chrome", "edge", "microsoft edge", "firefox"}
+            label_is_app_profile = _normalise_label(explicit_typing["label"]) in profile_app_names
+            if len(named_windows) == 1 or label_is_app_profile:
+                app_title = str(named_windows[0]["title"]) if len(named_windows) == 1 else explicit_typing["label"]
                 fallback = [{
                     "operation": "app_profile_type",
                     "target": app_title,
