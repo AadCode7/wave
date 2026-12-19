@@ -250,10 +250,19 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         and str(target.get("element_type") or "").casefold() == "document_canvas"
         and any(entry.get("source") == "app_profile" for entry in target.get("evidence") or [])
     )
+    semantic_app_profile_target = (
+        operation in {"focus_input", "type_text"}
+        and proposed_label.casefold() in {"notepad document canvas", "application location bar"}
+        and target.get("role") == "input"
+        and str(target.get("element_type") or "").casefold() in {"document_canvas", "app_profile_input"}
+        and any(entry.get("source") == "app_profile" for entry in target.get("evidence") or [])
+    )
     if semantic_edit_target:
         actual_label = "Editable text area"
     if semantic_document_target:
         actual_label = "Notepad document canvas"
+    if semantic_app_profile_target:
+        actual_label = proposed_label
     if visual_surface_is_grounded(target):
         actual_label = proposed_label
     ocr_coordinate_target = (
@@ -301,7 +310,7 @@ def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[
         # semantic + positional fallback path, require new direct evidence of
         # the exact label instead of comparing volatile generated IDs.
         direct_sources = {"ocr", "uia"} if operation in {"click_text", "double_click", "right_click"} else {"uia"}
-        direct_match = semantic_edit_target or semantic_document_target or visual_surface_is_grounded(target) or any(
+        direct_match = semantic_edit_target or semantic_document_target or semantic_app_profile_target or visual_surface_is_grounded(target) or any(
             item.get("source") in direct_sources
             and " ".join(str(item.get("text") or "").split()).casefold()
                 == proposed_label.casefold()
@@ -592,6 +601,11 @@ def execute_approved_step(
             button = "right" if operation == "right_click" else "left"
 
     if operation == "type_text":
+        requested_window = " ".join(str(step.get("target_window_title") or "").split())
+        if requested_window:
+            # App-profile typing explicitly names its destination window. Restore
+            # and foreground it before using its measured client-area zone.
+            _activate_application_window(requested_window)
         mouse_controller.position = (target["x"], target["y"])
         mouse_controller.click(button, 1)
         # Allow the target application to process the focus click before
