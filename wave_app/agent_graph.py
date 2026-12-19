@@ -505,6 +505,7 @@ def _build_graph():
     graph.add_conditional_edges("supervisor", _after_supervisor, {
         "click_target_worker": "click_target_worker",
         "text_entry_worker": "text_entry_worker",
+        "ground": "ground",
         "keyboard_worker": "keyboard_worker",
         "finalize": "finalize",
     })
