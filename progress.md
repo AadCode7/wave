@@ -601,3 +601,19 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Regression coverage
 - Added tests for explicit keyboard worker validation, key substitution rejection, allowlist rejection, LangGraph keyboard routing, local key-command parsing, approved Enter dispatch, pointer-position scrolling and blank Notepad canvas typing.
 - GitHub Actions run [48937527545](https://github.com/AadCode7/wave/actions/runs/48937527545) passed: Python compilation succeeded and all 197 unit tests passed. Live Windows testing is still required; automated tests cannot prove that every target application accepts the simulated keyboard input or scroll event.
+
+
+## 2026-12-19: First-stage explicit multi-line workflows
+
+### Implemented
+- Preserved line breaks submitted through the WAVE control panel instead of flattening the entire instruction into one sentence.
+- Added a deterministic multi-line parser: each non-empty line must contain exactly one supported desktop action. The parser retains each target label and its original order.
+- Explicit multi-line sequences bypass Gemini's one-action supervisor for initial decomposition. This prevents the model from merging, shortening or substituting the user's listed targets.
+- Each step is planned independently against the latest Screen Model. After approval and execution, WAVE captures a new screen before planning the next listed action.
+- Exact-label mode accepts OCR text regions as coordinate targets, but rejects partial-label matches and inferred substitutions.
+- Explicit sequences retain the user-provided action list; adaptive semantic replanning is disabled for that sequence. A missing target is retried against fresh captures and then blocked rather than silently replaced.
+- Every action still requires its own approval. Batch execution remains disabled.
+
+### Regression coverage
+- Added tests for ordered parsing of two separate click lines.
+- Added tests that reject malformed multi-line commands, accept exact OCR labels, reject partial-label substitutions, and advance to the second action using a fresh Screen Model.
