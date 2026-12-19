@@ -402,5 +402,35 @@ class TaskPlannerTests(unittest.TestCase):
                 self.assertEqual(plan["steps"][0]["target_label"], "DSP")
 
 
+    def test_explicit_sequence_requires_exact_visible_label_and_accepts_ocr_text(self):
+        model = self.make_model()
+        model["elements"] = [{
+            "id": "ocr_pipeline",
+            "role": "text",
+            "text": "Pipeline Trace",
+            "bounds": {"x": 300, "y": 240, "width": 140, "height": 24},
+            "confidence": 0.98,
+            "actionable": False,
+            "relationships": [],
+            "evidence": [{"id": "ocr_pipeline_label", "source": "ocr", "text": "Pipeline Trace"}],
+        }]
+        exact = build_task_plan(
+            "click Pipeline Trace", model, require_exact_target=True,
+        )
+        self.assertEqual(exact["status"], "ready_for_approval")
+        self.assertEqual(exact["steps"][0]["target_label"], "Pipeline Trace")
+        self.assertEqual(exact["steps"][0]["operation"], "click_text")
+
+        model["elements"][0]["text"] = "Pipeline Trace Details"
+        model["elements"][0]["evidence"][0]["text"] = "Pipeline Trace Details"
+        partial = build_task_plan(
+            "click Pipeline Trace", model, require_exact_target=True,
+        )
+        self.assertEqual(partial["status"], "blocked")
+        self.assertFalse(partial["steps"])
+        self.assertTrue(any("Pipeline Trace" in item for item in partial["blockers"]))
+
+
+
 if __name__ == "__main__":
     unittest.main()
