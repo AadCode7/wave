@@ -18,7 +18,7 @@ from wave_app.task_planner import _parse_actions
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_OPERATIONS = {"click", "double_click", "right_click", "type_text", "press_key", "scroll"}
+_ALLOWED_OPERATIONS = {"click", "double_click", "right_click", "type_text", "app_profile_type", "press_key", "scroll"}
 _MAX_ACTIONS = 1
 _MAX_FALLBACK_ACTIONS = 15
 _MAX_VISIBLE_TARGETS = 120
@@ -152,19 +152,17 @@ def _fallback_actions(
                 and any(item.get("source") == "uia" for item in element.get("evidence", []))
                 for element in observed_inputs
             )
-            target_label = (
-                "Editable text area" if has_uia_edit
-                else "Notepad document canvas" if any(
-                    str(element.get("element_type") or "").casefold() == "document_canvas"
-                    for element in observed_inputs
-                )
-                else "Editable text area"
-            )
-            action["target"] = target_label
-            action["target_phrase"] = target_label
-            # Do not activate or foreground windows. The pointer action itself
-            # targets the visible screen coordinates and naturally focuses the
-            # application when the user-approved click is executed.
+            # Explicitly named application typing uses a coordinate profile.
+            # The profile clicks inside the already-open window; OCR/UIA input
+            # detection is optional and never blocks this operation.
+            action["operation"] = "app_profile_type"
+            action["target"] = str(app.get("title") or target_phrase)
+            action["target_phrase"] = str(app.get("title") or target_phrase)
+            action["target_window_title"] = str(app.get("title") or target_phrase)
+            action["required_role"] = "application_window"
+            action["coordinate_profile"] = "app_default"
+            action["description"] = "Click the named application's profile typing point and type the exact text"
+            action["expected_outcome"] = "Text is sent to the named application's focused content area"
             break
     return actions[:_MAX_FALLBACK_ACTIONS]
 
@@ -465,22 +463,50 @@ class GeminiTaskDecomposer:
         # Preserve the user's exact text and named field even if the model
         # confuses a nearby static label with the textbox or proposes a click.
         if explicit_typing:
-            fallback = [{
-                "operation": "type_text",
-                "target": explicit_typing["label"],
-                "target_phrase": explicit_typing["label"],
-                "value": explicit_typing["value"],
-                "text_value": explicit_typing["value"],
-                "key": "",
-                "direction": "",
-                "amount": 0,
-                "description": "Type the exact requested text into the named field",
-                "expected_outcome": "The exact text appears in the editable field associated with the named label",
-                "verb": "type",
-                "required_role": "input",
-                "position_hint": "",
-                "target_kind": "label_associated_input",
-            }]
+            named_windows = [
+                item for item in ((screen_model or {}).get("capture") or {}).get("application_windows") or []
+                if item.get("title") and (
+                    _normalise_label(explicit_typing["label"]) in _normalise_label(item["title"])
+                    or _normalise_label(item["title"]) in _normalise_label(explicit_typing["label"])
+                )
+            ]
+            if len(named_windows) == 1:
+                app_title = str(named_windows[0]["title"])
+                fallback = [{
+                    "operation": "app_profile_type",
+                    "target": app_title,
+                    "target_phrase": app_title,
+                    "target_window_title": app_title,
+                    "coordinate_profile": "app_default",
+                    "value": explicit_typing["value"],
+                    "text_value": explicit_typing["value"],
+                    "key": "",
+                    "direction": "",
+                    "amount": 0,
+                    "description": f"Click the coordinate profile inside {app_title} and type the exact requested text",
+                    "expected_outcome": "The requested text is entered in the named application's content area",
+                    "verb": "type",
+                    "required_role": "application_window",
+                    "position_hint": "",
+                    "target_kind": "app_profile",
+                }]
+            else:
+                fallback = [{
+                    "operation": "type_text",
+                    "target": explicit_typing["label"],
+                    "target_phrase": explicit_typing["label"],
+                    "value": explicit_typing["value"],
+                    "text_value": explicit_typing["value"],
+                    "key": "",
+                    "direction": "",
+                    "amount": 0,
+                    "description": "Type the exact requested text into the named field",
+                    "expected_outcome": "The exact text appears in the editable field associated with the named label",
+                    "verb": "type",
+                    "required_role": "input",
+                    "position_hint": "",
+                    "target_kind": "label_associated_input",
+                }]
         if not self.config.gemini_ready:
             return {
                 "source": "local_fallback",
@@ -521,7 +547,7 @@ class GeminiTaskDecomposer:
                 "operation, target, value, key, direction, amount, description, expected_outcome. "
                 "Set goal_complete=true only when the current screen provides evidence that the "
                 "overall user goal has already been achieved. "
-                "The Pointer Worker handles click, double_click, right_click and scroll. It may use an OCR text region as a coordinate target; this does not mean the text is semantically clickable. The Text Entry Worker handles type_text only when the target is a directly observed editable input. "
+                "The Pointer Worker handles click, double_click, right_click and scroll. It may use an OCR text region as a coordinate target; this does not mean the text is semantically clickable. The Text Entry Worker handles type_text for directly observed inputs; app_profile_type uses a known in-window coordinate and does not require OCR/UIA input detection. "
                 "The current screen inventory is OCR text extracted from one full-desktop screenshot. "
                 "Use only an exact OCR label that appears in that inventory. Never substitute a similar "
                 "label, nearby folder name, window title or guessed target. If the exact requested text "
