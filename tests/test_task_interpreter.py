@@ -496,5 +496,20 @@ class TaskInterpreterTests(unittest.TestCase):
         open_gemini.assert_not_called()
 
 
+    def test_explicit_chrome_browser_typing_uses_address_bar_coordinate_profile(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{
+            "title": "Google Chrome", "process_name": "chrome.exe", "foreground": True,
+        }]
+        model["elements"] = []
+        result = GeminiTaskDecomposer(AppConfig()).decompose(
+            "Type weather in Chrome browser", model,
+        )
+        action = result["actions"][0]
+        self.assertEqual(action["operation"], "app_profile_type")
+        self.assertEqual(action["target_window_title"], "Google Chrome")
+        self.assertEqual(action["text_value"], "weather")
+
+
 if __name__ == "__main__":
     unittest.main()
