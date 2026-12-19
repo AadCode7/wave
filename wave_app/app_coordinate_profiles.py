@@ -16,7 +16,7 @@ from typing import Any
 APP_PROFILES: dict[str, dict[str, Any]] = {
     "notepad": {"aliases": ("notepad", "notepad.exe"), "type_point": (0.50, 0.50)},
     "file explorer": {"aliases": ("file explorer", "explorer.exe", "explorer"), "type_point": (0.55, 0.50)},
-    "chrome": {"aliases": ("chrome", "google chrome", "chrome.exe"), "type_point": (0.50, 0.50)},
+    "chrome": {"aliases": ("chrome", "google chrome", "chrome.exe"), "type_point": (0.50, 0.09)},
     "edge": {"aliases": ("edge", "microsoft edge", "msedge.exe"), "type_point": (0.50, 0.50)},
     "firefox": {"aliases": ("firefox", "firefox.exe"), "type_point": (0.50, 0.50)},
     "generic": {"aliases": (), "type_point": (0.50, 0.50)},
