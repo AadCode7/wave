@@ -423,21 +423,178 @@ _ALLOWED_KEY_CHORDS = {
 }
 
 
-def _send_unicode_text(text_value: str) -> None:
-    """Type Unicode through the Windows keyboard input API.
+def _get_focused_control_handle(user32) -> int:
+    """Return the HWND currently holding keyboard focus in the foreground thread."""
+    import ctypes
+    from ctypes import wintypes
 
-    pynput's Controller.type is retained for injected test controllers. The
-    native path uses KEYEVENTF_UNICODE so non-ASCII characters do not depend
-    on the active keyboard layout.
+    foreground = int(user32.GetForegroundWindow() or 0)
+    if not foreground:
+        return 0
+
+    class RECT(ctypes.Structure):
+        _fields_ = [
+            ("left", wintypes.LONG), ("top", wintypes.LONG),
+            ("right", wintypes.LONG), ("bottom", wintypes.LONG),
+        ]
+
+    class GUITHREADINFO(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.DWORD),
+            ("flags", wintypes.DWORD),
+            ("hwndActive", wintypes.HWND),
+            ("hwndFocus", wintypes.HWND),
+            ("hwndCapture", wintypes.HWND),
+            ("hwndMenuOwner", wintypes.HWND),
+            ("hwndMoveSize", wintypes.HWND),
+            ("hwndCaret", wintypes.HWND),
+            ("rcCaret", RECT),
+        ]
+
+    process_id = wintypes.DWORD()
+    thread_id = user32.GetWindowThreadProcessId(foreground, ctypes.byref(process_id))
+    if thread_id:
+        info = GUITHREADINFO()
+        info.cbSize = ctypes.sizeof(GUITHREADINFO)
+        if user32.GetGUIThreadInfo(thread_id, ctypes.byref(info)) and info.hwndFocus:
+            return int(info.hwndFocus)
+    return foreground
+
+
+def _paste_unicode_text_via_clipboard(text_value: str) -> str:
+    """Paste arbitrary Unicode through CF_UNICODETEXT when keyboard injection is blocked.
+
+    The previous Unicode clipboard text is restored after the synchronous WM_PASTE
+    completes. This path handles supplementary-plane characters such as emoji and
+    multiline text without converting them to the active keyboard layout.
+    """
+    if platform.system() != "Windows":
+        raise ActionExecutionError("Unicode clipboard paste is currently supported only on Windows.")
+
+    import ctypes
+    from ctypes import wintypes
+
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+    WM_PASTE = 0x0302
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = wintypes.BOOL
+    user32.EmptyClipboard.argtypes = []
+    user32.EmptyClipboard.restype = wintypes.BOOL
+    user32.GetClipboardData.argtypes = [wintypes.UINT]
+    user32.GetClipboardData.restype = wintypes.HANDLE
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = wintypes.LRESULT
+
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = wintypes.LPVOID
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalUnlock.restype = wintypes.BOOL
+    kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalFree.restype = wintypes.HGLOBAL
+
+    def open_clipboard() -> None:
+        for _ in range(20):
+            if user32.OpenClipboard(None):
+                return
+            time.sleep(0.01)
+        error_code = ctypes.get_last_error()
+        raise ActionExecutionError(
+            f"Windows clipboard is busy (error {error_code}); Unicode paste could not continue."
+        )
+
+    def read_previous_unicode_text() -> str | None:
+        handle = user32.GetClipboardData(CF_UNICODETEXT)
+        if not handle:
+            return None
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            return None
+        try:
+            return ctypes.wstring_at(pointer)
+        finally:
+            kernel32.GlobalUnlock(handle)
+
+    def set_unicode_text(value: str) -> None:
+        encoded = value.encode("utf-16-le", errors="surrogatepass") + b"\\x00\\x00"
+        memory = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(encoded))
+        if not memory:
+            raise ActionExecutionError("Windows could not allocate memory for Unicode clipboard text.")
+        pointer = kernel32.GlobalLock(memory)
+        if not pointer:
+            kernel32.GlobalFree(memory)
+            raise ActionExecutionError("Windows could not lock memory for Unicode clipboard text.")
+        try:
+            ctypes.memmove(pointer, encoded, len(encoded))
+        finally:
+            kernel32.GlobalUnlock(memory)
+        if not user32.SetClipboardData(CF_UNICODETEXT, memory):
+            kernel32.GlobalFree(memory)
+            raise ActionExecutionError("Windows rejected Unicode text on the clipboard.")
+
+    previous_text = None
+    open_clipboard()
+    try:
+        previous_text = read_previous_unicode_text()
+        if not user32.EmptyClipboard():
+            raise ActionExecutionError("Windows could not clear the clipboard for Unicode paste.")
+        set_unicode_text(text_value)
+    finally:
+        user32.CloseClipboard()
+
+    try:
+        target_hwnd = _get_focused_control_handle(user32)
+        if not target_hwnd:
+            raise ActionExecutionError("Windows did not expose a focused control to receive Unicode paste.")
+        user32.SendMessageW(target_hwnd, WM_PASTE, 0, 0)
+        time.sleep(0.08)
+    finally:
+        # Restore the previous text clipboard content so WAVE does not leave
+        # the user's clipboard containing the task text.
+        open_clipboard()
+        try:
+            if user32.EmptyClipboard() and previous_text is not None:
+                set_unicode_text(previous_text)
+        finally:
+            user32.CloseClipboard()
+
+    return "clipboard_paste"
+
+
+def _send_unicode_text(text_value: str) -> str:
+    """Type all Unicode text, including punctuation, symbols, emoji and newlines.
+
+    The primary path sends correctly sized UTF-16 Unicode keyboard events.
+    If Windows rejects the input batch entirely, WAVE falls back to a Unicode
+    clipboard paste, which avoids keyboard-layout translation altogether.
     """
     if platform.system() != "Windows":
         raise ActionExecutionError("Unicode desktop typing is currently supported only on Windows.")
+    if not isinstance(text_value, str):
+        raise ActionExecutionError("Unicode typing requires a string value.")
+    if "\\x00" in text_value:
+        raise ActionExecutionError("Text cannot contain a NUL character.")
+
+    # Clipboard paste is the correct representation for line breaks and tabs.
+    if any(character in text_value for character in ("\\r", "\\n", "\\t")):
+        return _paste_unicode_text_via_clipboard(text_value)
+
     import ctypes
     from ctypes import wintypes
 
     INPUT_KEYBOARD = 1
     KEYEVENTF_KEYUP = 0x0002
     KEYEVENTF_UNICODE = 0x0004
+    ULONG_PTR = ctypes.c_size_t
 
     class KEYBDINPUT(ctypes.Structure):
         _fields_ = [
@@ -445,7 +602,7 @@ def _send_unicode_text(text_value: str) -> None:
             ("wScan", wintypes.WORD),
             ("dwFlags", wintypes.DWORD),
             ("time", wintypes.DWORD),
-            ("dwExtraInfo", ctypes.POINTER(wintypes.ULONG)),
+            ("dwExtraInfo", ULONG_PTR),
         ]
 
     class INPUT_UNION(ctypes.Union):
@@ -455,25 +612,48 @@ def _send_unicode_text(text_value: str) -> None:
         _anonymous_ = ("union",)
         _fields_ = [("type", wintypes.DWORD), ("union", INPUT_UNION)]
 
-    user32 = ctypes.windll.user32
-    for character in text_value:
-        codepoint = ord(character)
-        units = (
-            [0xD800 + ((codepoint - 0x10000) >> 10), 0xDC00 + ((codepoint - 0x10000) & 0x3FF)]
-            if codepoint > 0xFFFF else [codepoint]
-        )
-        for unit in units:
-            events = (INPUT * 2)()
-            events[0].type = INPUT_KEYBOARD
-            events[0].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE, 0, None)
-            events[1].type = INPUT_KEYBOARD
-            events[1].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, None)
-            sent = user32.SendInput(2, ctypes.byref(events), ctypes.sizeof(INPUT))
-            if sent != 2:
-                raise ActionExecutionError(
-                    f"Windows accepted only {sent} of 2 keyboard events while typing; "
-                    "the field may contain partial text."
-                )
+    # Encode once as UTF-16LE. A supplementary-plane character (for example,
+    # an emoji) becomes the required high/low surrogate pair automatically.
+    encoded = text_value.encode("utf-16-le", errors="surrogatepass")
+    code_units = [
+        encoded[index] | (encoded[index + 1] << 8)
+        for index in range(0, len(encoded), 2)
+    ]
+    if not code_units:
+        return "sendinput"
+
+    events = (INPUT * (len(code_units) * 2))()
+    for index, unit in enumerate(code_units):
+        events[index * 2].type = INPUT_KEYBOARD
+        events[index * 2].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE, 0, 0)
+        events[index * 2 + 1].type = INPUT_KEYBOARD
+        events[index * 2 + 1].ki = KEYBDINPUT(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, 0)
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    send_input = user32.SendInput
+    send_input.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+    send_input.restype = wintypes.UINT
+    expected_events = len(events)
+    sent = int(send_input(expected_events, events, ctypes.sizeof(INPUT)))
+    if sent == expected_events:
+        return "sendinput"
+    if sent == 0:
+        # The API rejected the complete batch. No character was inserted, so
+        # the clipboard path can safely retry without duplicating partial text.
+        try:
+            return _paste_unicode_text_via_clipboard(text_value)
+        except Exception as paste_error:
+            error_code = ctypes.get_last_error()
+            raise ActionExecutionError(
+                f"Windows rejected Unicode keyboard input (0 of {expected_events} events; "
+                f"error {error_code}) and clipboard paste also failed: {paste_error}"
+            ) from paste_error
+
+    error_code = ctypes.get_last_error()
+    raise ActionExecutionError(
+        f"Windows accepted only {sent} of {expected_events} Unicode keyboard events "
+        f"(error {error_code}); input may be partial, so WAVE did not retry."
+    )
 
 
 def _send_key_chord(keyboard_controller: Any, chord: str) -> None:
