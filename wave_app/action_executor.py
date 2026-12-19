@@ -74,7 +74,8 @@ def _activate_application_window(title: str) -> str:
     user32.SetForegroundWindow(handle)
     time.sleep(0.15)
     actual = get_foreground_window_title()
-    if actual.casefold() != wanted:
+    actual_normalized = " ".join(actual.casefold().split())
+    if actual_normalized != wanted and wanted not in actual_normalized:
         raise ActionExecutionError(
             "Windows did not grant foreground focus to the requested application. "
             "No typing or clicking was attempted."
