@@ -441,5 +441,20 @@ class TaskInterpreterTests(unittest.TestCase):
         self.assertEqual(actions[0]["coordinate_profile"], "app_default")
 
 
+    def test_explicit_notepad_typing_routes_to_app_profile_without_editable_control(self):
+        model = self.make_screen_model()
+        model["capture"]["application_windows"] = [{
+            "title": "Untitled - Notepad", "process_name": "notepad.exe", "foreground": False,
+        }]
+        model["elements"] = []
+        result = GeminiTaskDecomposer(AppConfig()).decompose(
+            "Type Hello World into Notepad", model,
+        )
+        action = result["actions"][0]
+        self.assertEqual(action["operation"], "app_profile_type")
+        self.assertEqual(action["target_window_title"], "Untitled - Notepad")
+        self.assertEqual(action["text_value"], "Hello World")
+
+
 if __name__ == "__main__":
     unittest.main()
