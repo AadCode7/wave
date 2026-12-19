@@ -48,7 +48,9 @@ def _activate_application_window(title: str) -> str:
             return True
         buffer = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(handle, buffer, length + 1)
-        if " ".join(buffer.value.split()).casefold() == wanted:
+        observed = " ".join(buffer.value.split()).casefold()
+        # "Notepad" should match a live title such as "Untitled - Notepad".
+        if observed == wanted or (wanted and wanted in observed):
             matches.append(handle)
         return True
 
@@ -56,10 +58,15 @@ def _activate_application_window(title: str) -> str:
     user32.EnumWindows(callback, 0)
     if not matches:
         raise ActionExecutionError("The requested application window is no longer available.")
-    if len(matches) != 1:
-        raise ActionExecutionError(
-            "More than one open window has that exact title. WAVE cannot safely choose between them."
-        )
+    if len(matches) > 1:
+        foreground = int(user32.GetForegroundWindow() or 0)
+        if foreground in matches:
+            matches = [foreground]
+        else:
+            raise ActionExecutionError(
+                "Several windows match that app name. Keep the intended one foregrounded "
+                "or use its full title."
+            )
     handle = matches[0]
     if user32.IsIconic(handle):
         user32.ShowWindow(handle, 9)  # SW_RESTORE
@@ -98,7 +105,8 @@ def _window_rect_for_title(title: str) -> dict[str, int]:
             return True
         buffer = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(handle, buffer, length + 1)
-        if " ".join(buffer.value.split()).casefold() != wanted:
+        observed = " ".join(buffer.value.split()).casefold()
+        if observed != wanted and not (wanted and wanted in observed):
             return True
         rect = RECT()
         if user32.GetWindowRect(handle, ctypes.byref(rect)):
