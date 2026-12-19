@@ -495,7 +495,7 @@ class GeminiTaskDecomposer:
             profile_app_name = _known_app_profile_label(explicit_typing["label"])
             label_is_app_profile = bool(profile_app_name)
             if len(named_windows) == 1 or label_is_app_profile:
-                app_title = str(named_windows[0]["title"]) if len(named_windows) == 1 else explicit_typing["label"]
+                app_title = str(named_windows[0]["title"]) if len(named_windows) == 1 else (profile_app_name or explicit_typing["label"])
                 fallback = [{
                     "operation": "app_profile_type",
                     "target": app_title,
