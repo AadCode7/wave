@@ -26,5 +26,14 @@ class AppCoordinateProfileTests(unittest.TestCase):
         self.assertEqual(profile_for_app("Some Editor")["name"], "generic")
 
 
+    def test_notepad_uses_client_area_below_window_chrome(self):
+        window = {
+            "bounds": {"x": 0, "y": 0, "width": 960, "height": 540},
+            "client_bounds": {"x": 8, "y": 38, "width": 944, "height": 494},
+        }
+        self.assertEqual(profile_point(window, "Untitled - Notepad"), (480, 285))
+
+
+
 if __name__ == "__main__":
     unittest.main()
