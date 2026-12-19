@@ -127,6 +127,60 @@ def _window_rect_for_title(title: str) -> dict[str, int]:
     return matches[0]
 
 
+
+def _window_client_rect_for_title(title: str) -> dict[str, int]:
+    """Return a window's client-area bounds in desktop coordinates."""
+    if platform.system() != "Windows":
+        raise ActionExecutionError("Client-area coordinate lookup is supported only on Windows.")
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    wanted = " ".join(str(title or "").split()).casefold()
+    matches: list[dict[str, int]] = []
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+    def visit(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        length = int(user32.GetWindowTextLengthW(hwnd))
+        if length <= 0:
+            return True
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buffer, length + 1)
+        observed = " ".join(buffer.value.split()).casefold()
+        if observed != wanted and not (wanted and wanted in observed):
+            return True
+
+        client = wintypes.RECT()
+        if not user32.GetClientRect(hwnd, ctypes.byref(client)):
+            return True
+        top_left = wintypes.POINT(client.left, client.top)
+        bottom_right = wintypes.POINT(client.right, client.bottom)
+        if not user32.ClientToScreen(hwnd, ctypes.byref(top_left)):
+            return True
+        if not user32.ClientToScreen(hwnd, ctypes.byref(bottom_right)):
+            return True
+        bounds = {
+            "x": int(top_left.x),
+            "y": int(top_left.y),
+            "width": int(bottom_right.x - top_left.x),
+            "height": int(bottom_right.y - top_left.y),
+        }
+        if bounds["width"] > 0 and bounds["height"] > 0:
+            matches.append(bounds)
+        return True
+
+    callback = callback_type(visit)
+    user32.EnumWindows(callback, 0)
+    if len(matches) != 1:
+        raise ActionExecutionError(
+            "WAVE needs one uniquely titled window with a measurable client area; "
+            "it will not click a zero-size or guessed coordinate."
+        )
+    return matches[0]
+
+
 def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     if screen_model.get("schema", {}).get("name") != "wave.screen_model":
         raise ActionExecutionError("The current capture is not a recognized WAVE Screen Model.")
@@ -754,10 +808,8 @@ def execute_approved_step(
             raise ActionExecutionError("No text value was supplied for the approved typing action.")
         if len(text_value) > 2000:
             raise ActionExecutionError("The requested text exceeds the 2000-character safety limit.")
-        if any(ord(character) < 32 or ord(character) == 127 for character in text_value):
-            raise ActionExecutionError(
-                "Typing accepts single-line text only. Use a separately approved Enter or Tab action."
-            )
+        if "\\x00" in text_value:
+            raise ActionExecutionError("Typing cannot contain a NUL character.")
 
     if operation == "app_profile_type":
         requested_window = " ".join(str(step.get("target_window_title") or step.get("target_label") or "").split())
@@ -770,7 +822,16 @@ def execute_approved_step(
         # required for this coordinate-only typing action.
         _activate_application_window(requested_window)
         from wave_app.app_coordinate_profiles import profile_point
-        live_bounds = _window_rect_for_title(requested_window)
+        # Use the client area, not the outer window rectangle. This excludes
+        # the title bar and borders; the Notepad profile's centre then lands in
+        # the document surface below its tabs and command controls.
+        try:
+            live_bounds = _window_client_rect_for_title(requested_window)
+        except ActionExecutionError:
+            # Retain a validated whole-window fallback for apps whose provider
+            # does not expose client geometry. profile_point still rejects
+            # missing or zero-size rectangles.
+            live_bounds = _window_rect_for_title(requested_window)
         try:
             target_x, target_y = profile_point(live_bounds, requested_window)
         except ValueError as exc:
@@ -864,8 +925,9 @@ def execute_approved_step(
         time.sleep(0.08)
         if keyboard_controller is not None:
             keyboard_controller.type(text_value)
+            typing_method = "injected_keyboard_controller"
         else:
-            _send_unicode_text(text_value)
+            typing_method = _send_unicode_text(text_value)
         return {
             "executed": True,
             "operation": operation,
@@ -876,6 +938,7 @@ def execute_approved_step(
             "input_focus_requested": True,
             "input_text_sent": True,
             "input_character_count": len(text_value),
+            "typing_method": typing_method,
             "foreground_window": current_window,
             "screen_captured_at": capture.get("captured_at"),
             "executed_at": requested_at.isoformat(),
