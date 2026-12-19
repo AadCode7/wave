@@ -125,6 +125,7 @@ class ScreenTransitionManager:
         self._automatic_target_retries = 0
         self.blockers: list[str] = []
         self.agent_graph_trace: dict[str, Any] = {}
+        self.replan_after_each_step = True
 
     def set_agent_graph_trace(self, trace: dict[str, Any] | None) -> None:
         """Attach the latest LangGraph reasoning trace to persisted workflow state."""
@@ -137,7 +138,7 @@ class ScreenTransitionManager:
     @property
     def should_replan_after_fresh_capture(self) -> bool:
         """True after a confirmed step, but not for a missing-target retry."""
-        return self.status == "awaiting_fresh_scan" and self._step_confirmed
+        return self.status == "awaiting_fresh_scan" and self._step_confirmed and self.replan_after_each_step
 
     def replace_remaining_actions(
         self,
@@ -237,9 +238,13 @@ class ScreenTransitionManager:
         goal_summary: str = "",
         plan_source: str = "local",
         plan_warning: str = "",
+        replan_after_each_step: bool = True,
     ) -> dict[str, Any]:
         self.reset()
-        self.instruction = " ".join((instruction or "").split())
+        self.instruction = "\n".join(
+            line.strip() for line in (instruction or "").splitlines() if line.strip()
+        )
+        self.replan_after_each_step = bool(replan_after_each_step)
         if not self.instruction:
             self.status = "blocked"
             self.blockers = ["A task instruction is required."]
@@ -372,6 +377,7 @@ class ScreenTransitionManager:
             self.current_plan = build_task_plan(
                 self._action_instruction(action),
                 screen_model,
+                require_exact_target=bool(action.get("require_exact_target")),
             )
         self.last_capture_at = (screen_model.get("capture") or {}).get("captured_at")
         self.last_fingerprint = _fingerprint(screen_model)
@@ -592,5 +598,6 @@ class ScreenTransitionManager:
                 "wave_executes_single_approved_action_per_approval": True,
                 "batch_execution_permitted": False,
                 "fresh_screen_required_between_steps": True,
+                "adaptive_replanning_enabled": self.replan_after_each_step,
             },
         }
