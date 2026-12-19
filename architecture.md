@@ -243,3 +243,12 @@ The LangGraph supervisor routes explicit keyboard commands to a dedicated Keyboa
 The ActionExecutor sends a scroll event at the current pointer location. This makes the scroll target controllable without inventing a target region from OCR. The pointer is not moved when it is already within the captured desktop bounds; an unavailable or out-of-bounds pointer falls back to the screen centre. Wheel amounts remain bounded to 1-8 units.
 
 The Text Entry Worker remains restricted to actionable input-role elements with direct UI Automation/DOM evidence or the verified Notepad document-canvas profile. A blank Notepad canvas is assigned its explicit semantic label during executor revalidation so the approved typing action can complete. OCR-only text is never treated as proof of an editable field.
+
+
+## Explicit multi-line action sequences
+
+A user instruction containing two or more non-empty lines is treated as an explicit ordered action list when every line parses as exactly one supported desktop action. This initial mode is deterministic and bypasses the one-action Gemini supervisor during initial decomposition.
+
+Each line retains its requested target label and is planned separately against the current Screen Model. Exact-label mode compares the normalized full visible label, including punctuation, rather than token similarity. Direct OCR text is a valid coordinate target when the observed label matches exactly; a partial label, inferred label or semantically similar substitute is not.
+
+After each approved action, WAVE captures a fresh Screen Model before planning the next listed line. The next action is not grounded against the previous capture. Each step requires a separate user approval. If a target is absent, WAVE retries the fresh scan within the existing retry limit and then blocks; it does not replace the target with a Gemini-generated alternative. Adaptive replanning remains available for ordinary single-line instructions, but is disabled for explicit multi-line sequences in this first stage.
