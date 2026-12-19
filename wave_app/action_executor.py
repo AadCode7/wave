@@ -75,6 +75,49 @@ def _activate_application_window(title: str) -> str:
     return actual
 
 
+def _window_rect_for_title(title: str) -> dict[str, int]:
+    """Return the live screen-space rectangle for one exact visible window title."""
+    if platform.system() != "Windows":
+        raise ActionExecutionError("Window coordinate lookup is supported only on Windows.")
+    import ctypes
+    user32 = ctypes.windll.user32
+    wanted = " ".join(str(title or "").split()).casefold()
+    matches: list[dict[str, int]] = []
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    class RECT(ctypes.Structure):
+        _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                    ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+    def visit(hwnd, _lparam):
+        handle = int(hwnd)
+        if not user32.IsWindowVisible(handle):
+            return True
+        length = int(user32.GetWindowTextLengthW(handle))
+        if length <= 0:
+            return True
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(handle, buffer, length + 1)
+        if " ".join(buffer.value.split()).casefold() != wanted:
+            return True
+        rect = RECT()
+        if user32.GetWindowRect(handle, ctypes.byref(rect)):
+            matches.append({
+                "x": int(rect.left), "y": int(rect.top),
+                "width": int(rect.right - rect.left), "height": int(rect.bottom - rect.top),
+            })
+        return True
+
+    callback = callback_type(visit)
+    user32.EnumWindows(callback, 0)
+    if len(matches) != 1:
+        raise ActionExecutionError(
+            "WAVE needs one uniquely titled open window to use its coordinate profile; "
+            "no window was moved and no text was sent."
+        )
+    return matches[0]
+
+
 def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     if screen_model.get("schema", {}).get("name") != "wave.screen_model":
         raise ActionExecutionError("The current capture is not a recognized WAVE Screen Model.")
@@ -472,7 +515,7 @@ def execute_approved_step(
     operation = str(step.get("operation") or "")
     supported = {
         "focus_input", "select_control", "double_click", "right_click", "click_text",
-        "type_text", "press_key", "scroll", "activate_window",
+        "type_text", "app_profile_type", "press_key", "scroll", "activate_window",
     }
     if operation not in supported:
         raise ActionExecutionError(f"Unsupported desktop operation: {operation}")
@@ -515,7 +558,7 @@ def execute_approved_step(
         target = _resolve_target(step, screen_model)
 
     text_value = ""
-    if operation == "type_text":
+    if operation in {"type_text", "app_profile_type"}:
         raw_text = step.get("text_value")
         text_value = "" if raw_text is None else str(raw_text)
         if not text_value:
@@ -526,6 +569,27 @@ def execute_approved_step(
             raise ActionExecutionError(
                 "Typing accepts single-line text only. Use a separately approved Enter or Tab action."
             )
+
+    if operation == "app_profile_type":
+        requested_window = " ".join(str(step.get("target_window_title") or step.get("target_label") or "").split())
+        known_titles = {
+            " ".join(str(item.get("title") or "").split()).casefold()
+            for item in capture.get("application_windows") or []
+            if item.get("title")
+        }
+        if not requested_window or requested_window.casefold() not in known_titles:
+            raise ActionExecutionError(
+                "The named application must be present in WAVE's open-window inventory before coordinate typing."
+            )
+        _activate_application_window(requested_window)
+        from wave_app.app_coordinate_profiles import profile_point
+        live_bounds = _window_rect_for_title(requested_window)
+        try:
+            target_x, target_y = profile_point(live_bounds, requested_window)
+        except ValueError as exc:
+            raise ActionExecutionError(str(exc)) from exc
+        target = {"x": target_x, "y": target_y, "label": requested_window, "element_id": ""}
+        operation = "type_text"
 
     if operation == "press_key":
         if keyboard_controller is None:
