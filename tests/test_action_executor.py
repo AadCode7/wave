@@ -698,7 +698,9 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
     def test_app_profile_typing_clicks_inside_named_window_without_input_inventory(self, _platform, activate, rect):
         model = {**self.model, "elements": [], "capture": {
             **self.model["capture"],
-            "application_windows": [{"title": "Untitled - Notepad", "foreground": False}],
+            # Deliberately no Screen Model window inventory: executor resolves
+            # the named app from live Windows window titles.
+            "application_windows": [],
         }}
         step = {
             "operation": "app_profile_type",
