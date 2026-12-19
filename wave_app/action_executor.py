@@ -579,7 +579,7 @@ def _paste_unicode_text_via_clipboard(text_value: str) -> str:
             kernel32.GlobalUnlock(handle)
 
     def set_unicode_text(value: str) -> None:
-        encoded = value.encode("utf-16-le", errors="surrogatepass") + b"\\x00\\x00"
+        encoded = value.encode("utf-16-le", errors="surrogatepass") + bytes((0, 0))
         memory = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(encoded))
         if not memory:
             raise ActionExecutionError("Windows could not allocate memory for Unicode clipboard text.")
@@ -635,11 +635,11 @@ def _send_unicode_text(text_value: str) -> str:
         raise ActionExecutionError("Unicode desktop typing is currently supported only on Windows.")
     if not isinstance(text_value, str):
         raise ActionExecutionError("Unicode typing requires a string value.")
-    if "\\x00" in text_value:
+    if "\x00" in text_value:
         raise ActionExecutionError("Text cannot contain a NUL character.")
 
     # Clipboard paste is the correct representation for line breaks and tabs.
-    if any(character in text_value for character in ("\\r", "\\n", "\\t")):
+    if any(character in text_value for character in ("\r", "\n", "\t")):
         return _paste_unicode_text_via_clipboard(text_value)
 
     import ctypes
