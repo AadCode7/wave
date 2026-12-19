@@ -166,6 +166,47 @@ def _fallback_actions(
             break
     return actions[:_MAX_FALLBACK_ACTIONS]
 
+
+def explicit_multiline_actions(
+    instruction: str,
+    screen_model: dict[str, Any] | None = None,
+) -> list[dict[str, Any]] | None:
+    """Parse one explicit desktop action per non-empty user-entered line.
+
+    This path is deliberately deterministic: each line is parsed independently,
+    target labels are preserved verbatim, and later steps are grounded only when
+    their own fresh screen capture arrives.
+    """
+    lines = [line.strip() for line in str(instruction or "").splitlines() if line.strip()]
+    if len(lines) < 2:
+        return None
+
+    actions: list[dict[str, Any]] = []
+    allowed = {
+        "click", "double_click", "right_click", "scroll",
+        "type_text", "app_profile_type", "press_key",
+    }
+    for line_number, line in enumerate(lines, start=1):
+        parsed = _fallback_actions(line, screen_model)
+        if len(parsed) != 1:
+            return None
+        action = dict(parsed[0])
+        operation = str(action.get("operation") or "")
+        if operation not in allowed:
+            return None
+        if operation in {"click", "double_click", "right_click", "type_text", "app_profile_type"}:
+            target = str(action.get("target_phrase") or action.get("target") or "").strip()
+            if not target:
+                return None
+            action["target"] = target
+            action["target_phrase"] = target
+        action["require_exact_target"] = True
+        action["explicit_line_number"] = line_number
+        action["description"] = f"Step {line_number}: {line}"
+        actions.append(action)
+    return actions
+
+
 def _explicit_typing_intent(instruction: str) -> dict[str, str] | None:
     """Extract exact user text and the named input label before model supervision."""
     import re
