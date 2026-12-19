@@ -519,6 +519,18 @@ def _get_focused_control_handle(user32) -> int:
             ("rcCaret", RECT),
         ]
 
+    # ctypes otherwise assumes a 32-bit int return value for pointer-sized
+    # HWNDs. Explicit prototypes prevent truncation in 64-bit Windows.
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [
+        wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+    ]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetGUIThreadInfo.argtypes = [
+        wintypes.DWORD, ctypes.POINTER(GUITHREADINFO)
+    ]
+    user32.GetGUIThreadInfo.restype = wintypes.BOOL
+
     process_id = wintypes.DWORD()
     thread_id = user32.GetWindowThreadProcessId(foreground, ctypes.byref(process_id))
     if thread_id:
