@@ -727,5 +727,79 @@ class SemanticDocumentCanvasResolutionTests(unittest.TestCase):
         rect.assert_called_once_with("Untitled - Notepad")
 
 
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_typing_accepts_punctuation_emoji_and_multiline_text(self, _platform):
+        model = {**self.model, "elements": [{
+            "id": "screen_blank", "role": "input", "element_type": "edit", "text": "",
+            "actionable": True, "bounds": {"x": 100, "y": 100, "width": 700, "height": 500},
+            "relationships": [], "evidence": [{"id": "uia_edit", "source": "uia", "text": ""}],
+        }]}
+        value = "Hello, world! @#$%^&*() — café — नमस्ते 😀\nSecond line\tTabbed"
+        step = {
+            "operation": "type_text", "target_element_id": "screen_blank",
+            "target_label": "Editable text area",
+            "target_bounds": {"x": 100, "y": 100, "width": 700, "height": 500},
+            "evidence_ids": ["uia_edit"], "text_value": value,
+        }
+        mouse, keyboard = FakeMouse(), FakeKeyboard()
+        result = execute_approved_step(
+            step, model, approved=True, now=datetime.now(timezone.utc),
+            foreground_title="Example App", mouse_controller=mouse,
+            keyboard_controller=keyboard,
+        )
+        self.assertTrue(result["input_text_sent"])
+        self.assertEqual(keyboard.typed, [value])
+        self.assertEqual(result["input_character_count"], len(value))
+
+    @patch("ctypes.WinDLL")
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_unicode_sender_builds_correct_utf16_events_for_emoji_and_punctuation(self, _platform, win_dll):
+        import ctypes
+        from wave_app.action_executor import _send_unicode_text
+
+        user32 = unittest.mock.MagicMock()
+        win_dll.return_value = user32
+        value = "A!?😀"
+        expected_units = [0x0041, 0x0021, 0x003F, 0xD83D, 0xDE00]
+        user32.SendInput.return_value = len(expected_units) * 2
+
+        method = _send_unicode_text(value)
+
+        self.assertEqual(method, "sendinput")
+        args = user32.SendInput.call_args.args
+        self.assertEqual(args[0], len(expected_units) * 2)
+        events = args[1]
+        self.assertEqual(
+            [events[index].ki.wScan for index in range(0, len(events), 2)],
+            expected_units,
+        )
+        self.assertEqual(
+            [events[index].ki.dwFlags for index in range(0, len(events), 2)],
+            [0x0004] * len(expected_units),
+        )
+        self.assertEqual(
+            [events[index].ki.dwFlags for index in range(1, len(events), 2)],
+            [0x0006] * len(expected_units),
+        )
+        self.assertEqual(ctypes.sizeof(events._type_._fields_[1][1]), ctypes.sizeof(events[0]))
+
+    @patch("wave_app.action_executor._paste_unicode_text_via_clipboard", return_value="clipboard_paste")
+    @patch("ctypes.WinDLL")
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_unicode_sender_uses_clipboard_when_windows_rejects_entire_input_batch(
+        self, _platform, win_dll, paste,
+    ):
+        import unittest.mock
+        from wave_app.action_executor import _send_unicode_text
+
+        user32 = unittest.mock.MagicMock()
+        user32.SendInput.return_value = 0
+        win_dll.return_value = user32
+
+        self.assertEqual(_send_unicode_text("😀"), "clipboard_paste")
+        paste.assert_called_once_with("😀")
+
+
+
 if __name__ == "__main__":
     unittest.main()
