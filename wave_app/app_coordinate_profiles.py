@@ -14,7 +14,7 @@ from typing import Any
 # Notepad's document surface fills most of the client area. Generic desktop apps
 # use a central content point; callers can override this with an explicit point.
 APP_PROFILES: dict[str, dict[str, Any]] = {
-    "notepad": {"aliases": ("notepad", "notepad.exe"), "type_point": (0.50, 0.45)},
+    "notepad": {"aliases": ("notepad", "notepad.exe"), "type_point": (0.50, 0.50)},
     "file explorer": {"aliases": ("file explorer", "explorer.exe", "explorer"), "type_point": (0.55, 0.50)},
     "chrome": {"aliases": ("chrome", "google chrome", "chrome.exe"), "type_point": (0.50, 0.50)},
     "edge": {"aliases": ("edge", "microsoft edge", "msedge.exe"), "type_point": (0.50, 0.50)},
