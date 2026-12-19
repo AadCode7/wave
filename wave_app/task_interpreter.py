@@ -195,11 +195,11 @@ def _known_app_profile_label(value: str) -> str:
 
     label = _normalise_label(value)
     patterns = (
-        (r"\b(?:notepad|notepad\.exe)\b", "notepad"),
-        (r"\b(?:file explorer|explorer\.exe|explorer)\b", "file explorer"),
-        (r"\b(?:google chrome|chrome(?: browser)?|chrome\.exe)\b", "chrome"),
-        (r"\b(?:microsoft edge|edge browser|edge|msedge\.exe)\b", "edge"),
-        (r"\b(?:firefox(?: browser)?|firefox\.exe)\b", "firefox"),
+        (r"\b(?:notepad|notepad\.exe)\b", "Notepad"),
+        (r"\b(?:file explorer|explorer\.exe|explorer)\b", "File Explorer"),
+        (r"\b(?:google chrome|chrome(?: browser)?|chrome\.exe)\b", "Chrome"),
+        (r"\b(?:microsoft edge|edge browser|edge|msedge\.exe)\b", "Edge"),
+        (r"\b(?:firefox(?: browser)?|firefox\.exe)\b", "Firefox"),
     )
     for pattern, app_name in patterns:
         if re.search(pattern, label, re.IGNORECASE):
