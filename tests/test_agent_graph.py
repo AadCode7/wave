@@ -305,5 +305,42 @@ class LangGraphOrchestrationTests(unittest.TestCase):
         self.assertEqual(trace[-1]["status"], "not_required")
 
 
+    def test_graph_bypasses_pointer_and_text_workers_for_app_profile_typing(self):
+        expected = {
+            "source": "local_coordinate_profile",
+            "goal_summary": "Type hello into Notepad",
+            "actions": [{
+                "operation": "app_profile_type",
+                "target": "Untitled - Notepad",
+                "target_phrase": "Untitled - Notepad",
+                "target_window_title": "Untitled - Notepad",
+                "coordinate_profile": "app_default",
+                "value": "hello",
+                "text_value": "hello",
+                "verb": "type",
+                "required_role": "application_window",
+                "description": "Click Notepad profile coordinate and type",
+            }],
+            "warning": "",
+            "goal_complete": False,
+        }
+        with patch("wave_app.agent_graph.decompose_task", return_value=expected):
+            result = run_agent_graph(
+                object(), "Type hello into Notepad", self.make_model(), mode="initial"
+            )
+        self.assertEqual(result["actions"][0]["operation"], "app_profile_type")
+        self.assertTrue(result["agent_graph"]["grounded"])
+        self.assertEqual(
+            [item["node"] for item in result["agent_graph"]["trace"]],
+            ["observe", "screen_analyst", "supervisor", "ground"],
+        )
+        self.assertNotIn("click_target_worker", [
+            item["node"] for item in result["agent_graph"]["trace"]
+        ])
+        self.assertNotIn("text_entry_worker", [
+            item["node"] for item in result["agent_graph"]["trace"]
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
