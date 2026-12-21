@@ -231,7 +231,7 @@ WAVE now reads UI Automation controls from all visible top-level Windows windows
 
 Tesseract remains the local text-position reader. The default OCR observation budget is increased to 500 text regions. OCR text is now a valid coordinate target for click, double-click and right-click requests when the requested label uniquely resolves. This does not claim that OCR text is semantically clickable; it means WAVE can click the observed text location.
 
-This is the first rebuild phase. Browser DOM access and image-based visual control recognition are not included yet. The current browser path continues to use Windows UI Automation and OCR.
+This phase adds optional local browser DOM access through CDP; image-based visual control recognition is still deferred. Without CDP configured, the browser path continues to use Windows UI Automation and OCR.
 
 
 ## Keyboard worker and pointer-position scrolling
