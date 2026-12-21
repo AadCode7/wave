@@ -87,6 +87,8 @@ def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
     interpretation = model.get("interpretation") or {}
     inventory = visible_target_inventory(model)
     summary = concise_screen_summary(model)
+    graph = model.get("screen_graph") or {}
+    graph_edges = list(graph.get("edges") or [])
     report = {
         "foreground_window": capture.get("active_window", "Unknown"),
         "screen_kind": interpretation.get("screen_kind", "unknown"),
@@ -96,6 +98,17 @@ def screen_analyst_node(state: WaveAgentState) -> dict[str, Any]:
             {"title": str(item.get("title") or "")[:100], "foreground": bool(item.get("foreground"))}
             for item in (capture.get("application_windows") or [])[:8]
         ],
+        "screen_graph": {
+            "node_count": len(graph.get("nodes") or []),
+            "edge_count": len(graph_edges),
+            "edge_types": sorted({str(edge.get("type") or "") for edge in graph_edges}),
+            "relationship_examples": [
+                {"source": edge.get("source"), "target": edge.get("target"),
+                 "type": edge.get("type"), "basis": edge.get("basis"),
+                 "status": edge.get("status", "observed")}
+                for edge in graph_edges[:8]
+            ],
+        },
         "target_examples": [
             {"label": item["label"][:100], "role": item["role"], "actionable": item["actionable"]}
             for item in inventory[:18]
