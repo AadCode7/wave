@@ -6,7 +6,7 @@ from collections import Counter
 from typing import Any
 
 SCHEMA_NAME = "wave.screen_model"
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 _ACTION_TYPES = {
     "button", "hyperlink", "tabitem", "menuitem", "checkbox",
@@ -207,6 +207,7 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             "text": item.text,
             "window_title": str(getattr(item, "window_title", "") or ""),
             "process_name": str(getattr(item, "process_name", "") or ""),
+            "parent": str(getattr(item, "parent", "") or ""),
             "bounds": box,
             "center": {"x": round(center_x, 1), "y": round(center_y, 1)},
             "normalized_bounds": {
@@ -364,6 +365,55 @@ def build_screen_model(snapshot) -> dict[str, Any]:
     }
     warnings = list(snapshot.notes)
     interpretation = _screen_interpretation(capture, summary, canonical, warnings)
+    # Graph window nodes, observed controls and evidence-labelled relationships.
+    graph_nodes = []
+    graph_edges = []
+    window_ids = {}
+    for index, window in enumerate(capture["application_windows"]):
+        title = " ".join(str(window.get("title") or "").split())
+        if not title:
+            continue
+        node_id = f"window_{index:03d}"
+        window_ids[title.casefold()] = node_id
+        graph_nodes.append({"id": node_id, "type": "window", "label": title,
+            "process_name": str(window.get("process_name") or ""),
+            "foreground": bool(window.get("foreground")), "bounds": window.get("bounds") or {}})
+    containers = [item for item in canonical if item.get("role") == "container"]
+    for item in canonical:
+        graph_nodes.append({"id": item["id"], "type": item["role"],
+            "label": str(item.get("text") or "")[:160],
+            "element_type": str(item.get("element_type") or ""),
+            "bounds": item["bounds"], "sources": list(item.get("sources") or []),
+            "actionable": bool(item.get("actionable"))})
+        parent_title = str(item.get("parent") or item.get("window_title") or "").casefold()
+        parent_node = window_ids.get(parent_title)
+        if parent_node:
+            graph_edges.append({"source": parent_node, "target": item["id"],
+                "type": "observed_in_window", "confidence": 1.0,
+                "basis": "uia_window_provenance"})
+        box = item["bounds"]
+        area = max(1, box["width"] * box["height"])
+        possible = []
+        for container in containers:
+            if container["id"] == item["id"]:
+                continue
+            cb = container["bounds"]
+            inside = (cb["x"] <= box["x"] and cb["y"] <= box["y"]
+                and cb["x"] + cb["width"] >= box["x"] + box["width"]
+                and cb["y"] + cb["height"] >= box["y"] + box["height"])
+            if inside and cb["width"] * cb["height"] > area:
+                possible.append((cb["width"] * cb["height"], container))
+        if possible:
+            _, container = min(possible, key=lambda pair: pair[0])
+            graph_edges.append({"source": container["id"], "target": item["id"],
+                "type": "spatially_contained", "confidence": 0.65,
+                "basis": "geometry_heuristic", "status": "inferred"})
+        for relation in item.get("relationships") or []:
+            graph_edges.append({"source": item["id"], "target": relation["target_id"],
+                "type": relation["type"], "confidence": relation["confidence"],
+                "basis": relation.get("basis", "spatial_heuristic"),
+                "status": relation.get("status", "inferred")})
+    screen_graph = {"schema_version": "1.0", "nodes": graph_nodes, "edges": graph_edges}
 
     return {
         "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
@@ -371,6 +421,7 @@ def build_screen_model(snapshot) -> dict[str, Any]:
         "summary": summary,
         "interpretation": interpretation,
         "elements": canonical,
+        "screen_graph": screen_graph,
         "warnings": warnings,
         "interpretation_policy": {
             "observations_are_evidence": True,
