@@ -10,7 +10,7 @@ class BrowserAccessError(RuntimeError):
     pass
 
 
-def read_browser_elements(port: int = 9222, *, timeout: float = 0.8, max_elements: int = 350) -> list[dict[str, Any]]:
+def read_browser_elements(port: int = 9222, *, active_title: str = "", timeout: float = 0.8, max_elements: int = 350) -> list[dict[str, Any]]:
     """Read visible DOM element labels and bounds from a locally opted-in Chrome CDP endpoint."""
     if not 1 <= int(port) <= 65535:
         raise BrowserAccessError("Chrome DevTools port must be between 1 and 65535.")
@@ -24,18 +24,20 @@ def read_browser_elements(port: int = 9222, *, timeout: float = 0.8, max_element
     if not pages:
         return []
     # The active page can be aligned by title/URL at the caller. Pick the most recently listed page here.
-    target = pages[0]
+    title_hint = " ".join(str(active_title or "").casefold().split())
+    matching = [item for item in pages if str(item.get("title") or "").casefold() in title_hint or title_hint in str(item.get("title") or "").casefold()]
+    target = matching[0] if matching else pages[0]
     expression = """(() => {
       const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e);
         return r.width>2 && r.height>2 && s.visibility!=='hidden' && s.display!=='none' && s.opacity!=='0'; };
       const nodes=[...document.querySelectorAll('button,a,input,textarea,select,[role],[contenteditable="true"]')].filter(visible).slice(0,350);
-      return nodes.map((e,i)=>{const r=e.getBoundingClientRect(); return {
+      return {viewportWidth:innerWidth,viewportHeight:innerHeight,elements:nodes.map((e,i)=>{const r=e.getBoundingClientRect(); return {
         id:'cdp_'+i, tag:e.tagName.toLowerCase(), role:e.getAttribute('role')||e.tagName.toLowerCase(),
         text:(e.innerText||e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.value||'').trim().slice(0,220),
         x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),
         clickable:['BUTTON','A'].includes(e.tagName)||['button','link'].includes(e.getAttribute('role')),
         input:['INPUT','TEXTAREA','SELECT'].includes(e.tagName)||e.isContentEditable
-      };});
+      };})};
     })()"""
     # CDP WebSocket access needs websocket-client. If unavailable, the feature remains cleanly optional.
     try:
@@ -48,8 +50,14 @@ def read_browser_elements(port: int = 9222, *, timeout: float = 0.8, max_element
                             "params": {"expression": expression, "returnByValue": True}}))
         reply = json.loads(ws.recv())
         value = (((reply.get("result") or {}).get("result") or {}).get("value"))
-        if not isinstance(value, list):
+        if not isinstance(value, dict) or not isinstance(value.get("elements"), list):
             return []
-        return value[:max(1, min(int(max_elements), 1000))]
+        viewport_width = max(1, int(value.get("viewportWidth") or 1))
+        viewport_height = max(1, int(value.get("viewportHeight") or 1))
+        elements = value["elements"][:max(1, min(int(max_elements), 1000))]
+        for item in elements:
+            item["viewport_width"] = viewport_width
+            item["viewport_height"] = viewport_height
+        return elements
     finally:
         ws.close()
