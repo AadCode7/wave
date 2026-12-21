@@ -1,0 +1,26 @@
+name: WAVE regression tests
+
+on:
+  push:
+    branches: [main, checkpoint_2]
+  pull_request:
+    branches: [main, checkpoint_2]
+
+jobs:
+  unit-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python modules and tests
+        run: python -m compileall -q wave_app tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
