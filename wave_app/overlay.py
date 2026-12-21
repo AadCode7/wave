@@ -80,6 +80,25 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
         details.append(f"WAVE executed {other_input_count} approved keyboard or scroll action(s).")
     if predefined_count:
         details.append(f"WAVE ran {predefined_count} registered predefined routine(s).")
+    tool_summaries = []
+    for item in executed:
+        execution = item.get("execution_result") or {}
+        tool_result = execution.get("tool_result") or {}
+        if not tool_result:
+            continue
+        if isinstance(tool_result.get("entries"), list):
+            names = [str(entry.get("name") or "") for entry in tool_result["entries"][:12]]
+            tool_summaries.append(f"Directory entries ({len(tool_result['entries'])}): " + ", ".join(names))
+        elif isinstance(tool_result.get("results"), list):
+            tool_summaries.append(f"Search results ({len(tool_result['results'])}): " + "; ".join(str(path) for path in tool_result["results"][:8]))
+        elif tool_result.get("path"):
+            tool_summaries.append(f"Path: {tool_result['path']}")
+        elif tool_result.get("created"):
+            tool_summaries.append(f"Created folder: {tool_result.get('path', '')}")
+        elif tool_result.get("copied") or tool_result.get("moved"):
+            tool_summaries.append(f"File operation: {tool_result.get('source', '')} → {tool_result.get('destination', '')}")
+    if tool_summaries:
+        details.append("Native tool output: " + " | ".join(tool_summaries)[:900])
     summary = " ".join(details) if details else "WAVE did not send any mouse clicks or other input."
     if manual:
         summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
@@ -927,6 +946,10 @@ class WaveOverlay(QWidget):
 
     def _show_workflow_completed(self) -> None:
         state = self.workflow_manager.to_dict()
+        try:
+            TaskMemory().record_success(self.workflow_manager.instruction, self.workflow_manager.actions)
+        except Exception as exc:
+            logger.warning("Could not update local task memory; workflow still completed: %s", exc)
         self._persist_workflow_state()
         self.status = "Workflow planning completed"
         click_count, manual_count, execution_summary = _workflow_completion_summary(state)
