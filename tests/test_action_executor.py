@@ -99,9 +99,10 @@ class ActionExecutorTests(unittest.TestCase):
         self.assertTrue(result["requires_fresh_capture"])
         activate.assert_called_once_with("Untitled - Notepad")
 
+    @patch("wave_app.action_executor.get_foreground_window_title", return_value="Example App")
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
     @patch("wave_app.windows_tools.run_tool", return_value={"opened": True, "path": "C:/Downloads"})
-    def test_windows_tool_requires_approval_and_uses_allowlisted_dispatch(self, run_tool, _platform):
+    def test_windows_tool_requires_approval_and_uses_allowlisted_dispatch(self, run_tool, _platform, _foreground):
         step = {"operation": "windows_tool", "tool_id": "open_path",
                 "tool_args": {"path": "C:/Downloads"}}
         result = execute_approved_step(step, self.model, approved=True, now=self.now,
