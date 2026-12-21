@@ -7,21 +7,24 @@ from wave_app.windows_tools import WindowsToolError, create_folder, copy_file, l
 
 
 class WindowsToolsTests(unittest.TestCase):
-    def test_list_directory_returns_bounded_structured_entries(self):
+    @patch("wave_app.windows_tools.platform.system", return_value="Windows")
+    def test_list_directory_returns_bounded_structured_entries(self, _system):
         with tempfile.TemporaryDirectory() as temp:
             Path(temp, "alpha.txt").write_text("ok", encoding="utf-8")
             result = list_directory(temp)
             self.assertEqual(result["path"], str(Path(temp).resolve()))
             self.assertEqual(result["entries"][0]["name"], "alpha.txt")
 
-    def test_create_folder_and_reject_invalid_name(self):
+    @patch("wave_app.windows_tools.platform.system", return_value="Windows")
+    def test_create_folder_and_reject_invalid_name(self, _system):
         with tempfile.TemporaryDirectory() as temp:
             result = create_folder(temp, "WAVE Projects")
             self.assertTrue(Path(result["path"]).is_dir())
             with self.assertRaises(WindowsToolError):
                 create_folder(temp, "../escape")
 
-    def test_copy_does_not_overwrite_existing_file(self):
+    @patch("wave_app.windows_tools.platform.system", return_value="Windows")
+    def test_copy_does_not_overwrite_existing_file(self, _system):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp, "source.txt")
             destination = Path(temp, "destination.txt")
