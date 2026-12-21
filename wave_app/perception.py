@@ -302,7 +302,7 @@ class PerceptionEngine:
                             line_key = (
                                 int(data.get("block_num", [0] * len(data["text"]))[index]),
                                 int(data.get("par_num", [0] * len(data["text"]))[index]),
-                                int(data.get("line_num", [index] * len(data["text"]))[index],
+                                int(data.get("line_num", [index] * len(data["text"]))[index]),
                             )
                             lines.setdefault(line_key, []).append({
                                 "text": word,
