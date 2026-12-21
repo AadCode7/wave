@@ -116,7 +116,7 @@ def execute_predefined_task(
             sent += 1
         elif kind == "type":
             value = str(step.get("text") or "")
-            if not value or len(value) > 2000 or "\\x00" in value:
+            if not value or len(value) > 2000 or "\x00" in value:
                 raise ValueError("Predefined routine contains invalid or oversized text.")
             keyboard_controller.type(value)
             sent += 1
