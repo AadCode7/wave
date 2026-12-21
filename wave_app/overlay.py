@@ -25,6 +25,8 @@ from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
 from wave_app.task_interpreter import explicit_multiline_actions
 from wave_app.predefined_tasks import resolve_predefined_task
+from wave_app.file_explorer_agent import resolve_file_explorer_task
+from wave_app.task_memory import TaskMemory
 from wave_app.action_executor import ActionExecutionError, execute_approved_step
 
 logger = logging.getLogger(__name__)
@@ -317,6 +319,7 @@ class WaveOverlay(QWidget):
             def plan_in_background() -> None:
                 try:
                     predefined_task = resolve_predefined_task(instruction)
+                    explorer_task = resolve_file_explorer_task(instruction)
                     instruction_lines = [
                         line.strip() for line in instruction.splitlines() if line.strip()
                     ]
@@ -328,6 +331,8 @@ class WaveOverlay(QWidget):
                             "warning": "This is a code-defined local routine. WAVE will execute its fixed steps without model-generated actions.",
                             "explicit_sequence": True,
                         }
+                    elif explorer_task:
+                        result = explorer_task
                     elif len(instruction_lines) >= 2:
                         explicit_actions = explicit_multiline_actions(instruction, model)
                         if explicit_actions:
