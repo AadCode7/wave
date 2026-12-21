@@ -343,7 +343,7 @@ class ScreenTransitionManager:
                     "operation": operation,
                     "description": action.get("description", operation),
                     "target_element_id": "",
-                    "target_label": action.get("target_window_title", action.get("target_phrase", action.get("target", "Current foreground application"))) if operation in {"activate_window", "app_profile_type"} else "Current foreground application",
+                    "target_label": action.get("description", action.get("tool_id", "Windows tool")) if operation == "windows_tool" else action.get("target_window_title", action.get("target_phrase", action.get("target", "Current foreground application"))) if operation in {"activate_window", "app_profile_type"} else "Current foreground application",
                     "target_bounds": preview_bounds,
                     "evidence_ids": [],
                     "depends_on": [self.current_index] if self.current_index else [],
