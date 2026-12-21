@@ -207,11 +207,17 @@ class MultiPassOCRTests(unittest.TestCase):
                 "line_num": [1],
             }
 
+        empty_ocr_data = {
+            "text": [], "conf": [], "left": [], "top": [],
+            "width": [], "height": [], "block_num": [], "par_num": [], "line_num": [],
+        }
         fake_tesseract = SimpleNamespace(
             Output=SimpleNamespace(DICT="dict"),
             image_to_data=Mock(side_effect=[
                 ocr_data(100, 50, 40, 16, 70),
+                empty_ocr_data, empty_ocr_data, empty_ocr_data,
                 ocr_data(150, 75, 60, 24, 88),
+                empty_ocr_data, empty_ocr_data, empty_ocr_data,
             ]),
             pytesseract=SimpleNamespace(tesseract_cmd=""),
         )
@@ -228,7 +234,7 @@ class MultiPassOCRTests(unittest.TestCase):
         self.assertEqual(snapshot.elements[0].text, "DSP")
         self.assertEqual(snapshot.elements[0].bounds, (100, 50, 40, 16))
         self.assertAlmostEqual(snapshot.elements[0].confidence, 0.88, places=2)
-        self.assertEqual(fake_tesseract.image_to_data.call_count, 2)
+        self.assertEqual(fake_tesseract.image_to_data.call_count, 8)
 
 
 class OCROnlyDesktopScanTests(unittest.TestCase):
