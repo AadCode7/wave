@@ -63,6 +63,28 @@ class ActionExecutorTests(unittest.TestCase):
         }
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    def test_executor_accepts_screen_model_v12(self):
+        model = {
+            "schema": {"name": "wave.screen_model", "version": "1.2"},
+            "capture": {"screen": {"width": 1200, "height": 800}},
+            "elements": [{
+                "id": "ocr_file", "role": "text", "text": "Project Notes",
+                "bounds": {"x": 220, "y": 180, "width": 110, "height": 24},
+                "actionable": False,
+                "evidence": [{"id": "ocr_project_notes", "source": "ocr", "text": "Project Notes"}],
+            }],
+        }
+        step = {
+            "operation": "select_control", "target_element_id": "ocr_file",
+            "target_label": "Project Notes",
+            "target_bounds": {"x": 220, "y": 180, "width": 110, "height": 24},
+            "evidence_ids": ["ocr_project_notes"],
+        }
+        target = _resolve_target(step, model)
+        self.assertEqual(target["label"], "Project Notes")
+        self.assertEqual(target["x"], 275)
+        self.assertEqual(target["y"], 192)
+
     def test_types_into_blank_uia_edit_surface(self, _platform):
         model = {**self.model, "elements": [{
             "id": "screen_blank", "role": "input", "element_type": "edit", "text": "",
