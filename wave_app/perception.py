@@ -276,58 +276,58 @@ class PerceptionEngine:
                     try:
                         data = pytesseract.image_to_data(
                             region_image,
-                        lang=self.config.ocr_language,
-                        output_type=pytesseract.Output.DICT,
-                        config="--oem 3 --psm 11",
-                    )
-                    lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
-                    for index, raw_text in enumerate(data["text"]):
-                        word = " ".join(str(raw_text).split())
-                        if not word:
-                            continue
-                        try:
-                            confidence = max(
-                                0.0, min(1.0, float(data["conf"][index]) / 100.0)
-                            )
-                        except (ValueError, TypeError):
-                            confidence = 0.0
-                        if confidence < 0.20:
-                            continue
-                        x = region_x + round(int(data["left"][index]) / scale)
-                        y = region_y + round(int(data["top"][index]) / scale)
-                        word_width = round(int(data["width"][index]) / scale)
-                        word_height = round(int(data["height"][index]) / scale)
-                        if word_width <= 0 or word_height <= 0:
-                            continue
-                        line_key = (
-                            int(data.get("block_num", [0] * len(data["text"]))[index]),
-                            int(data.get("par_num", [0] * len(data["text"]))[index]),
-                            int(data.get("line_num", [index] * len(data["text"]))[index]),
+                            lang=self.config.ocr_language,
+                            output_type=pytesseract.Output.DICT,
+                            config="--oem 3 --psm 11",
                         )
-                        lines.setdefault(line_key, []).append({
-                            "text": word,
-                            "confidence": confidence,
-                            "x": x,
-                            "y": y,
-                            "right": x + word_width,
-                            "bottom": y + word_height,
-                        })
+                        lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
+                        for index, raw_text in enumerate(data["text"]):
+                            word = " ".join(str(raw_text).split())
+                            if not word:
+                                continue
+                            try:
+                                confidence = max(
+                                    0.0, min(1.0, float(data["conf"][index]) / 100.0)
+                                )
+                            except (ValueError, TypeError):
+                                confidence = 0.0
+                            if confidence < 0.20:
+                                continue
+                            x = region_x + round(int(data["left"][index]) / scale)
+                            y = region_y + round(int(data["top"][index]) / scale)
+                            word_width = round(int(data["width"][index]) / scale)
+                            word_height = round(int(data["height"][index]) / scale)
+                            if word_width <= 0 or word_height <= 0:
+                                continue
+                            line_key = (
+                                int(data.get("block_num", [0] * len(data["text"]))[index]),
+                                int(data.get("par_num", [0] * len(data["text"]))[index]),
+                                int(data.get("line_num", [index] * len(data["text"]))[index],
+                            )
+                            lines.setdefault(line_key, []).append({
+                                "text": word,
+                                "confidence": confidence,
+                                "x": x,
+                                "y": y,
+                                "right": x + word_width,
+                                "bottom": y + word_height,
+                            })
 
-                    for words in lines.values():
-                        words.sort(key=lambda word: word["x"])
-                        line_text = " ".join(word["text"] for word in words).strip()
-                        if not line_text:
-                            continue
-                        x = min(word["x"] for word in words)
-                        y = min(word["y"] for word in words)
-                        right = max(word["right"] for word in words)
-                        bottom = max(word["bottom"] for word in words)
-                        observations.append({
-                            "text": line_text[:300],
-                            "bounds": (x, y, right - x, bottom - y),
-                            "confidence": sum(word["confidence"] for word in words) / len(words),
-                            "pass": pass_name,
-                        })
+                        for words in lines.values():
+                            words.sort(key=lambda word: word["x"])
+                            line_text = " ".join(word["text"] for word in words).strip()
+                            if not line_text:
+                                continue
+                            x = min(word["x"] for word in words)
+                            y = min(word["y"] for word in words)
+                            right = max(word["right"] for word in words)
+                            bottom = max(word["bottom"] for word in words)
+                            observations.append({
+                                "text": line_text[:300],
+                                "bounds": (x, y, right - x, bottom - y),
+                                "confidence": sum(word["confidence"] for word in words) / len(words),
+                                "pass": pass_name,
+                            })
                     except Exception as exc:
                         pass_errors.append(f"{pass_name} region {region_index}: {exc}")
                         logger.warning("OCR %s attention region %d/%d failed: %s", pass_name, region_index, len(attention_regions), exc)
