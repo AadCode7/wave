@@ -617,3 +617,14 @@ Move WAVE beyond phrase-to-click matching. The system should understand a user's
 ### Regression coverage
 - Added tests for ordered parsing of two separate click lines.
 - Added tests that reject malformed multi-line commands, accept exact OCR labels, reject partial-label substitutions, and advance to the second action using a fresh Screen Model.
+
+
+## Visual attention scanning and predefined routines (2026-12-21)
+
+The decorative full-screen whirlpool, rays, roaming focal point and animation timer have been removed. The transparent overlay now draws only a small WAVE status line; the right-side control panel remains the user-facing window. Decoration is not treated as perception.
+
+OCR now scans four overlapping desktop regions in reading order (top-left, top-right, bottom-left, bottom-right), running native and contrast-enhanced Tesseract passes locally on each region. OCR coordinates are translated back into full-desktop coordinates and duplicate detections are merged. This gives the perception pipeline an explicit regional attention strategy while retaining the full desktop as the coordinate reference. No screenshot is sent to Gemini or Groq.
+
+A new `wave_app/predefined_tasks.py` registry maps exact trigger phrases to code-defined routines. The initial routine is `open_youtube`: Windows key, type Chrome, Enter, wait for launch, Ctrl+L, type the YouTube URL, Enter. It is deterministic and bypasses model-generated action planning. Registered routines are auto-started and execute through the existing local ActionExecutor, followed by a fresh screen scan. To add another routine, add its ID, trigger phrases, and fixed keyboard step list to `PREDEFINED_TASKS`; extend the executor only if the routine needs a new primitive.
+
+Tests cover trigger resolution, routine step dispatch, and regional scan coverage. This is an initial local attention scan, not a trained human-vision model: screen semantics still come from OCR and UI Automation observations.
