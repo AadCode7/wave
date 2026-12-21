@@ -23,7 +23,7 @@ def read_browser_elements(port: int = 9222, *, active_title: str = "", timeout: 
     pages = [item for item in targets if item.get("type") == "page" and item.get("webSocketDebuggerUrl")]
     if not pages:
         return []
-    # The active page can be aligned by title/URL at the caller. Pick the most recently listed page here.
+    # Match the page title exposed by Chrome to the observed foreground window title.
     title_hint = " ".join(str(active_title or "").casefold().split())
     matching = [item for item in pages if str(item.get("title") or "").casefold() in title_hint or title_hint in str(item.get("title") or "").casefold()]
     target = matching[0] if matching else pages[0]
@@ -31,7 +31,7 @@ def read_browser_elements(port: int = 9222, *, active_title: str = "", timeout: 
       const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e);
         return r.width>2 && r.height>2 && s.visibility!=='hidden' && s.display!=='none' && s.opacity!=='0'; };
       const nodes=[...document.querySelectorAll('button,a,input,textarea,select,[role],[contenteditable="true"]')].filter(visible).slice(0,350);
-      return {viewportWidth:innerWidth,viewportHeight:innerHeight,elements:nodes.map((e,i)=>{const r=e.getBoundingClientRect(); return {
+      return {viewportWidth:innerWidth,viewportHeight:innerHeight,screenX,screenY,outerWidth,outerHeight,devicePixelRatio,elements:nodes.map((e,i)=>{const r=e.getBoundingClientRect(); return {
         id:'cdp_'+i, tag:e.tagName.toLowerCase(), role:e.getAttribute('role')||e.tagName.toLowerCase(),
         text:(e.innerText||e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.value||'').trim().slice(0,220),
         x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),
@@ -58,6 +58,11 @@ def read_browser_elements(port: int = 9222, *, active_title: str = "", timeout: 
         for item in elements:
             item["viewport_width"] = viewport_width
             item["viewport_height"] = viewport_height
+            item["screen_x"] = float(value.get("screenX") or 0)
+            item["screen_y"] = float(value.get("screenY") or 0)
+            item["outer_width"] = max(1, int(value.get("outerWidth") or viewport_width))
+            item["outer_height"] = max(1, int(value.get("outerHeight") or viewport_height))
+            item["device_pixel_ratio"] = max(1.0, float(value.get("devicePixelRatio") or 1.0))
         return elements
     finally:
         ws.close()
