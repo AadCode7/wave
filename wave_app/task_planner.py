@@ -8,6 +8,7 @@ from typing import Any
 
 SCHEMA_NAME = "wave.task_plan"
 SCHEMA_VERSION = "1.2"
+SUPPORTED_SCREEN_MODEL_VERSIONS = {"1.1", "1.2"}
 _STOP_WORDS = {
     "a", "an", "the", "to", "on", "in", "at", "for", "from", "with",
     "please", "could", "would", "can", "me", "my", "i", "and", "then",
@@ -436,8 +437,10 @@ def build_task_plan(
         blockers.append("A task instruction is required.")
     if screen_model.get("schema", {}).get("name") != "wave.screen_model":
         blockers.append("The supplied document is not a recognized WAVE Screen Model.")
-    if screen_model.get("schema", {}).get("version") != "1.1":
-        blockers.append("Only Screen Model version 1.1 is supported by this planner.")
+    if screen_model.get("schema", {}).get("version") not in SUPPORTED_SCREEN_MODEL_VERSIONS:
+        blockers.append(
+            "Only Screen Model versions 1.1 and 1.2 are supported by this planner."
+        )
 
     if not blockers:
         by_id = {str(item.get("id")): item for item in elements if item.get("id")}
