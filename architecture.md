@@ -264,3 +264,31 @@ Hardcoded task routines live in `wave_app/predefined_tasks.py`. The registry con
 ### Website URL field in predefined tasks (2026-12-21)
 
 Predefined browser routines may now store a separate `browser` and `url` field. A `{"kind": "type_url"}` step resolves and types the task's configured HTTP(S) URL at execution time. The Open YouTube routine uses this field for `https://www.youtube.com`, rather than embedding the URL as literal step text. Unit coverage asserts that the task URL is registered and the URL step resolves to the configured value.
+
+## Screen Graph v1.0 and expanded Screen Model v1.2
+
+The canonical Screen Model includes a separate directed graph with window nodes and element nodes. Edges from observed UIA parent/window metadata are evidence-backed; geometric containment and nearby label associations are marked as inferred with confidence and basis fields. The graph does not elevate OCR text to clickable status. Model v1.2 adds the graph while LangGraph accepts both 1.1 and 1.2 for compatibility.
+
+## Bounded full UI Automation and optional browser DOM
+
+The scanner now calls the existing full-window UIA enumeration every configured N scans (default 4) while retaining the focused editable-control probe every scan. UIA observations are limited to 30 visible top-level windows, 500 descendants per window and 1,500 controls total. OCR remains local and continues to be merged into the same desktop coordinate model.
+
+The optional CDP adapter is opt-in through WAVE_BROWSER_CDP_PORT. It requests the local Chrome DevTools target list and uses Runtime.evaluate on a matching page target to return visible DOM controls, accessible text, roles, input semantics and bounds. Browser coordinates are mapped to desktop pixels using Chrome viewport and device-pixel-ratio metadata. CDP is disabled by default and requires a Chrome process launched with remote debugging enabled. Failure is non-fatal and leaves OCR/UIA active. No screenshots or DOM content are sent to Gemini/Groq by this adapter.
+
+## File Explorer Agent and Windows Tools Layer
+
+File Explorer task routing is deterministic and limited to explicit command patterns. Supported task forms include opening known Windows folders, listing directory contents, searching filenames, creating a named folder, copying/moving a file and opening a path. Unrecognized natural-language requests continue through the existing supervisor rather than being guessed by the deterministic agent.
+
+The ActionExecutor accepts a new windows_tool operation only when the tool ID exists in the local registry. Inputs are structured arguments, validated as paths/names, and passed to native functions. No arbitrary shell or generated code execution is permitted. All tool operations are approval-gated and require a fresh capture afterward. Create/copy/move refuse overwrite; deletion is intentionally not in this first registry.
+
+## Local task memory
+
+TaskMemory uses SQLite in the local data directory. It stores a bounded goal and sanitized strategy description (operation, tool ID, target phrase and action description), not screenshots, text-entry payloads or arbitrary tool arguments. On new tasks, token-overlap retrieval supplies up to two prior successful strategies as advisory supervisor context. The supervisor must revalidate against current screen evidence; memory is never an execution shortcut. A completed workflow adds its strategy after success.
+
+## Current limitations and validation
+
+- Browser CDP is optional and requires explicit Chrome remote-debugging setup. Regular Chrome remains supported without it through OCR/UIA.
+- CDP viewport-to-desktop mapping is approximate across unusual multi-monitor, display-scaling or browser chrome configurations; UIA/OCR remain the fallback.
+- The deterministic Explorer parser intentionally handles a bounded set of command templates; broader file-task language remains a future supervisor capability.
+- UIA quality depends on the target application's accessibility provider. The Screen Graph records evidence and inferred relationships separately.
+- Unit coverage was added for the Explorer agent, allowlisted tools, task memory, Screen Graph relationships and approved tool execution. Live Windows GUI integration must still be run locally.
