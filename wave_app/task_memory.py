@@ -18,7 +18,7 @@ def _sanitize_goal(value: str) -> str:
 
 
 def _tokens(value: str) -> set[str]:
-    return {token for token in re.findall(r"[a-z0-9_]{3,}", str(value or "").casefold())
+    return {token for token in re.findall(r"[a-z0-9_]{3,}", _sanitize_goal(value).casefold())
             if token not in {"into", "from", "with", "then", "please", "wave", "open", "click", "type"}}
 
 
