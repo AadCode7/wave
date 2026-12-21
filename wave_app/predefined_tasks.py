@@ -13,13 +13,15 @@ PREDEFINED_TASKS: dict[str, dict[str, Any]] = {
     "open_youtube": {
         "name": "Open YouTube in Chrome",
         "triggers": ("open youtube", "launch youtube", "go to youtube", "youtube"),
+        "browser": "chrome",
+        "url": "https://www.youtube.com",
         "steps": (
             {"kind": "press", "key": "WIN"},
             {"kind": "type", "text": "chrome"},
             {"kind": "press", "key": "ENTER"},
-            {"kind": "wait", "seconds": 1.8},
+            {"kind": "wait", "seconds": 2.5},
             {"kind": "press", "key": "CTRL+L"},
-            {"kind": "type", "text": "https://www.youtube.com"},
+            {"kind": "type_url"},
             {"kind": "press", "key": "ENTER"},
         ),
     },
@@ -114,8 +116,13 @@ def execute_predefined_task(
         if kind == "press":
             press_key(str(step.get("key") or ""))
             sent += 1
-        elif kind == "type":
-            value = str(step.get("text") or "")
+        elif kind in {"type", "type_url"}:
+            if kind == "type_url":
+                value = str(task.get("url") or "").strip()
+                if not value.startswith(("https://", "http://")):
+                    raise ValueError(f"Predefined task {task_id!r} must define an HTTP(S) URL.")
+            else:
+                value = str(step.get("text") or "")
             if not value or len(value) > 2000 or "\x00" in value:
                 raise ValueError("Predefined routine contains invalid or oversized text.")
             keyboard_controller.type(value)
