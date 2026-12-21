@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from wave_app.file_explorer_agent import resolve_file_explorer_task
 
@@ -17,6 +18,23 @@ class FileExplorerAgentTests(unittest.TestCase):
         self.assertEqual(result["actions"][0]["tool_id"], "create_folder")
         self.assertEqual(result["actions"][0]["tool_args"]["name"], "WAVE Projects")
         self.assertFalse(result["actions"][0]["auto_approve"])
+
+    def test_create_new_folder_without_name_requests_clarification_not_keyboard_guess(self):
+        result = resolve_file_explorer_task("create a new folder")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["actions"], [])
+        self.assertFalse(result["goal_complete"])
+        self.assertIn("Which folder name", result["warning"])
+        self.assertIn("native filesystem tool", result["warning"])
+
+    def test_search_for_named_folder_routes_to_bounded_native_search(self):
+        result = resolve_file_explorer_task("search for the tests folder")
+        self.assertIsNotNone(result)
+        action = result["actions"][0]
+        self.assertEqual(action["tool_id"], "search_files")
+        self.assertEqual(action["tool_args"]["pattern"], "the tests")
+        self.assertEqual(action["tool_args"]["path"], str(Path.home()))
+        self.assertEqual(action["tool_args"]["max_results"], 100)
 
     def test_search_files_does_not_use_shell(self):
         result = resolve_file_explorer_task("find report.pdf in Documents")
