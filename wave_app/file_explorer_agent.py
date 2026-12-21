@@ -15,16 +15,48 @@ def _known_folder(name: str) -> Path:
         "documents": home / "Documents", "document": home / "Documents",
         "pictures": home / "Pictures", "images": home / "Pictures",
         "music": home / "Music", "videos": home / "Videos",
+        "home": home,
     }
     key = " ".join(name.casefold().split())
     return aliases.get(key, Path(name).expanduser())
 
 
+def _clarification(message: str) -> dict[str, Any]:
+    """Return a user-facing clarification instead of letting the supervisor invent steps."""
+    return {
+        "source": "file_explorer_agent",
+        "goal_summary": "File Explorer task needs clarification",
+        "actions": [],
+        "warning": message,
+        "goal_complete": False,
+        "explicit_sequence": True,
+    }
+
+
 def resolve_file_explorer_task(instruction: str) -> dict[str, Any] | None:
-    """Recognize narrow, explicit file tasks; return a safe, approved tool action."""
+    """Recognize narrow file tasks and keep incomplete Explorer intents out of UI guessing."""
     text = " ".join(str(instruction or "").strip().split())
     if not text:
         return None
+
+    if re.fullmatch(r"(?:create|make) (?:a )?new folder", text, re.I):
+        return _clarification(
+            "I can create the folder through the native filesystem tool, without keyboard automation. "
+            "Which folder name should I use, and where should it be created? "
+            "If you mean the currently open File Explorer location, specify that."
+        )
+
+    match = re.fullmatch(r"(?:search for|find) (.+?) folder", text, re.I)
+    if match:
+        folder_name = match.group(1).strip()
+        if folder_name:
+            return _action(
+                "search_files",
+                {"path": str(Path.home()), "pattern": folder_name, "max_results": 100},
+                f"Search your home directory for folder {folder_name}",
+                "Search folder and file names locally within a bounded directory scan; report matching paths.",
+            )
+
     match = re.fullmatch(r"(?:open|show|list) (?:the )?(desktop|downloads|documents|document|pictures|images|music|videos)(?: folder)?", text, re.I)
     if match:
         folder = _known_folder(match.group(1))
