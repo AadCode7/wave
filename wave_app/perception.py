@@ -566,15 +566,15 @@ class PerceptionEngine:
             if str(foreground.get("process_name") or "").casefold() not in {"chrome.exe", "msedge.exe"}:
                 return
             from wave_app.browser_access import read_browser_elements
-            elements = read_browser_elements(self.browser_cdp_port, max_elements=350)
+            elements = read_browser_elements(self.browser_cdp_port, active_title=str(foreground.get("title") or ""), max_elements=350)
             client = foreground.get("client_bounds") or foreground.get("bounds") or {}
             if not all(type(client.get(key)) is int for key in ("x", "y", "width", "height")):
                 snapshot.notes.append("Browser DOM access enabled, but the foreground browser has no usable window bounds.")
                 return
             if not elements:
                 return
-            viewport_width = max(1, max(item.get("x", 0) + item.get("width", 0) for item in elements))
-            viewport_height = max(1, max(item.get("y", 0) + item.get("height", 0) for item in elements))
+            viewport_width = max(1, int(elements[0].get("viewport_width") or client["width"]))
+            viewport_height = max(1, int(elements[0].get("viewport_height") or client["height"]))
             for item in elements[:350]:
                 text = " ".join(str(item.get("text") or "").split())[:220]
                 x = client["x"] + round(int(item.get("x", 0)) * client["width"] / viewport_width)
