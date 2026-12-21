@@ -16,12 +16,10 @@ PREDEFINED_TASKS: dict[str, dict[str, Any]] = {
         "browser": "chrome",
         "url": "https://www.youtube.com",
         "steps": (
-            {"kind": "press", "key": "WIN"},
-            {"kind": "type", "text": "chrome"},
-            {"kind": "press", "key": "ENTER"},
-            {"kind": "wait", "seconds": 2.5},
-            {"kind": "press", "key": "CTRL+L"},
-            {"kind": "type_url"},
+            # Windows Run accepts a browser command plus URL, so launch the
+            # site directly without opening Chrome first or using Ctrl+L.
+            {"kind": "press", "key": "WIN+R"},
+            {"kind": "type", "text": "chrome https://www.youtube.com"},
             {"kind": "press", "key": "ENTER"},
         ),
     },
@@ -95,13 +93,16 @@ def execute_predefined_task(
 
     def press_key(name: str) -> None:
         canonical = str(name).strip().upper()
-        if canonical == "CTRL+L":
-            keyboard_controller.press(Key.ctrl)
+        if canonical in {"CTRL+L", "WIN+R"}:
+            modifier = Key.ctrl if canonical == "CTRL+L" else Key.cmd
+            letter = "l" if canonical == "CTRL+L" else "r"
+            character_key = KeyCode.from_char(letter)
+            keyboard_controller.press(modifier)
             try:
-                keyboard_controller.press(KeyCode.from_char("l"))
-                keyboard_controller.release(KeyCode.from_char("l"))
+                keyboard_controller.press(character_key)
+                keyboard_controller.release(character_key)
             finally:
-                keyboard_controller.release(Key.ctrl)
+                keyboard_controller.release(modifier)
             return
         key = key_map.get(canonical)
         if key is None:
