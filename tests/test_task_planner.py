@@ -345,6 +345,14 @@ class TaskPlannerTests(unittest.TestCase):
         plan = build_task_plan("click Continue", model)
         self.assertEqual(plan["status"], "ready_for_approval")
 
+    def test_screen_model_v12_is_supported(self):
+        model = self.make_model()
+        model["schema"]["version"] = "1.2"
+        plan = build_task_plan("click Continue", model)
+        self.assertEqual(plan["status"], "ready_for_approval")
+        self.assertEqual(plan["context"]["screen_model_version"], "1.2")
+        self.assertEqual(plan["steps"][0]["target_element_id"], "screen_0001")
+
     def test_unknown_schema_version_is_rejected(self):
         model = self.make_model()
         model["schema"]["version"] = "2.0"
