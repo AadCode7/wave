@@ -100,6 +100,17 @@ class ActionExecutorTests(unittest.TestCase):
         activate.assert_called_once_with("Untitled - Notepad")
 
     @patch("wave_app.action_executor.platform.system", return_value="Windows")
+    @patch("wave_app.windows_tools.run_tool", return_value={"opened": True, "path": "C:/Downloads"})
+    def test_windows_tool_requires_approval_and_uses_allowlisted_dispatch(self, run_tool, _platform):
+        step = {"operation": "windows_tool", "tool_id": "open_path",
+                "tool_args": {"path": "C:/Downloads"}}
+        result = execute_approved_step(step, self.model, approved=True, now=self.now,
+                                       foreground_title="Example App")
+        self.assertTrue(result["executed"])
+        self.assertEqual(result["tool_id"], "open_path")
+        self.assertTrue(result["requires_fresh_capture"])
+        run_tool.assert_called_once_with("open_path", {"path": "C:/Downloads"})
+    @patch("wave_app.action_executor.platform.system", return_value="Windows")
     def test_approved_click_uses_center_of_grounded_bounds(self, _platform):
         mouse = FakeMouse()
         result = execute_approved_step(
