@@ -46,7 +46,7 @@ def resolve_file_explorer_task(instruction: str) -> dict[str, Any] | None:
             "If you mean the currently open File Explorer location, specify that."
         )
 
-    match = re.fullmatch(r"(?:search for|find) (.+?) folder", text, re.I)
+    match = re.fullmatch(r"(?:search for|find) (?:the )?(.+?) folder", text, re.I)
     if match:
         folder_name = match.group(1).strip()
         if folder_name:
