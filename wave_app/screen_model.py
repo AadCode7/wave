@@ -379,6 +379,8 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             "process_name": str(window.get("process_name") or ""),
             "foreground": bool(window.get("foreground")), "bounds": window.get("bounds") or {}})
     containers = [item for item in canonical if item.get("role") == "container"]
+    foreground_window = next((item for item in capture["application_windows"] if item.get("foreground")), {})
+    foreground_bounds = foreground_window.get("bounds") or {}
     for item in canonical:
         graph_nodes.append({"id": item["id"], "type": item["role"],
             "label": str(item.get("text") or "")[:160],
@@ -391,6 +393,17 @@ def build_screen_model(snapshot) -> dict[str, Any]:
             graph_edges.append({"source": parent_node, "target": item["id"],
                 "type": "observed_in_window", "confidence": 1.0,
                 "basis": "uia_window_provenance"})
+        elif item.get("sources") == ["ocr"] and all(type(foreground_bounds.get(key)) is int for key in ("x", "y", "width", "height")):
+            box_for_window = item["bounds"]
+            cx = box_for_window["x"] + box_for_window["width"] / 2
+            cy = box_for_window["y"] + box_for_window["height"] / 2
+            if (foreground_bounds["x"] <= cx <= foreground_bounds["x"] + foreground_bounds["width"]
+                    and foreground_bounds["y"] <= cy <= foreground_bounds["y"] + foreground_bounds["height"]):
+                foreground_node = window_ids.get(str(foreground_window.get("title") or "").casefold())
+                if foreground_node:
+                    graph_edges.append({"source": foreground_node, "target": item["id"],
+                        "type": "screen_observation_in_window", "confidence": 0.7,
+                        "basis": "foreground_window_geometry", "status": "inferred"})
         box = item["bounds"]
         area = max(1, box["width"] * box["height"])
         possible = []
