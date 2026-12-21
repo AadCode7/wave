@@ -198,8 +198,10 @@ def _window_client_rect_for_title(title: str) -> dict[str, int]:
 def _resolve_target(step: dict[str, Any], screen_model: dict[str, Any]) -> dict[str, Any]:
     if screen_model.get("schema", {}).get("name") != "wave.screen_model":
         raise ActionExecutionError("The current capture is not a recognized WAVE Screen Model.")
-    if screen_model.get("schema", {}).get("version") != "1.1":
-        raise ActionExecutionError("Only Screen Model version 1.1 can be used for execution.")
+    if screen_model.get("schema", {}).get("version") not in {"1.1", "1.2"}:
+        raise ActionExecutionError(
+            "Only Screen Model versions 1.1 and 1.2 can be used for execution."
+        )
 
     target_id = str(step.get("target_element_id") or "")
     elements = screen_model.get("elements") or []
