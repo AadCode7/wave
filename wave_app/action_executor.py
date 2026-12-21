@@ -1,4 +1,4 @@
-"""Explicitly approved, single-step desktop mouse actions."""
+"""Approved desktop actions and trusted code-defined local routines."""
 from __future__ import annotations
 
 import platform
@@ -836,7 +836,7 @@ def execute_approved_step(
             "foreground_window": get_foreground_window_title(),
             "screen_captured_at": capture.get("captured_at"),
             "executed_at": requested_at.isoformat(),
-            "input_text_sent": routine_result["text_sent"],
+            "input_text_sent": False,
             "batch_execution": True,
             "requires_fresh_capture": True,
         }
