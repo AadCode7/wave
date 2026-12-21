@@ -1,7 +1,10 @@
 """Right-side interactive control panel for WAVE."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal, QEvent
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QLineEdit,
@@ -20,12 +23,17 @@ class WaveControlPanel(QWidget):
     pause_requested = Signal()
     diagnostics_requested = Signal()
     quit_requested = Signal()
+    minimize_requested = Signal()
+    restored = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("WAVE")
+        icon_path = Path(__file__).resolve().parent / "assets" / "wave.svg"
+        if icon_path.is_file():
+            self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowFlags(
-            Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+            Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.FramelessWindowHint
         )
         # Keep the panel fully opaque. A translucent window can wash out its
@@ -141,7 +149,7 @@ class WaveControlPanel(QWidget):
         title.setStyleSheet("font-size: 20px; font-weight: 700; letter-spacing: 2px;")
         self.minimise_button = QPushButton("—")
         self.minimise_button.setFixedWidth(34)
-        self.minimise_button.clicked.connect(self.showMinimized)
+        self.minimise_button.clicked.connect(self._minimize_wave)
         header.addWidget(title)
         header.addStretch(1)
         header.addWidget(self.minimise_button)
@@ -322,7 +330,18 @@ class WaveControlPanel(QWidget):
         area = screen.availableGeometry()
         self.move(area.right() - self.width() - 14, area.top() + 8)
 
+    def _minimize_wave(self) -> None:
+        self.minimize_requested.emit()
+        self.showMinimized()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            if not (self.windowState() & Qt.WindowState.WindowMinimized):
+                self.restored.emit()
+
     def show_panel(self) -> None:
         self.place_on_right()
+        self.showNormal()
         self.show()
         self.raise_()
