@@ -808,7 +808,7 @@ def execute_approved_step(
     operation = str(step.get("operation") or "")
     supported = {
         "focus_input", "select_control", "double_click", "right_click", "click_text",
-        "type_text", "app_profile_type", "press_key", "scroll", "activate_window",
+        "type_text", "app_profile_type", "press_key", "scroll", "activate_window", "run_predefined",
     }
     if operation not in supported:
         raise ActionExecutionError(f"Unsupported desktop operation: {operation}")
@@ -821,6 +821,25 @@ def execute_approved_step(
     # The screen is desktop-wide. Foreground-window identity is diagnostic only;
     # it must not gate a coordinate action against a visible desktop target.
     current_window = (foreground_title or "").strip()
+
+    if operation == "run_predefined":
+        from wave_app.predefined_tasks import execute_predefined_task
+        task_id = str(step.get("predefined_task_id") or "").strip()
+        if not task_id:
+            raise ActionExecutionError("The predefined routine has no registered task ID.")
+        routine_result = execute_predefined_task(task_id, keyboard_controller=keyboard_controller)
+        return {
+            "executed": True,
+            "operation": operation,
+            "predefined_task_id": task_id,
+            "routine_steps_sent": routine_result["steps_sent"],
+            "foreground_window": get_foreground_window_title(),
+            "screen_captured_at": capture.get("captured_at"),
+            "executed_at": requested_at.isoformat(),
+            "input_text_sent": routine_result["text_sent"],
+            "batch_execution": True,
+            "requires_fresh_capture": True,
+        }
 
     if operation == "activate_window":
         target_title = " ".join(str(step.get("target_label") or "").split())
