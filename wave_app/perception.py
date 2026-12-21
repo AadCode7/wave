@@ -22,6 +22,25 @@ from wave_app.screen_graph import ScreenElement, ScreenSnapshot
 logger = logging.getLogger(__name__)
 
 
+def _attention_scan_regions(width: int, height: int, *, overlap: int = 24) -> list[tuple[int, int, int, int]]:
+    """Return overlapping screen tiles in human-like top-left to bottom-right reading order."""
+    width, height = int(width), int(height)
+    if width <= 0 or height <= 0:
+        return []
+    mid_x, mid_y = width // 2, height // 2
+    overlap = max(0, min(int(overlap), min(width, height) // 8))
+    regions = []
+    for row in range(2):
+        for column in range(2):
+            left = max(0, column * mid_x - (overlap if column else 0))
+            top = max(0, row * mid_y - (overlap if row else 0))
+            right = min(width, (column + 1) * mid_x + (overlap if column == 0 else 0))
+            bottom = min(height, (row + 1) * mid_y + (overlap if row == 0 else 0))
+            if right > left and bottom > top:
+                regions.append((left, top, right - left, bottom - top))
+    return regions
+
+
 def _get_active_window(desktop, user32=None):
     """Return the foreground window as a pywinauto UIA specification.
 
@@ -237,11 +256,26 @@ class PerceptionEngine:
             ]
             observations: list[dict[str, Any]] = []
             pass_errors: list[str] = []
+            attention_regions = _attention_scan_regions(frame.shape[1], frame.shape[0])
+            logger.info(
+                "OCR attention scan: %d overlapping regions in reading order (top-left to bottom-right)",
+                len(attention_regions),
+            )
 
             for pass_name, image, scale in passes:
-                try:
-                    data = pytesseract.image_to_data(
-                        image,
+                for region_index, (region_x, region_y, region_width, region_height) in enumerate(attention_regions, start=1):
+                    crop_left = int(round(region_x * scale))
+                    crop_top = int(round(region_y * scale))
+                    crop_right = int(round((region_x + region_width) * scale))
+                    crop_bottom = int(round((region_y + region_height) * scale))
+                    region_image = image[crop_top:crop_bottom, crop_left:crop_right]
+                    if region_image.size == 0:
+                        pass_errors.append(f"{pass_name} region {region_index}: empty crop")
+                        continue
+                    logger.debug("OCR attention region %d/%d: %s", region_index, len(attention_regions), (region_x, region_y, region_width, region_height))
+                    try:
+                        data = pytesseract.image_to_data(
+                            region_image,
                         lang=self.config.ocr_language,
                         output_type=pytesseract.Output.DICT,
                         config="--oem 3 --psm 11",
@@ -259,8 +293,8 @@ class PerceptionEngine:
                             confidence = 0.0
                         if confidence < 0.20:
                             continue
-                        x = round(int(data["left"][index]) / scale)
-                        y = round(int(data["top"][index]) / scale)
+                        x = region_x + round(int(data["left"][index]) / scale)
+                        y = region_y + round(int(data["top"][index]) / scale)
                         word_width = round(int(data["width"][index]) / scale)
                         word_height = round(int(data["height"][index]) / scale)
                         if word_width <= 0 or word_height <= 0:
@@ -294,9 +328,9 @@ class PerceptionEngine:
                             "confidence": sum(word["confidence"] for word in words) / len(words),
                             "pass": pass_name,
                         })
-                except Exception as exc:
-                    pass_errors.append(f"{pass_name}: {exc}")
-                    logger.warning("OCR %s pass failed: %s", pass_name, exc)
+                    except Exception as exc:
+                        pass_errors.append(f"{pass_name} region {region_index}: {exc}")
+                        logger.warning("OCR %s attention region %d/%d failed: %s", pass_name, region_index, len(attention_regions), exc)
 
             # Merge repeated detections of the same line from the two image passes.
             merged: list[dict[str, Any]] = []
