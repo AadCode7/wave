@@ -739,7 +739,7 @@ class PerceptionEngine:
         if self.config.enable_windows_ui and self._capture_count % self.full_uia_every_n_scans == 0:
             self._windows_ui(snapshot)
         self._foreground_editable_context(snapshot)
-        if self.browser_cdp_port and platform.system() == "Windows":
+        if self.browser_cdp_port and platform.system() == "Windows" and self._capture_count % self.full_uia_every_n_scans == 0:
             self._browser_dom(snapshot)
         self._capture_count += 1
         logger.info(
