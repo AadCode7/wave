@@ -215,7 +215,7 @@ class PerceptionEngine:
         self._last_uia_log = 0.0
         self._last_uia_warning = 0.0
         self.browser_cdp_port = max(0, int(os.getenv("WAVE_BROWSER_CDP_PORT", "0")))
-        self.full_uia_every_n_scans = max(1, int(os.getenv("WAVE_FULL_UIA_EVERY_N_SCANS", "4")))
+        self.full_uia_every_n_scans = max(1, int(getattr(config, "full_uia_every_n_scans", os.getenv("WAVE_FULL_UIA_EVERY_N_SCANS", "4"))))
 
     def capture(self) -> tuple[np.ndarray, int, int]:
         with mss.mss() as grabber:
