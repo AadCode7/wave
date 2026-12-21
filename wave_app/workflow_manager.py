@@ -310,7 +310,7 @@ class ScreenTransitionManager:
 
         action = self.actions[self.current_index]
         operation = action.get("operation", "select_control")
-        if operation in {"press_key", "scroll", "activate_window", "app_profile_type", "run_predefined"}:
+        if operation in {"press_key", "scroll", "activate_window", "app_profile_type", "run_predefined", "windows_tool"}:
             capture = screen_model.get("capture") or {}
             captured_at = capture.get("captured_at")
             active_window = str(capture.get("active_window") or "Unknown")
@@ -356,6 +356,8 @@ class ScreenTransitionManager:
                     "coordinate_profile": action.get("coordinate_profile", "app_default"),
                     "expected_outcome": action.get("expected_outcome", ""),
                     "predefined_task_id": action.get("predefined_task_id", ""),
+                    "tool_id": action.get("tool_id", ""),
+                    "tool_args": action.get("tool_args", {}),
                     "auto_approve": bool(action.get("auto_approve", False)),
                 }],
                 "blockers": [],
@@ -365,6 +367,9 @@ class ScreenTransitionManager:
                     if operation == "activate_window" else
                     "The named app is activated, then WAVE clicks its fixed coordinate profile inside the existing window and types. Window placement is unchanged; OCR/UIA input detection is not a prerequisite."
                     if operation == "app_profile_type" else
+                    "This allowlisted Windows tool uses a validated local API and does not synthesize arbitrary shell commands. "
+                    "A fresh desktop capture is required after it completes."
+                    if operation == "windows_tool" else
                     "This keyboard or scroll action applies to the current foreground application. "
                     "Capture the screen again before planning the next action."
                 ),
