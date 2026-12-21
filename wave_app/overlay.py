@@ -767,6 +767,14 @@ class WaveOverlay(QWidget):
         self._displayed_step = json.loads(json.dumps(step))
         self._pending_approved_step = None
         self._pending_approved_after = None
+        if step.get("operation") == "run_predefined" and step.get("auto_approve") is True:
+            logger.info(
+                "Auto-running registered predefined task: %s",
+                step.get("predefined_task_id", "unknown"),
+            )
+            self.control_panel.set_status("Running registered local task routine.")
+            self.approve_pending_step()
+            return
         self.control_panel.set_step(step, state.get("goal_summary") or state.get("instruction", ""))
         self.control_panel.set_status("Review the proposed action and approve it when ready.")
         self.status = "Awaiting approval"
