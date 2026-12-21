@@ -36,7 +36,7 @@ class ScreenModelTests(unittest.TestCase):
     def test_model_has_versioned_schema_and_capture_metadata(self):
         model = build_screen_model(self.make_snapshot())
         self.assertEqual(model["schema"]["name"], "wave.screen_model")
-        self.assertEqual(model["schema"]["version"], "1.1")
+        self.assertEqual(model["schema"]["version"], "1.2")
         self.assertEqual(model["capture"]["screen"], {"width": 1000, "height": 800})
         self.assertEqual(model["capture"]["application_windows"][0]["title"], "Untitled - Notepad")
         button = next(item for item in model["elements"] if item["text"] == "Continue")
