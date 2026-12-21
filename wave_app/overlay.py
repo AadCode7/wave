@@ -61,6 +61,10 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
         1 for item in executed
         if (item.get("execution_result") or {}).get("operation") in {"press_key", "scroll"}
     )
+    predefined_count = sum(
+        1 for item in executed
+        if (item.get("execution_result") or {}).get("operation") == "run_predefined"
+    )
 
     details = []
     if click_count:
@@ -72,6 +76,8 @@ def _workflow_completion_summary(state: dict) -> tuple[int, int, str]:
         )
     if other_input_count:
         details.append(f"WAVE executed {other_input_count} approved keyboard or scroll action(s).")
+    if predefined_count:
+        details.append(f"WAVE ran {predefined_count} registered predefined routine(s).")
     summary = " ".join(details) if details else "WAVE did not send any mouse clicks or other input."
     if manual:
         summary += f"\nYou confirmed {len(manual)} step(s) as completed manually."
