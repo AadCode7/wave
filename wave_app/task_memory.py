@@ -47,7 +47,7 @@ class TaskMemory:
                 "target_phrase": str(action.get("target_phrase") or action.get("target") or "")[:100],
                 "description": str(action.get("description") or "")[:180],
             })
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""INSERT INTO successful_tasks(goal, strategy_json, created_at)
                           VALUES (?, ?, ?)""",
                        (safe_goal, json.dumps(strategy, ensure_ascii=False),
@@ -58,7 +58,7 @@ class TaskMemory:
         query_tokens = _tokens(goal)
         if not query_tokens:
             return []
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute("SELECT goal, strategy_json, created_at, success_count FROM successful_tasks ORDER BY id DESC LIMIT 300").fetchall()
         ranked = []
         for row in rows:
