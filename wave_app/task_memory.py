@@ -13,7 +13,7 @@ from typing import Any
 def _sanitize_goal(value: str) -> str:
     text = " ".join(str(value or "").split())
     # Avoid retaining text-entry payloads inside otherwise useful task goals.
-    text = re.sub(r"\\b(type|enter|write|paste)\\s+(.+?)\\s+(into|in)\\s+", r"\\1 [REDACTED] \\3 ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(type|enter|write|paste)\s+(.+?)\s+(into|in)\s+", r"\1 [REDACTED] \3 ", text, flags=re.IGNORECASE)
     return text[:240]
 
 
