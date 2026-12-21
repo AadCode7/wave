@@ -2,7 +2,7 @@ name: WAVE regression tests
 
 on:
   push:
-    branches: [main, checkpoint_2]
+    branches: [main]
   pull_request:
     branches: [main, checkpoint_2]
 
