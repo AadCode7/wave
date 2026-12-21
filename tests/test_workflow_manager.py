@@ -33,6 +33,18 @@ class ScreenTransitionManagerTests(unittest.TestCase):
             "elements": elements,
         }
 
+    def test_windows_tool_action_is_planned_for_approval_with_args(self):
+        manager = ScreenTransitionManager()
+        action = {"operation": "windows_tool", "tool_id": "create_folder",
+                  "tool_args": {"path": "C:/Downloads", "name": "WAVE"},
+                  "description": "Create WAVE folder", "expected_outcome": "Folder created"}
+        state = manager.start("create folder WAVE", self.make_model(), actions=[action])
+        self.assertEqual(state["status"], "awaiting_user_action")
+        step = state["current_plan"]["steps"][0]
+        self.assertEqual(step["operation"], "windows_tool")
+        self.assertEqual(step["tool_id"], "create_folder")
+        self.assertEqual(step["tool_args"]["name"], "WAVE")
+        self.assertTrue(step["requires_user_approval"])
     def test_replans_next_action_from_a_fresh_changed_screen(self):
         manager = ScreenTransitionManager()
         first = self.make_model()
