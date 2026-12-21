@@ -18,6 +18,21 @@ PREDEFINED_TASKS: dict[str, dict[str, Any]] = {
         "url": "https://www.youtube.com",
         "steps": ({"kind": "open_url"},),
     },
+    "open_google": {
+            "name": "Open Google",
+            "triggers": ("open google", "launch google", "go to google"),
+            "browser": "default",
+            "url": "https://www.google.com",
+            "steps": ({"kind": "open_url"},),
+    },
+    "open_pharma": {
+        "name": "Open Pharma",
+        "triggers": ("open pharma", "launch pharma", "go to pharma"),
+        "browser": "default",
+        "url": "https://pharmarag.vercel.app/login",
+        "steps": ({"kind": "open_url"},),
+    },
+    
 }
 
 
