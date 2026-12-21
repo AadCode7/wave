@@ -19,6 +19,14 @@ class TaskMemoryTests(unittest.TestCase):
             self.assertEqual(found[0]["strategy"][0]["tool_id"], "open_path")
             self.assertNotIn("secret", str(found[0]["strategy"]))
 
+    def test_text_entry_payload_is_redacted_from_saved_goal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            memory = TaskMemory(Path(temp) / "memory.sqlite3")
+            memory.record_success("Type super-secret-password into Notepad", [{"operation": "type_text", "description": "Type super-secret-password into Notepad"}])
+            found = memory.find_similar("Type super-secret-password into Notepad")
+            self.assertEqual(len(found), 1)
+            self.assertNotIn("super-secret-password", found[0]["goal"])
+            self.assertIn("[REDACTED]", found[0]["goal"])
     def test_unrelated_instruction_does_not_match(self):
         with tempfile.TemporaryDirectory() as temp:
             memory = TaskMemory(Path(temp) / "memory.sqlite3")
