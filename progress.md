@@ -633,3 +633,22 @@ Tests cover trigger resolution, routine step dispatch, and regional scan coverag
 ### Direct website launch shortcut (2026-12-21)
 
 The Open YouTube routine now uses the Windows Run dialog (`Win+R`) to type `chrome https://www.youtube.com` and press Enter. This launches Chrome directly at the requested URL, avoids opening Chrome to a blank/new tab first, removes the fixed startup delay, and does not require Ctrl+L. The browser and destination remain explicitly configured in the predefined task registry. Tests assert the three-step shortcut and its combined browser-plus-URL command.
+
+## Screen Graph, File Explorer Agent, Windows tools and local strategy memory
+
+A checkpoint branch named `checkpoint_2` was created from the existing main branch before implementation work.
+
+The main branch now includes:
+- Screen Model v1.2 with a graph of application windows, controls, evidence-backed window membership and explicitly inferred spatial containment.
+- Full UIA tree crawling on a configurable interval (default every 4 captures), with the focused editable field probe retained on every capture. Existing UIA bounds remain capped at 30 windows, 500 controls per window and 1,500 total.
+- Optional local Chrome CDP DOM adapter, disabled by default. It reads visible page controls, roles, labels and input semantics from a locally enabled DevTools endpoint; it does not upload screenshots or DOM to Gemini/Groq.
+- Deterministic File Explorer Agent routes explicit folder/file commands to structured local tools.
+- Allowlisted Windows tools for directory listing, filename search, folder creation, file copy/move, opening paths and visible-window inventory. ActionExecutor and workflow manager route each operation through existing approval and fresh-screen behavior. No shell execution or arbitrary generated Python is introduced.
+- Local SQLite task memory records successful goals and sanitized strategy descriptors, then retrieves similar workflows as advisory supervisor context. It excludes screenshots, typed payloads and raw tool arguments.
+- Regression tests added for file-agent routing, Windows tools, local memory, Screen Graph and approval-gated tool execution.
+
+Configuration:
+- `WAVE_FULL_UIA_EVERY_N_SCANS=4`
+- `WAVE_BROWSER_CDP_PORT=0` (disabled by default; set to 9222 only with a locally launched Chrome DevTools endpoint)
+
+The current changes preserve the existing OCR, supervisor, worker, approval, workflow, predefined-task and ActionExecutor paths. Static review has been performed through the repository connector. A local clone and automated test run could not be completed in this environment because GitHub host resolution is unavailable to the shell; CI and live Windows integration remain unverified. OmniParser is deliberately not added.
