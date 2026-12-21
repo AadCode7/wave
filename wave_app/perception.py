@@ -575,12 +575,15 @@ class PerceptionEngine:
                 return
             viewport_width = max(1, int(elements[0].get("viewport_width") or client["width"]))
             viewport_height = max(1, int(elements[0].get("viewport_height") or client["height"]))
+            scale = max(1.0, float(elements[0].get("device_pixel_ratio") or 1.0))
+            content_left = float(elements[0].get("screen_x") or 0) + max(0, int(elements[0].get("outer_width") or viewport_width) - viewport_width) / 2
+            content_top = float(elements[0].get("screen_y") or 0) + max(0, int(elements[0].get("outer_height") or viewport_height) - viewport_height)
             for item in elements[:350]:
                 text = " ".join(str(item.get("text") or "").split())[:220]
-                x = client["x"] + round(int(item.get("x", 0)) * client["width"] / viewport_width)
-                y = client["y"] + round(int(item.get("y", 0)) * client["height"] / viewport_height)
-                width = max(1, round(int(item.get("width", 1)) * client["width"] / viewport_width))
-                height = max(1, round(int(item.get("height", 1)) * client["height"] / viewport_height))
+                x = round((content_left + int(item.get("x", 0))) * scale)
+                y = round((content_top + int(item.get("y", 0))) * scale)
+                width = max(1, round(int(item.get("width", 1)) * scale))
+                height = max(1, round(int(item.get("height", 1)) * scale))
                 if not text and not item.get("input"):
                     continue
                 control_type = "edit" if item.get("input") else "hyperlink" if item.get("role") == "link" else str(item.get("role") or item.get("tag") or "control").casefold()
