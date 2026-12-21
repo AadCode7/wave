@@ -67,10 +67,10 @@ def observe_node(state: WaveAgentState) -> dict[str, Any]:
     schema = model.get("schema") or {}
     if (
         schema.get("name") != "wave.screen_model"
-        or schema.get("version") != "1.1"
+        or schema.get("version") not in {"1.1", "1.2"}
         or not isinstance(model.get("elements"), list)
     ):
-        error = "The agent graph requires a valid Screen Model v1.1 with an elements list."
+        error = "The agent graph requires a valid Screen Model v1.1 or v1.2 with an elements list."
         return {"fatal_error": error, "trace": _trace(state, "observe", "rejected", error)}
     return {
         "trace": _trace(
