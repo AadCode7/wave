@@ -1,0 +1,55 @@
+"""Optional local Chrome DevTools DOM adapter; never uploads screen content."""
+from __future__ import annotations
+
+import json
+import urllib.request
+from typing import Any
+
+
+class BrowserAccessError(RuntimeError):
+    pass
+
+
+def read_browser_elements(port: int = 9222, *, timeout: float = 0.8, max_elements: int = 350) -> list[dict[str, Any]]:
+    """Read visible DOM element labels and bounds from a locally opted-in Chrome CDP endpoint."""
+    if not 1 <= int(port) <= 65535:
+        raise BrowserAccessError("Chrome DevTools port must be between 1 and 65535.")
+    endpoint = f"http://127.0.0.1:{int(port)}/json"
+    try:
+        with urllib.request.urlopen(endpoint, timeout=max(0.1, min(float(timeout), 3.0))) as response:
+            targets = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise BrowserAccessError(f"Local Chrome DevTools endpoint unavailable at port {port}: {exc}") from exc
+    pages = [item for item in targets if item.get("type") == "page" and item.get("webSocketDebuggerUrl")]
+    if not pages:
+        return []
+    # The active page can be aligned by title/URL at the caller. Pick the most recently listed page here.
+    target = pages[0]
+    expression = """(() => {
+      const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return r.width>2 && r.height>2 && s.visibility!=='hidden' && s.display!=='none' && s.opacity!=='0'; };
+      const nodes=[...document.querySelectorAll('button,a,input,textarea,select,[role],[contenteditable="true"]')].filter(visible).slice(0,350);
+      return nodes.map((e,i)=>{const r=e.getBoundingClientRect(); return {
+        id:'cdp_'+i, tag:e.tagName.toLowerCase(), role:e.getAttribute('role')||e.tagName.toLowerCase(),
+        text:(e.innerText||e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.value||'').trim().slice(0,220),
+        x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),
+        clickable:['BUTTON','A'].includes(e.tagName)||['button','link'].includes(e.getAttribute('role')),
+        input:['INPUT','TEXTAREA','SELECT'].includes(e.tagName)||e.isContentEditable
+      };});
+    })()"""
+    # CDP WebSocket access needs websocket-client. If unavailable, the feature remains cleanly optional.
+    try:
+        import websocket  # type: ignore
+    except ImportError as exc:
+        raise BrowserAccessError("Install websocket-client to enable local Chrome DOM access.") from exc
+    ws = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=max(0.1, min(float(timeout), 3.0)))
+    try:
+        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate",
+                            "params": {"expression": expression, "returnByValue": True}}))
+        reply = json.loads(ws.recv())
+        value = (((reply.get("result") or {}).get("result") or {}).get("value"))
+        if not isinstance(value, list):
+            return []
+        return value[:max(1, min(int(max_elements), 1000))]
+    finally:
+        ws.close()
