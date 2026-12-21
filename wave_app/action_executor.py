@@ -822,6 +822,21 @@ def execute_approved_step(
     # it must not gate a coordinate action against a visible desktop target.
     current_window = (foreground_title or "").strip()
 
+    if operation == "windows_tool":
+        tool_id = str(step.get("tool_id") or "").strip()
+        tool_args = step.get("tool_args") or {}
+        if not isinstance(tool_args, dict):
+            raise ActionExecutionError("Windows tool arguments must be a structured object.")
+        try:
+            from wave_app.windows_tools import run_tool
+            tool_result = run_tool(tool_id, tool_args)
+        except Exception as exc:
+            raise ActionExecutionError(f"Windows tool '{tool_id}' failed: {exc}") from exc
+        return {"executed": True, "operation": operation, "tool_id": tool_id,
+            "tool_result": tool_result, "foreground_window": get_foreground_window_title(),
+            "screen_captured_at": capture.get("captured_at"), "executed_at": requested_at.isoformat(),
+            "input_text_sent": False, "batch_execution": False, "requires_fresh_capture": True}
+
     if operation == "run_predefined":
         from wave_app.predefined_tasks import execute_predefined_task
         task_id = str(step.get("predefined_task_id") or "").strip()
