@@ -628,3 +628,8 @@ OCR now scans four overlapping desktop regions in reading order (top-left, top-r
 A new `wave_app/predefined_tasks.py` registry maps exact trigger phrases to code-defined routines. The initial routine is `open_youtube`: Windows key, type Chrome, Enter, wait for launch, Ctrl+L, type the YouTube URL, Enter. It is deterministic and bypasses model-generated action planning. Registered routines are auto-started and execute through the existing local ActionExecutor, followed by a fresh screen scan. To add another routine, add its ID, trigger phrases, and fixed keyboard step list to `PREDEFINED_TASKS`; extend the executor only if the routine needs a new primitive.
 
 Tests cover trigger resolution, routine step dispatch, and regional scan coverage. This is an initial local attention scan, not a trained human-vision model: screen semantics still come from OCR and UI Automation observations.
+
+
+### Website URL field in predefined tasks (2026-12-21)
+
+Predefined browser routines may now store a separate `browser` and `url` field. A `{"kind": "type_url"}` step resolves and types the task's configured HTTP(S) URL at execution time. The Open YouTube routine uses this field for `https://www.youtube.com`, rather than embedding the URL as literal step text. Unit coverage asserts that the task URL is registered and the URL step resolves to the configured value.
