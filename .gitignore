@@ -9,3 +9,6 @@ __pycache__/
 logs/
 *.log
 .DS_Store
+
+# Local WAVE strategy database and user-generated runtime data
+data/
