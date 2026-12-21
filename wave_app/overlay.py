@@ -359,7 +359,21 @@ class WaveOverlay(QWidget):
                                 "explicit_sequence": True,
                             }
                     else:
-                        result = run_agent_graph(self.config, instruction, model, None, mode="initial")
+                        memory_context = ""
+                        try:
+                            prior_tasks = TaskMemory().find_similar(instruction, limit=2)
+                            if prior_tasks:
+                                memory_context = (
+                                    "Local memory has prior successful strategies for similar tasks. "
+                                    "Treat them as suggestions only, verify every target against the current screen, "
+                                    "and do not assume prior coordinates remain valid. Prior records: "
+                                    + json.dumps([{"goal": item["goal"], "strategy": item["strategy"], "score": item["score"]} for item in prior_tasks], ensure_ascii=False)[:1500]
+                                )
+                        except Exception as memory_error:
+                            logger.debug("Task memory lookup unavailable: %s", memory_error)
+                        result = run_agent_graph(self.config, instruction, model, None, mode="initial", memory_context=memory_context)
+                        if memory_context:
+                            result["memory_hint_used"] = True
                 except Exception as exc:
                     logger.exception("Task decomposition worker failed")
                     result = {
