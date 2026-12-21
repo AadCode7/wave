@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ class TaskMemory:
     def __init__(self, database_path: str | Path = "data/task_memory.sqlite3") -> None:
         self.path = Path(database_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS successful_tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 goal TEXT NOT NULL,
@@ -27,6 +28,7 @@ class TaskMemory:
                 success_count INTEGER NOT NULL DEFAULT 1
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_successful_tasks_goal ON successful_tasks(goal)")
+            db.commit()
 
     def _connect(self):
         db = sqlite3.connect(str(self.path), timeout=5)
@@ -50,6 +52,7 @@ class TaskMemory:
                           VALUES (?, ?, ?)""",
                        (safe_goal, json.dumps(strategy, ensure_ascii=False),
                         datetime.now(timezone.utc).isoformat()))
+            db.commit()
 
     def find_similar(self, goal: str, *, limit: int = 3) -> list[dict[str, Any]]:
         query_tokens = _tokens(goal)
