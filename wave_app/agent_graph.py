@@ -51,6 +51,7 @@ class WaveAgentState(TypedDict, total=False):
     worker_report: dict[str, Any]
     trace: list[dict[str, Any]]
     fatal_error: str
+    memory_context: str
 
 
 def _trace(state: WaveAgentState, node: str, status: str, detail: str = "") -> list[dict[str, Any]]:
@@ -126,7 +127,7 @@ def supervisor_node(state: WaveAgentState) -> dict[str, Any]:
             fallback_actions=state.get("fallback_actions"),
             is_replan=bool(state.get("is_replan")),
             grounding_feedback=state.get("grounding_feedback", ""),
-            screen_context=state.get("screen_context", ""),
+            screen_context=(state.get("screen_context", "") + "\n" + state.get("memory_context", "")).strip(),
         )
     except Exception as exc:
         logger.exception("LangGraph supervisor node failed")
@@ -535,6 +536,7 @@ def run_agent_graph(
     fallback_actions: list[dict[str, Any]] | None = None,
     is_replan: bool = False,
     mode: str = "initial",
+    memory_context: str = "",
 ) -> dict[str, Any]:
     """Run one complete observe-supervise-ground-recover graph invocation."""
     state: WaveAgentState = {
@@ -547,6 +549,7 @@ def run_agent_graph(
         "fallback_actions": fallback_actions or [],
         "is_replan": is_replan,
         "mode": mode,
+        "memory_context": str(memory_context or "")[:1800],
         "grounding_attempts": 0,
         "trace": [],
     }
