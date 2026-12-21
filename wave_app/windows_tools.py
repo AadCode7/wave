@@ -53,7 +53,12 @@ def search_files(path: str, pattern: str, *, max_results: int = 100) -> dict[str
         raise WindowsToolError("Search pattern must contain 1 to 180 characters.")
     limit = max(1, min(int(max_results), 100))
     results = []
+    visited_directories = 0
     for current, dirs, files in os.walk(root):
+        visited_directories += 1
+        if visited_directories > 5000:
+            return {"root": str(root), "pattern": pattern, "results": results, "truncated": True,
+                    "directory_scan_limit_reached": True}
         dirs[:] = dirs[:200]
         for name in dirs + files:
             if pattern.casefold() in name.casefold():
@@ -97,8 +102,8 @@ def move_file(source: str, destination: str) -> dict[str, Any]:
     _require_windows()
     src = _path(source, must_exist=True)
     dst = _path(destination)
-    if not src.exists():
-        raise WindowsToolError("Move source does not exist.")
+    if not src.is_file():
+        raise WindowsToolError("Move source must be a file; directory moves are not enabled in this tool.")
     if dst.exists() and dst.is_dir():
         dst = dst / src.name
     dst.parent.mkdir(parents=True, exist_ok=True)
