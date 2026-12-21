@@ -10,6 +10,13 @@ from pathlib import Path
 from typing import Any
 
 
+def _sanitize_goal(value: str) -> str:
+    text = " ".join(str(value or "").split())
+    # Avoid retaining text-entry payloads inside otherwise useful task goals.
+    text = re.sub(r"\\b(type|enter|write|paste)\\s+(.+?)\\s+(into|in)\\s+", r"\\1 [REDACTED] \\3 ", text, flags=re.IGNORECASE)
+    return text[:240]
+
+
 def _tokens(value: str) -> set[str]:
     return {token for token in re.findall(r"[a-z0-9_]{3,}", str(value or "").casefold())
             if token not in {"into", "from", "with", "then", "please", "wave", "open", "click", "type"}}
@@ -36,7 +43,7 @@ class TaskMemory:
         return db
 
     def record_success(self, goal: str, actions: list[dict[str, Any]]) -> None:
-        safe_goal = " ".join(str(goal or "").split())[:240]
+        safe_goal = _sanitize_goal(goal)
         if not safe_goal or not actions:
             return
         strategy = []
@@ -45,7 +52,7 @@ class TaskMemory:
                 "operation": str(action.get("operation") or "")[:50],
                 "tool_id": str(action.get("tool_id") or "")[:50],
                 "target_phrase": str(action.get("target_phrase") or action.get("target") or "")[:100],
-                "description": str(action.get("description") or "")[:180],
+                "description": _sanitize_goal(str(action.get("description") or ""))[:180],
             })
         with closing(self._connect()) as db:
             db.execute("""INSERT INTO successful_tasks(goal, strategy_json, created_at)
