@@ -7,3 +7,6 @@ pytesseract>=0.3.10,<0.4
 pywinauto>=0.6.8,<0.7; platform_system == "Windows"
 pynput>=1.7.7,<2; platform_system == "Windows"
 langgraph>=0.2,<2
+
+# Optional local Chrome DevTools DOM access (requires user-enabled CDP endpoint)
+websocket-client>=1.7,<2
