@@ -241,3 +241,19 @@ Explicit key commands such as Press Enter, Press Ctrl+L and Press Ctrl+A are rou
 Scrolling now occurs at the current mouse pointer location instead of moving the pointer to the centre of the screen. Move the pointer over the pane you want to scroll, then ask WAVE to scroll up, down, left or right. Scroll amounts remain bounded to 1-8 wheel units. If the pointer is outside the captured screen or cannot be read, WAVE uses the screen centre as a fallback.
 
 Typing remains restricted to directly observed editable controls and the verified Notepad canvas profile. It is not inferred from OCR text alone. Each typing action still requires approval, uses the exact text supplied by the user, and is followed by a new screen observation.
+
+## Screen Graph, Explorer Agent, Windows tools and local task memory
+
+WAVE's Screen Model now emits a separate `screen_graph` (schema 1.0) with application-window nodes, observed UI control nodes, source-window edges, OCR/UIA evidence and spatial containment edges. Spatial relationships are marked as inferred and must not be treated as proof of clickability. The main Screen Model schema is now 1.2; the supervisor accepts both 1.1 and 1.2 during migration.
+
+The full Windows UI Automation tree is enabled on Windows and throttled by `WAVE_FULL_UIA_EVERY_N_SCANS` (default 4) to limit scan overhead. The foreground editable-control probe continues every scan. This reads controls from visible windows and provides a richer hierarchy than OCR alone, but UIA provider quality varies by application. It is bounded to the existing 30-window / 500-controls-per-window / 1,500-controls-per-scan limits.
+
+A deterministic File Explorer Agent handles a narrow set of explicit file commands before model supervision: open known folders, list directory contents, search names, create folders, copy files and move files. Its actions are routed through the regular WAVE approval card and ActionExecutor. Native filesystem operations avoid coordinate guessing. Copy/move/create refuse to overwrite existing destinations; deletion and arbitrary shell execution are not exposed.
+
+The native Windows tools live in `wave_app/windows_tools.py` and dispatch only registered IDs. They never accept shell strings or model-generated Python code. Tool results are structured and followed by a screen capture. The current registry includes directory listing, filename search, folder creation, file copy/move, open path and visible-window listing.
+
+An optional local Chrome DevTools Protocol adapter in `wave_app/browser_access.py` reads visible DOM labels, roles, input semantics and bounding rectangles from a locally enabled Chrome endpoint. It is disabled by default (`WAVE_BROWSER_CDP_PORT=0`) and does not send page data or screenshots to cloud APIs. To enable it, launch Chrome with `--remote-debugging-port=9222` and set the port in `.env`. This may require a separate Chrome launch/profile depending on Chrome's security settings; ordinary Chrome continues to work through OCR and Windows UI Automation without CDP.
+
+Local task memory stores successful goals and sanitized strategy metadata in `data/task_memory.sqlite3`. It intentionally omits typed text, screenshots and raw tool arguments. Similar prior strategies are supplied to the supervisor as advisory context only; all targets must be grounded against the current screen. Memory is local, and task completion remains controlled by the current workflow.
+
+Install dependencies with `pip install -r requirements.txt`. Run regression tests with `python -m unittest discover -s tests -v`. Windows-specific live UI behavior still needs a manual run on Windows; unit tests use mocks/temp directories where possible.
