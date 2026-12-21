@@ -47,6 +47,8 @@ class AppConfig:
     log_file: str = "logs/wave.log"
     max_ocr_items: int = 500
     change_threshold: float = 3.0
+    browser_cdp_port: int = 0
+    full_uia_every_n_scans: int = 4
 
     @classmethod
     def from_environment(cls) -> "AppConfig":
@@ -78,6 +80,8 @@ class AppConfig:
             log_file=os.getenv("WAVE_LOG_FILE", "logs/wave.log"),
             max_ocr_items=max(20, int(os.getenv("WAVE_MAX_OCR_ITEMS", "500"))),
             change_threshold=max(0.5, float(os.getenv("WAVE_CHANGE_THRESHOLD", "3.0"))),
+            browser_cdp_port=max(0, min(65535, int(os.getenv("WAVE_BROWSER_CDP_PORT", "0")))),
+            full_uia_every_n_scans=max(1, min(20, int(os.getenv("WAVE_FULL_UIA_EVERY_N_SCANS", "4")))),
         )
 
     @property
@@ -101,4 +105,6 @@ class AppConfig:
             "groq_configured": self.groq_ready,
             "ocr_language": self.ocr_language,
             "log_level": self.log_level,
+            "browser_cdp_port": self.browser_cdp_port,
+            "full_uia_every_n_scans": self.full_uia_every_n_scans,
         }
