@@ -310,7 +310,7 @@ class ScreenTransitionManager:
 
         action = self.actions[self.current_index]
         operation = action.get("operation", "select_control")
-        if operation in {"press_key", "scroll", "activate_window", "app_profile_type"}:
+        if operation in {"press_key", "scroll", "activate_window", "app_profile_type", "run_predefined"}:
             capture = screen_model.get("capture") or {}
             captured_at = capture.get("captured_at")
             active_window = str(capture.get("active_window") or "Unknown")
@@ -355,6 +355,8 @@ class ScreenTransitionManager:
                     "target_window_title": action.get("target_window_title", action.get("target_phrase", "")),
                     "coordinate_profile": action.get("coordinate_profile", "app_default"),
                     "expected_outcome": action.get("expected_outcome", ""),
+                    "predefined_task_id": action.get("predefined_task_id", ""),
+                    "auto_approve": bool(action.get("auto_approve", False)),
                 }],
                 "blockers": [],
                 "continuation_policy": (
