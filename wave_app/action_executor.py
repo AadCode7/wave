@@ -808,7 +808,7 @@ def execute_approved_step(
     operation = str(step.get("operation") or "")
     supported = {
         "focus_input", "select_control", "double_click", "right_click", "click_text",
-        "type_text", "app_profile_type", "press_key", "scroll", "activate_window", "run_predefined",
+        "type_text", "app_profile_type", "press_key", "scroll", "activate_window", "run_predefined", "windows_tool",
     }
     if operation not in supported:
         raise ActionExecutionError(f"Unsupported desktop operation: {operation}")
