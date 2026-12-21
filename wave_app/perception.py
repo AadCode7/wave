@@ -214,6 +214,8 @@ class PerceptionEngine:
         self._capture_count = 0
         self._last_uia_log = 0.0
         self._last_uia_warning = 0.0
+        self.browser_cdp_port = max(0, int(os.getenv("WAVE_BROWSER_CDP_PORT", "0")))
+        self.full_uia_every_n_scans = max(1, int(os.getenv("WAVE_FULL_UIA_EVERY_N_SCANS", "4")))
 
     def capture(self) -> tuple[np.ndarray, int, int]:
         with mss.mss() as grabber:
@@ -557,6 +559,40 @@ class PerceptionEngine:
                 logger.warning("Windows UI Automation failed: %s", exc)
                 self._last_uia_warning = now
 
+    def _browser_dom(self, snapshot: ScreenSnapshot) -> None:
+        """Add optional local Chrome DOM observations when CDP was explicitly enabled."""
+        try:
+            foreground = next((item for item in snapshot.application_windows if item.get("foreground")), {})
+            if str(foreground.get("process_name") or "").casefold() not in {"chrome.exe", "msedge.exe"}:
+                return
+            from wave_app.browser_access import read_browser_elements
+            elements = read_browser_elements(self.browser_cdp_port, max_elements=350)
+            client = foreground.get("client_bounds") or foreground.get("bounds") or {}
+            if not all(type(client.get(key)) is int for key in ("x", "y", "width", "height")):
+                snapshot.notes.append("Browser DOM access enabled, but the foreground browser has no usable window bounds.")
+                return
+            if not elements:
+                return
+            viewport_width = max(1, max(item.get("x", 0) + item.get("width", 0) for item in elements))
+            viewport_height = max(1, max(item.get("y", 0) + item.get("height", 0) for item in elements))
+            for item in elements[:350]:
+                text = " ".join(str(item.get("text") or "").split())[:220]
+                x = client["x"] + round(int(item.get("x", 0)) * client["width"] / viewport_width)
+                y = client["y"] + round(int(item.get("y", 0)) * client["height"] / viewport_height)
+                width = max(1, round(int(item.get("width", 1)) * client["width"] / viewport_width))
+                height = max(1, round(int(item.get("height", 1)) * client["height"] / viewport_height))
+                if not text and not item.get("input"):
+                    continue
+                control_type = "edit" if item.get("input") else "hyperlink" if item.get("role") == "link" else str(item.get("role") or item.get("tag") or "control").casefold()
+                snapshot.add_element(ScreenElement(element_id=str(item.get("id") or f"dom_{len(snapshot.elements):04d}"),
+                    element_type=control_type, text=text, bounds=(x, y, width, height), confidence=0.98,
+                    source="dom", clickable=bool(item.get("clickable")), parent=str(foreground.get("title") or ""),
+                    window_title=str(foreground.get("title") or ""), process_name=str(foreground.get("process_name") or "")))
+            logger.info("Local Chrome DOM adapter added %d visible element observations", len(elements))
+        except Exception as exc:
+            snapshot.notes.append(f"Browser DOM adapter unavailable: {exc}")
+            logger.debug("Browser DOM adapter failed; OCR/UIA remain available: %s", exc)
+
     def _foreground_editable_context(self, snapshot: ScreenSnapshot) -> None:
         """Add only the foreground app's focused editable control to the OCR model.
 
@@ -697,7 +733,11 @@ class PerceptionEngine:
         # adds only the foreground app's currently focused editable field (and
         # window metadata needed for verified app profiles such as Notepad).
         self._ocr(frame, snapshot)
+        if self.config.enable_windows_ui and self._capture_count % self.full_uia_every_n_scans == 0:
+            self._windows_ui(snapshot)
         self._foreground_editable_context(snapshot)
+        if self.browser_cdp_port and platform.system() == "Windows":
+            self._browser_dom(snapshot)
         self._capture_count += 1
         logger.info(
             "SCAN #%d | %dx%d | changed=%.2f%% | elements=%d | elapsed=%.0fms",
