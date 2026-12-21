@@ -1,10 +1,9 @@
-"""Transparent desktop overlay with a roaming whirlpool scan visualization."""
+"""Transparent desktop overlay for screen perception and task control."""
 from __future__ import annotations
 
 import ctypes
 import json
 import logging
-import math
 import platform
 import time
 from threading import Thread
@@ -12,8 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import Qt, QTimer, QPointF, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPainterPath
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QWidget, QApplication, QInputDialog, QMessageBox, QSystemTrayIcon, QMenu
 
 from wave_app.config import AppConfig
@@ -25,6 +24,7 @@ from wave_app.screen_graph import ScreenSnapshot
 from wave_app.screen_model import build_screen_model
 from wave_app.workflow_manager import ScreenTransitionManager
 from wave_app.task_interpreter import explicit_multiline_actions
+from wave_app.predefined_tasks import resolve_predefined_task
 from wave_app.action_executor import ActionExecutionError, execute_approved_step
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,6 @@ class WaveOverlay(QWidget):
         self.diagnostics = diagnostics
         self.interpreter = GeminiInterpreter(config)
         self.snapshot: ScreenSnapshot | None = None
-        self.scan_phase = 0.0
         self.paused = False
         self.status = "Starting"
         self.element_points: list[tuple[int, int, str, bool]] = []
@@ -167,9 +166,6 @@ class WaveOverlay(QWidget):
             logger.warning("System tray unavailable; use the WAVE control panel to quit")
 
     def _setup_timers(self) -> None:
-        self.animation_timer = QTimer(self)
-        self.animation_timer.timeout.connect(self._advance_animation)
-        self.animation_timer.start(max(16, round(1000 / self.config.overlay_fps)))
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self.update)
         self.status_timer.start(1000)
@@ -203,11 +199,6 @@ class WaveOverlay(QWidget):
         self.status = "Rescanning the foreground application"
         self.worker.request_scan()
         self.update()
-
-    def _advance_animation(self) -> None:
-        if not self.paused:
-            self.scan_phase = (self.scan_phase + 0.0028) % 1.0
-            self.update()
 
     def _on_snapshot(self, snapshot: ScreenSnapshot, frame) -> None:
         self.snapshot = snapshot
@@ -312,10 +303,19 @@ class WaveOverlay(QWidget):
 
             def plan_in_background() -> None:
                 try:
+                    predefined_task = resolve_predefined_task(instruction)
                     instruction_lines = [
                         line.strip() for line in instruction.splitlines() if line.strip()
                     ]
-                    if len(instruction_lines) >= 2:
+                    if predefined_task:
+                        result = {
+                            "source": "predefined_task",
+                            "goal_summary": predefined_task["name"],
+                            "actions": [predefined_task["action"]],
+                            "warning": "This is a code-defined local routine. WAVE will execute its fixed steps without model-generated actions.",
+                            "explicit_sequence": True,
+                        }
+                    elif len(instruction_lines) >= 2:
                         explicit_actions = explicit_multiline_actions(instruction, model)
                         if explicit_actions:
                             result = {
@@ -966,60 +966,12 @@ class WaveOverlay(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:
+        """Keep the desktop overlay visually quiet; the control panel is the UI."""
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width, height = self.width(), self.height()
         painter.fillRect(self.rect(), Qt.GlobalColor.transparent)
-
-        # The focal point visits important controls first, then labelled text and
-        # remaining controls. With no elements, it follows a slow expanding spiral.
-        if self.element_points:
-            index = min(len(self.element_points) - 1, int(self.scan_phase * len(self.element_points)))
-            fx, fy, _, _ = self.element_points[index]
-            next_index = (index + 1) % len(self.element_points)
-            nx, ny, _, _ = self.element_points[next_index]
-            blend = (self.scan_phase * len(self.element_points)) % 1.0
-            fx = fx + (nx - fx) * blend
-            fy = fy + (ny - fy) * blend
-        else:
-            angle = self.scan_phase * math.tau * 3
-            radius = min(width, height) * (0.08 + 0.38 * self.scan_phase)
-            fx = width / 2 + math.cos(angle) * radius
-            fy = height / 2 + math.sin(angle) * radius
-
-        # Fine spiral filaments around a moving focal point create the whirlpool.
-        for arm in range(3):
-            spiral = QPainterPath()
-            for step in range(150):
-                t = step / 149
-                theta = t * math.tau * 2.6 + self.scan_phase * math.tau * 2 + arm * math.tau / 3
-                radius = 5 + t * 112
-                px = fx + math.cos(theta) * radius
-                py = fy + math.sin(theta) * radius * 0.72
-                if step == 0:
-                    spiral.moveTo(px, py)
-                else:
-                    spiral.lineTo(px, py)
-            painter.setPen(QPen(QColor(45, 220, 245, 22), 5))
-            painter.drawPath(spiral)
-            painter.setPen(QPen(QColor(105, 235, 255, 105), 0.75))
-            painter.drawPath(spiral)
-
-        # Thin rays connect the whirlpool centre to nearby recognized objects.
-        for px, py, label, clickable in self.element_points:
-            distance = math.hypot(px - fx, py - fy)
-            if distance < 520:
-                alpha = int(95 * (1 - distance / 520))
-                painter.setPen(QPen(QColor(90, 225, 255, alpha), 0.65 if not clickable else 1.15))
-                painter.drawLine(QPointF(fx, fy), QPointF(px, py))
-                painter.setBrush(QColor(105, 235, 255, min(170, alpha + 25)))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(QPointF(px, py), 2.5 if clickable else 1.6, 2.5 if clickable else 1.6)
-
-        painter.setBrush(QColor(130, 245, 255, 175))
-        painter.setPen(QPen(QColor(130, 245, 255, 190), 1))
-        painter.drawEllipse(QPointF(fx, fy), 4.0, 4.0)
-        painter.setPen(QColor(160, 225, 235, 190))
+        # No roaming spiral, rays, or whole-screen animation. Perception and OCR
+        # run in the worker; drawing a decorative effect does not improve them.
+        painter.setPen(QColor(160, 225, 235, 150))
         painter.setFont(QFont("Segoe UI", 9))
         painter.drawText(18, 28, f"WAVE  |  {self.status.upper()}  |  ELEMENTS {len(self.element_points)}")
         painter.end()
