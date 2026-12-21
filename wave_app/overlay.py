@@ -190,8 +190,15 @@ class WaveOverlay(QWidget):
         self.control_panel.pause_requested.connect(self.toggle_pause)
         self.control_panel.diagnostics_requested.connect(self.save_capture_diagnostics)
         self.control_panel.quit_requested.connect(QApplication.quit)
+        self.control_panel.minimize_requested.connect(self.hide)
+        self.control_panel.restored.connect(self._restore_from_minimized)
         self._answer_ready.connect(self._show_answer)
         self._task_plan_ready.connect(self._on_task_plan_ready)
+
+    def _restore_from_minimized(self) -> None:
+        """Restore the transparent desktop overlay with the taskbar window."""
+        self.show()
+        self.raise_()
 
     def show_overlay(self) -> None:
         self.show()
