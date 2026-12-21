@@ -53,7 +53,11 @@ class PredefinedTaskTests(unittest.TestCase):
         self.assertTrue(result["text_sent"])
         typed_values = [event[1] for event in fake_keyboard.events if event[0] == "type"]
         self.assertEqual(typed_values, ["chrome", "https://www.youtube.com"])
-        self.assertEqual(PREDEFINED_TASKS["open_youtube"]["steps"][0]["key"], "WIN")
+        task = PREDEFINED_TASKS["open_youtube"]
+        self.assertEqual(task["url"], "https://www.youtube.com")
+        self.assertEqual(task["browser"], "chrome")
+        self.assertEqual(task["steps"][0]["key"], "WIN")
+        self.assertEqual(task["steps"][5]["kind"], "type_url")
 
 
 if __name__ == "__main__":
