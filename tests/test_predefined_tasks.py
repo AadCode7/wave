@@ -35,7 +35,7 @@ class PredefinedTaskTests(unittest.TestCase):
     def test_unknown_instruction_does_not_match_a_predefined_task(self):
         self.assertIsNone(resolve_predefined_task("open a random website"))
 
-    def test_routine_uses_fixed_steps_and_types_chrome_then_youtube_url(self):
+    def test_routine_launches_chrome_directly_with_youtube_url_from_run_dialog(self):
         fake_keyboard = FakeKeyboard()
         fake_key = types.SimpleNamespace(cmd="WIN", enter="ENTER", ctrl="CTRL")
         fake_keycode = types.SimpleNamespace(from_char=lambda char: char)
@@ -49,15 +49,16 @@ class PredefinedTaskTests(unittest.TestCase):
                 keyboard_controller=fake_keyboard,
                 sleep_fn=lambda _seconds: None,
             )
-        self.assertEqual(result["steps_sent"], 6)
+        self.assertEqual(result["steps_sent"], 3)
         self.assertTrue(result["text_sent"])
         typed_values = [event[1] for event in fake_keyboard.events if event[0] == "type"]
-        self.assertEqual(typed_values, ["chrome", "https://www.youtube.com"])
+        self.assertEqual(typed_values, ["chrome https://www.youtube.com"])
         task = PREDEFINED_TASKS["open_youtube"]
         self.assertEqual(task["url"], "https://www.youtube.com")
         self.assertEqual(task["browser"], "chrome")
-        self.assertEqual(task["steps"][0]["key"], "WIN")
-        self.assertEqual(task["steps"][5]["kind"], "type_url")
+        self.assertEqual(task["steps"][0]["key"], "WIN+R")
+        self.assertEqual(task["steps"][1]["text"], f'{task["browser"]} {task["url"]}')
+        self.assertNotIn("CTRL+L", [step.get("key") for step in task["steps"]])
 
 
 if __name__ == "__main__":
