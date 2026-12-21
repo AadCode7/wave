@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from wave_app.config import AppConfig
@@ -33,6 +35,9 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Wave Screen Crawler")
     app.setOrganizationName("AadCode7")
+    icon_path = Path(__file__).resolve().parent / "wave_app" / "assets" / "wave.svg"
+    if icon_path.is_file():
+        app.setWindowIcon(QIcon(str(icon_path)))
     app.setQuitOnLastWindowClosed(False)
 
     worker = PerceptionWorker(config)
